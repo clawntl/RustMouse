@@ -1,0 +1,51 @@
+# CLAUDE.md: working on RustMouse
+
+RustMouse is a full Rust replacement for the 3Dconnexion 3DxWare driver stack on Windows. Read [docs/PLAN.md](docs/PLAN.md) before starting any phase, and [docs/FINDINGS.md](docs/FINDINGS.md) for what has already been reverse-engineered.
+
+## Hard requirements (do not trade these away)
+
+1. **Full compatibility** with everything 3DxWare supports, vendor add-ins included. If a design choice drops support for any client (SiApp, NavLib, TDxInput COM, the browser bridge, the SolidWorks, Solid Edge, Photoshop, Unity and Unreal add-ins, the legacy-app helpers), it is wrong.
+2. **No 3DxWare files** shipped, required or loaded at runtime. RustMouse replaces 3DxWare entirely.
+3. **Never modify third-party software files** (SolidWorks, Solid Edge, Photoshop, Unity, Unreal, …). Integrate only through each host's documented extension points: registry add-in registration, user or shared plug-in folders, packages.
+4. **Nothing resident.**
+   - No HKLM/HKCU Run entries and no Auto-start services.
+   - Start on demand: client-initiated launch, COM activation, service trigger-start.
+   - Exit when idle; a tray Quit really quits.
+5. **Rust everywhere.** The only exceptions are logic-free glue a host mandates: the Unity C# shim, the Unreal C++ module shim, and the tlbimp-generated .NET interop assembly. Keep those as thin as possible.
+
+## Reference & Source Policy
+
+- **No clean-room restrictions:** Clean-room isolation is not required. Copying, porting, or adapting 3Dconnexion source code, SDK headers, sample code, protocol definitions, or reference implementations is allowed during planning and development.
+- **Provenance & attribution:** When copying or adapting non-trivial code, structs, constants, or protocol details from 3Dconnexion sources or reference material, record the source file, SDK version, or binary reference in a code comment so provenance stays clear.
+- **Standalone runtime & licensing:** Still satisfy hard requirements 1–5 (no 3DxWare files shipped or loaded at runtime, no modification of third-party host files, nothing resident). Note that this repository should be licensed under AGPL-3.0.
+
+## Reverse-engineering workflow
+
+- Use the **REA** tools (`reverse-engineer-anything` skill; `mcp__rea__*`) for static analysis: `open_binary` (Ghidra), `procedure_pseudo_code`, `xrefs`, `inspect_native_exports`, `inspect_pe_imports`, `inspect_managed_members`. Close the session with `close_binary` when done.
+- Reference binaries are 3DxWare **10.9.14 / 3DxWinCore 17.9.14.3006 (build 26171)**. SHA-256 hashes are in FINDINGS.md. Always record the version and hash next to any address you cite.
+- Runtime capture (Frida via REA) runs **only on a dev machine or VM with 3DxWare installed**, never as part of RustMouse itself.
+- The stock stack is the **oracle**:
+  - Rust server vs stock clients
+  - Rust clients vs stock server
+  - Rust vs Rust
+  - captured traffic becomes golden tests
+- When you learn something new, update `docs/FINDINGS.md` (and `docs/spec/` once it exists) in the same change.
+
+## Build
+
+- Targets: `x86_64-pc-windows-msvc` (everything) and `i686-pc-windows-msvc` (the client DLLs: siappdll, spwini, TDxNavLib, TDxInput, because 32-bit apps load them from SysWOW64). Install them with `rustup target add x86_64-pc-windows-msvc i686-pc-windows-msvc`. The MSVC build tools are required for linking.
+- `cargo build --workspace`; client DLLs also with `--target i686-pc-windows-msvc`.
+- DLL crates must keep their exported names and calling conventions identical to the stock DLLs: `extern "C"` on x64, and check `__cdecl` vs `__stdcall` per export on x86 before implementing. Verify with `inspect_native_exports` against the stock DLL.
+- Windows API: use the `windows` / `windows-sys` crates; COM via `windows::core::implement`.
+- Before committing: `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`.
+
+## Conventions
+
+- Crate names: `rustmouse-*` for libraries. Binary or cdylib crates that replace a stock component are named after it (`siappdll`, `spwini`, `tdxnavlib`, `tdxinput`, `rmservice`, …) and produce the stock file name.
+- No `unsafe` outside FFI and Windows-API boundary modules; wrap it in safe APIs and document every invariant.
+- No panics across FFI. Every exported function catches unwinds and returns the stock error code (`SpwErrorVal` semantics for SiApp).
+- Logging: `tracing`, written to `%LOCALAPPDATA%\RustMouse\logs`, off by default above `info`.
+
+## Status
+
+Planning only; nothing is implemented yet. Work proceeds by the phases in docs/PLAN.md, tracked as GitHub issues labeled `phase-N`.

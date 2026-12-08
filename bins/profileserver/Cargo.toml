@@ -1,0 +1,11 @@
+[package]
+name = "rustmouse-profileserver"
+description = "COM local server for profiles, activated on demand"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true

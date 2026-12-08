@@ -1,0 +1,12 @@
+[package]
+name = "rustmouse-legacyapps"
+description = "Scroll/zoom/pan emulation for applications without native 3D mouse support"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+
+[lints]
+workspace = true

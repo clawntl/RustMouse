@@ -1,0 +1,11 @@
+[package]
+name = "rmservice"
+description = "RustMouse server, installed as 3DxService.exe: device I/O, SpaceWare IPC server, profiles, tray"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true

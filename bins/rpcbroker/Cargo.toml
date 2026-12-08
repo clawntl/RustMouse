@@ -1,0 +1,11 @@
+[package]
+name = "rustmouse-rpcbroker"
+description = "Trigger-started RPC broker service, replacing the always-on 3D controller RPC service"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true

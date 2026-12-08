@@ -1,0 +1,11 @@
+[package]
+name = "rustmouse-ui"
+description = "Settings, pie menus, numpad, virtual LCD, diagnostics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true

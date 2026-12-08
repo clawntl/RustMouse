@@ -1,0 +1,15 @@
+[package]
+name = "rustmouse-spwini"
+description = "Drop-in spwini.dll: configuration and home-directory helpers (x64 and x86)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "spwini"
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true

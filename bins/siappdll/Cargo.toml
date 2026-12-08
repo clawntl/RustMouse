@@ -1,0 +1,15 @@
+[package]
+name = "rustmouse-siappdll"
+description = "Drop-in siappdll.dll: SiApp client API (x64 and x86)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "siappdll"
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true

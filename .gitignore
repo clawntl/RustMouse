@@ -1,0 +1,9 @@
+/target
+**/*.rs.bk
+*.pdb
+# never commit 3DxWare binaries, captures with personal data, or RE databases
+/oracle/
+*.gpr
+*.rep/
+*.i64
+*.idb
