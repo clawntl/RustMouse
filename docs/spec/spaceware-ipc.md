@@ -298,7 +298,7 @@ AddRef/Release: `S64:0x18003c2a0` / `S64:0x18003c340`.
 
 Replies that carry fixed-size strings (0x7A, 0x7F) contain uninitialised server memory after the NUL; compare strings only up to it.
 
-The Magellan sample `Cube3D.exe` does not use this protocol at all: it registers `MAGELLAN_3D_CONTROLLER` window messages and talks to a "Magellan 3D Controller" window, served by `UdTrans\mwmtrans.dll`. That legacy transport needs its own spec.
+The Magellan sample `Cube3D.exe` does not use this protocol at all: it registers `MAGELLAN_3D_CONTROLLER` window messages and talks to a "Magellan 3D Controller" window, served by `UdTrans\mwmtrans.dll`. That legacy transport is specified in [magellan.md](magellan.md).
 
 ## 9. Open items [unknown]
 

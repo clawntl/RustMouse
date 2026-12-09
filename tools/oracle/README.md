@@ -11,4 +11,8 @@ Frida script that logs every SpaceWare IPC request, reply, ring event and notifi
 3. Attach with REA: `start_frida_session` (`mode: attach`, the 3DxService PID), then `load_frida_script` with the copy.
 4. Start the client app and exercise it. Unload the script before reading or moving the trace file.
 
+## `mwmtrace.js`
+
+Frida script for the legacy Magellan window-message transport (hooks in `UdTrans\mwmtrans.dll` 2.8.26171.3006; see docs/spec/magellan.md). It logs the session's registered message ids, every message the hidden "Magellan 3D Controller" window receives (`in`), and every message mwmtrans posts or sends to an app (`out`), with `WM_COPYDATA` payloads. Use it the same way as `s80trace.js`, then start a Magellan app such as `Cube3D.exe`.
+
 Before committing a trace to `crates/spw-proto/tests/traces/`, check it for personal data (paths, user names) and trim long motion runs.

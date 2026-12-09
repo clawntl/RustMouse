@@ -256,6 +256,12 @@ New facts (details in the spec):
 - 0x7A/0x7F replies carry uninitialised server memory after the string NUL.
 - The stock stack left `Cfg\Ext` files from earlier processes, including PID 436, which was 3DxService itself.
 
-**Legacy Magellan transport.** `Cube3D.exe` never touches siappdll. It uses the Magellan window-message protocol (`MAGELLAN_3D_CONTROLLER`, "Magellan 3D Controller" window, `MagellanProvideAppButtonLabels`), served by `UdTrans\mwmtrans.dll`. RustMouse must implement it too (hard requirement 1); it needs its own static RE and capture.
+**Legacy Magellan transport.** `Cube3D.exe` never touches siappdll. It talks to the hidden "Magellan 3D Controller" window (class `MAGELLAN_3D_CONTROLLER`) served by `UdTrans\mwmtrans.dll`. This is now decoded in [spec/magellan.md](spec/magellan.md) and captured with `tools/oracle/mwmtrace.js`; the golden test is `cube3d-magellan.trace`. Key facts:
+
+- There are eight registered messages (`CommandEvent`, `MotionEvent`, `ButtonPressEvent`, `ButtonReleaseEvent`, `SyncCommandEvent`, `SyncGetEvent`, `SyncSetEvent`, `V3DCMDEvent`), plus `WM_COPYDATA`. UIPI is opened for the app-to-server ones.
+- Motion is one post per sample. The wParam holds translation and the lParam holds rotation, each packed as 11/11/10-bit signed fields. Tz and Rz are negated, and each triple is scaled into range while keeping its direction.
+- Buttons: press wParam = n, lParam = `1 << (n-1)`; release lParam = 0. With Cube3D's profile, T/R/F/Roll arrived as 3/5/6/9 and the first button (Menu) as 31. Fit and keys 1–4 sent nothing.
+- SiSync travels as messages with wParam = hashCode << 16 | item. Arguments are packed per item into the lParam. FUNCTION, AXIS_LABEL and ORIENTATION, and any whole packet, travel as `WM_COPYDATA` with dwData 0x6C3F. The hashCode is computed as for SpaceWare: Cube3D gives 0x0E42.
+- `CommandEvent` codes 0x6C2F–0x6C3C handle registration, device type and port, and the start-up broadcast. Cube3D also sends 0x6C30/31/32, which the stock server ignores.
 
 **Corpus coverage.** Of the Phase 2 corpus, only the 3Dconnexion tools are installed here: 3DxTest, 3DxViewer, and the SDK samples. SolidWorks, Solid Edge, Photoshop, Unity, Unreal, Fusion and a TDxInput app are not, and Onshape (browser bridge) was not captured yet.
