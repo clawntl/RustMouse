@@ -27,6 +27,14 @@ Confidence tags:
 | `(x86) 3DxNLServer\bin\3dxnlserver.exe` | 1.5.25282.21893 | `a771eb6633c5b271661b7cd1efe80ce8e01b5482bd933ea8aac8d2aabc8b7493` |
 | `3DxSolidWorks\TDxSW64.dll` | 3.8.0.21825 | `653dd997f464d7a98afc84f4144b6b4e124a6e2507955f3aa92325483a949e3d` |
 | `3DxSolidEdge\TDxSolidEdge.dll` | 4.0.4.25301 | `03a3283ea5c59931541b2c2196e56a5b6a3ce28d5f02673eddb976e6bd87ef8d` |
+| `3DxWinCore\UdDev\HIDDev.dll` | 10.8.26171.3006 | `d7b4c5612834db49606881908cf956262b50404ce0cd152635e69bd29a1b8c58` |
+| `3DxWinCore\UdTrans\s80trans.dll` | 3.10.26171.3006 | `056e9d6e60f48302e1d95804b39f95df285a6e22c4ba0d96415ebb7248e93f72` |
+| `3DxWinCore\UdTrans\kmjtrans.dll` | 3.1.26171.3006 | `db8936e1b67e43f843e6295be6d7730357509e40a4454ec5bd1b849192cc2c74` |
+| `3DxWinCore\UdTrans\mwmtrans.dll` | 2.8.26171.3006 | `c3e6c7e363cfa89acecf7dddaef2de806d5f19b563026e0a7b189cc26f744018` |
+| `3DxWinCore\UdTrans\3DxNLServerTrans.dll` | 1.0.26171.3006 | `05f35d727b20cf33a3b43b18a76c76e84b14486ee6376d09c874b45e2449ad52` |
+| `3DxWinCore\Drivers\3DxHID\Win64\3dxhid.inf` | DriverVer 1.6.7.695 | `75d78eb0e279048465959fd447dd3f652501941acfc7ca5c116ce70c3a2a0f75` |
+
+Local copies live in the gitignored `oracle\` folder: `oracle\3Dconnexion\3DxWare\…` (the `Program Files` tree), `oracle\System32\` and `oracle\SysWOW64\` (siappdll, spwini, TDxNavLib) and `oracle\3Dconnexion-x86\3DxNLServer\`. All hashes above were re-checked against those copies on 2026-12-09.
 
 ## 2. Runtime footprint [observed]
 
@@ -143,22 +151,40 @@ Source file name in build paths: `...\3DxWinCore-main\driver\dll\siappdll\src\ap
 
 ## 9. Supported devices (from `3dxhid.inf`) [observed]
 
-| VID:PID | Device |
-|---|---|
-| 046D:C626 | SpaceNavigator |
-| 046D:C628 | SpaceNavigator for Notebooks |
-| 046D:C629 (MI_01) | SpacePilot Pro |
-| **046D:C62B** | **SpaceMouse Pro** (owner's device) |
-| 256F:C62C | "Lipari" |
-| 256F:C62E / C62F | SpaceMouse Wireless / receiver |
-| 256F:C631 / C632 | SpaceMouse Pro Wireless / receiver |
-| 256F:C633 (MI_01) | SpaceMouse Enterprise |
-| 256F:C635 | SpaceMouse Compact |
-| 256F:C636 | SpaceMouse Module |
-| 256F:C638 (+ _BLE) | SpaceMouse Pro Wireless Bluetooth Edition |
-| 256F:C63A | SpaceMouse Wireless Bluetooth Edition |
+Source: `3DxWinCore\Drivers\3DxHID\Win64\3dxhid.inf`, DriverVer 04/28/2026, 1.6.7.695 (hash in §1), section `[3Dconnexion.Mfg.NTamd64.10.0...16299]`. The inf has 49 hardware IDs covering 26 distinct VID/PIDs. All are in `crates/hid/src/devices.rs`. "Interface" is the `MI_xx`/`Colxx` qualifier the filter matches on; "BLE" means a second ID `HID\{00001812-0000-1000-8000-00805f9b34fb}_Dev_VID&02256f_PID&xxxx` matches the same device over Bluetooth LE.
 
-The inf has more entries; extract the full list in phase 0 (still open).
+| VID:PID | Device (inf description) | Interface | BLE |
+|---|---|---|---|
+| 046D:C626 | SpaceNavigator | | |
+| 046D:C628 | SpaceNavigator for Notebooks | | |
+| 046D:C629 | SpacePilot Pro | MI_01 | |
+| **046D:C62B** | **SpaceMouse Pro** (owner's device) | | |
+| 256F:C62C | "Lipari" (code name) | | |
+| 256F:C62E | SpaceMouse Wireless | | |
+| 256F:C62F | SpaceMouse Wireless Receiver | | |
+| 256F:C631 | SpaceMouse Pro Wireless | | |
+| 256F:C632 | SpaceMouse Pro Wireless Receiver | | |
+| 256F:C633 | SpaceMouse Enterprise | MI_01 | |
+| 256F:C63C | "Giotto" (code name) | MI_01&Col01 | |
+| 256F:C635 | SpaceMouse Compact | | |
+| 256F:C636 | SpaceMouse Module | | |
+| 256F:C638 | SpaceMouse Pro Wireless Bluetooth Edition | | yes |
+| 256F:C63A | SpaceMouse Wireless Bluetooth Edition | | yes |
+| 256F:C650 | CadMouse | Col02; FW 1.06+: MI_01 | |
+| 256F:C651 | CadMouse Wireless | Col02; FW 1.11+: MI_01 | yes (Col02) |
+| 256F:C652 | Universal Receiver ("Wireless device UR") | MI_00..MI_04 &Col02, one per slot | |
+| 256F:C654 | CadMouse Pro Wireless | MI_01 | yes (Col02) |
+| 256F:C655 | CadMouse Compact | MI_01 | |
+| 256F:C656 | CadMouse Pro | MI_01 | |
+| 256F:C657 | CadMouse Pro Wireless Left | MI_01 | yes (Col02) |
+| 256F:C658 | CadMouse Compact Wireless | MI_01 | yes (Col02) |
+| 256F:C664 | Keyboard Pro (rev. 1): MI_05 keyboard, MI_00..MI_04 receiver slots | &Col02 | |
+| 256F:C665 | Numpad Pro | Col02 | yes (Col02) |
+| 256F:C668 | Keyboard Pro (rev. 2): MI_00 keyboard, MI_01..MI_05 receiver slots | &Col02 | |
+
+Notes [inferred]:
+- The filter also binds to CadMice, the Keyboard Pro and the Numpad Pro, which have no 6-DoF collection. 3DxService remaps their buttons. RustMouse enumeration filters on the Multi-axis Controller collection, so they are recognised by the table but not opened for motion; button support for them is a later phase.
+- A 3D mouse paired to a universal receiver or a Keyboard Pro arrives on one of the receiver slot interfaces, under the receiver's PID. Its report format there is [unknown].
 
 ### 9.1 HID reports
 
