@@ -48,8 +48,8 @@ TDxNavLib.dll (rust) ───────────────────�
 | Pie menus, numpad, virtual LCD, SmartUI, Home (settings), Diag, Test | `bins/ui` (egui) | Launched on demand |
 | `3dxhid.sys` | none | Devices are standard HID; confirm the filter adds nothing user-visible |
 | `3dxkmj.sys` / `3dxshim.sys` | none | Keyboard/mouse/joystick emulation is out of scope (§1). Button-to-keystroke actions use `SendInput` in rmservice. |
-| `3DxPair.exe` | `bins/pair` | Receiver pairing protocol to be reverse-engineered |
-| `3DxDFU.exe`, `libdfu.dll`, WinUSB DFU inf | `bins/dfu` + our own WinUSB inf | Last; brick risk |
+| `3DxPair.exe` | `bins/pair` | Optional, low priority: receiver pairing protocol to be reverse-engineered. Only wireless devices need it. |
+| `3DxDFU.exe`, `libdfu.dll`, WinUSB DFU inf | `bins/dfu` + our own WinUSB inf | Optional, low priority; last; brick risk. Users can update firmware with 3DxWare on another machine. |
 | `Cfg/*.xml` app profiles | **our own** profiles in `profiles/` | Write fresh profiles per app; optional import of a user's existing exported settings |
 | registry keys apps use to detect the driver | written by our installer | e.g. `HKLM\SOFTWARE\3Dconnexion\3DxWare` `Home Directory`/`Version` **if** clients check them (verify which, and what values they expect) |
 | `3DxNS_Local.exe` (toasts) | nothing | Not needed |
@@ -110,7 +110,7 @@ Recorded traces become golden tests in `rustmouse-spw-proto`.
 | 10 | UI apps, actions, legacy-app helpers, our own profiles | yes | settings parity |
 | 11 | **Rust SolidWorks add-in** | yes | feature parity with the stock add-in with no 3DxWare installed |
 | 12 | Installer (MSI via cargo-wix): System32/SysWOW64 DLLs, COM registration, add-in registration, trigger service; refuses if 3DxWare present; clean uninstall | – | fresh-VM install/uninstall test |
-| 13 | Pairing, DFU | yes | per item |
+| 13 | Pairing, DFU (optional, low priority) | yes | per item; not needed for a complete RustMouse |
 
 Phases 1 and 2 are the critical path.
 
