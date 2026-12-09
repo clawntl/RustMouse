@@ -61,7 +61,7 @@ pub const WM_COPYDATA: u32 = 0x4A;
 pub const COPYDATA_TAG: u64 = 0x6C3F;
 
 /// dwData of the server's V3DCMD `WM_COPYDATA` (0x180007670): cbData 0x88,
-/// payload starting with u32 pressed.
+/// payload {u32 pressed, u32 function, 128 zero bytes} [trace: SolidWorks].
 pub const COPYDATA_V3DCMD: u64 = 0x11;
 
 /// dwData of the server's app-action `WM_COPYDATA` (0x180007950): payload

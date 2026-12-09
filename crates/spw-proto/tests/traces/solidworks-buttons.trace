@@ -1,0 +1,354 @@
+# SOLIDWORKS 3DEXPERIENCE R2027x + 3Dconnexion add-in 3.8.0.21825 vs stock 3DxService, mwmtrans.dll 2.8.26171.3006 (3DxWare 10.9.14), SpaceMouse Pro, 2026-12-09, tools/oracle/mwmtrace.js.
+# Buttons (attached while SolidWorks was already running). Trimmed: first 300 motion posts, every other record kept.
+msgs t=1 hidden=0x1042c command=0xc1b6 motion=0xc1b8 press=0xc1b9 release=0xc1ba sync_cmd=0xc1bb sync_get=0xc1bc sync_set=0xc1bd v3dcmd=0xc1be
+out t=493 api=post hwnd=0x10c12 msg=0xc1bb wparam=0xf9b0002 lparam=0x0 ok=1
+in t=502 msg=0x4a wparam=0x10c12 lparam=0x20ef2ff630 copy_data=0x6c3f data=2e0000009b0f0000030000001c0000007300770044006f00630041005300530045004d0042004c00590000000000
+in t=502 msg=0xc1bc wparam=0xf9b000b lparam=0x1
+out t=502 api=post hwnd=0x10c12 msg=0xc1bd wparam=0xf9b000b lparam=0x10001 ok=1
+in t=502 msg=0x4a wparam=0x10c12 lparam=0x20ef2ff640 copy_data=0x6c3f data=280000009b0f0000030000000d000000ffffffff41007300730065006d0062006c0079000000ff40
+in t=502 msg=0xc1bc wparam=0xf9b000b lparam=0x2
+out t=502 api=post hwnd=0x10c12 msg=0xc1bd wparam=0xf9b000b lparam=0x10002 ok=1
+in t=502 msg=0xc1bc wparam=0xf9b000b lparam=0x3
+out t=502 api=post hwnd=0x10c12 msg=0xc1bd wparam=0xf9b000b lparam=0x3 ok=1
+out t=9147 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7ff lparam=0x0 ok=1
+out t=9164 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7fe lparam=0x0 ok=1
+out t=9180 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7ff lparam=0x0 ok=1
+out t=9196 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7ff lparam=0x0 ok=1
+out t=9212 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x0 ok=1
+out t=9996 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7ff lparam=0x0 ok=1
+out t=10012 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7fc lparam=0x0 ok=1
+out t=10028 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7f7 lparam=0x3ff800 ok=1
+out t=10044 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7f2 lparam=0x3ff800 ok=1
+out t=10060 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7e9 lparam=0x3ff000 ok=1
+out t=10076 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7d4 lparam=0x3ff000 ok=1
+out t=10092 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7ae lparam=0x3ff000 ok=1
+out t=10108 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x77e lparam=0x3fe800 ok=1
+out t=10124 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x74e lparam=0x3ff000 ok=1
+out t=10140 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x718 lparam=0x3ff000 ok=1
+out t=10156 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x8006e5 lparam=0x3ff000 ok=1
+out t=10172 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x18006c3 lparam=0x3fe800 ok=1
+out t=10188 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x2c006a4 lparam=0x3fe000 ok=1
+out t=10204 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x400068f lparam=0x3fd800 ok=1
+out t=10220 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x5400679 lparam=0x3fd000 ok=1
+out t=10236 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x73ffe3e lparam=0x3fd000 ok=1
+out t=10252 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x77f9e03 lparam=0x3fd000 ok=1
+out t=10268 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x73f6de7 lparam=0x7fc800 ok=1
+out t=10284 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x5ff5dd4 lparam=0x3fc800 ok=1
+out t=10300 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x4ff2dc5 lparam=0x7fc800 ok=1
+out t=10316 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x43f0da4 lparam=0x7fc000 ok=1
+out t=10332 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3beed97 lparam=0xbfb800 ok=1
+out t=10348 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x33ed586 lparam=0xffb800 ok=1
+out t=10364 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x33ed572 lparam=0xffb800 ok=1
+out t=10380 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x47ebd5a lparam=0xffb800 ok=1
+out t=10396 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x5fe9d57 lparam=0xbfb000 ok=1
+out t=10412 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x77e6d56 lparam=0x7fb000 ok=1
+out t=10428 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7fe4d56 lparam=0x7fa800 ok=1
+out t=10444 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x87dfd55 lparam=0xbfa800 ok=1
+out t=10460 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x8fdbd55 lparam=0xffa800 ok=1
+out t=10475 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x97d854d lparam=0x17fa000 ok=1
+out t=10492 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x97d7551 lparam=0x13fa000 ok=1
+out t=10508 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x97d8554 lparam=0x13fa000 ok=1
+out t=10524 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x87d9d58 lparam=0xff9800 ok=1
+out t=10540 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x6fd9d58 lparam=0xff9800 ok=1
+out t=10556 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x57d7d58 lparam=0xff9800 ok=1
+out t=10572 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x37d6554 lparam=0x13f9800 ok=1
+out t=10588 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3d9d81 lparam=0xffa800 ok=1
+out t=10604 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3e15d6 lparam=0x13fb800 ok=1
+out t=10620 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3ea629 lparam=0x1bfc000 ok=1
+out t=10636 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3f1e81 lparam=0x23fd800 ok=1
+out t=10652 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3f6eca lparam=0x27fe800 ok=1
+out t=10668 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3fd706 lparam=0x2bff800 ok=1
+out t=10684 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x72f lparam=0x2800000 ok=1
+out t=10700 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x767 lparam=0x1c00000 ok=1
+out t=10716 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x79c lparam=0xc00000 ok=1
+out t=10732 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7bf lparam=0x400000 ok=1
+out t=10748 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7de lparam=0x0 ok=1
+out t=10763 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7f1 lparam=0x0 ok=1
+out t=10781 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7ff lparam=0x0 ok=1
+out t=10796 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x0 ok=1
+out t=11652 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x1 lparam=0x0 ok=1
+out t=11668 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xc lparam=0xff800000 ok=1
+out t=11683 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x19 lparam=0xff400000 ok=1
+out t=11700 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x21 lparam=0xff800000 ok=1
+out t=11716 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x33 lparam=0xff400000 ok=1
+out t=11733 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x46 lparam=0xffc00000 ok=1
+out t=11748 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x6e lparam=0xffc00800 ok=1
+out t=11764 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xae lparam=0xffc01000 ok=1
+out t=11780 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xf3 lparam=0xffc02000 ok=1
+out t=11796 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x131 lparam=0xffc03800 ok=1
+out t=11812 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x163 lparam=0xff805000 ok=1
+out t=11829 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3ff1b6 lparam=0xff807000 ok=1
+out t=11844 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3fd206 lparam=0xff409800 ok=1
+out t=11860 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3f824e lparam=0xff40b000 ok=1
+out t=11876 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3f726c lparam=0xffc0b800 ok=1
+out t=11892 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3f627c lparam=0xb800 ok=1
+out t=11908 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3f428d lparam=0xb000 ok=1
+out t=11924 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3eeaa9 lparam=0xa800 ok=1
+out t=11940 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3ea2c1 lparam=0x9000 ok=1
+out t=11956 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3e82d3 lparam=0x7800 ok=1
+out t=11972 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3e62d3 lparam=0x6800 ok=1
+out t=11988 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3e52d3 lparam=0x6000 ok=1
+out t=12004 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3e52d3 lparam=0x6000 ok=1
+out t=12020 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3e52d3 lparam=0x6000 ok=1
+out t=12037 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3e62d3 lparam=0x6000 ok=1
+out t=12052 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3e52d3 lparam=0x6800 ok=1
+out t=12068 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3e72d3 lparam=0x7000 ok=1
+out t=12084 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3e82d3 lparam=0x7000 ok=1
+out t=12100 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3e82d3 lparam=0x7000 ok=1
+out t=12116 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3e82d3 lparam=0x6800 ok=1
+out t=12132 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3e72d3 lparam=0x6800 ok=1
+out t=12148 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3e72d3 lparam=0x6800 ok=1
+out t=12164 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3e32d3 lparam=0x6800 ok=1
+out t=12180 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3e32d3 lparam=0x6800 ok=1
+out t=12196 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3e1ad3 lparam=0x6800 ok=1
+out t=12212 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3e0ad4 lparam=0x7000 ok=1
+out t=12228 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3dead4 lparam=0x7800 ok=1
+out t=12244 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3ddad0 lparam=0x8000 ok=1
+out t=12260 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3e728e lparam=0x8000 ok=1
+out t=12276 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3f221c lparam=0x6800 ok=1
+out t=12292 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3fe19f lparam=0xff804000 ok=1
+out t=12308 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x12c lparam=0xff002000 ok=1
+out t=12324 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xc4 lparam=0xfe400000 ok=1
+out t=12340 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xff800071 lparam=0xfdc00000 ok=1
+out t=12356 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xfec00038 lparam=0xfd800000 ok=1
+out t=12372 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xff000014 lparam=0xfe400000 ok=1
+out t=12388 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xff800005 lparam=0xff400000 ok=1
+out t=12404 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xffc00000 lparam=0xffc00000 ok=1
+out t=12420 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0xffc007ff ok=1
+out t=12436 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0xffc007ff ok=1
+out t=12452 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x0 ok=1
+out t=13052 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xffc00000 lparam=0x0 ok=1
+out t=13068 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xfe800000 lparam=0x0 ok=1
+out t=13084 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xfc800000 lparam=0x0 ok=1
+out t=13100 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xf9400000 lparam=0x0 ok=1
+out t=13116 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xf7000000 lparam=0x0 ok=1
+out t=13132 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xf8400000 lparam=0x0 ok=1
+out t=13149 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xfa800000 lparam=0x0 ok=1
+out t=13164 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xfdc00000 lparam=0x0 ok=1
+out t=13180 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xff800000 lparam=0x0 ok=1
+out t=13196 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x0 ok=1
+out t=13332 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xffc00000 lparam=0x0 ok=1
+out t=13348 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xff000000 lparam=0x0 ok=1
+out t=13364 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xfdc00000 lparam=0x0 ok=1
+out t=13380 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xfc800000 lparam=0x0 ok=1
+out t=13396 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xfb400000 lparam=0x0 ok=1
+out t=13413 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xf9000000 lparam=0x0 ok=1
+out t=13428 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xf3400000 lparam=0x0 ok=1
+out t=13444 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xe9bff800 lparam=0x0 ok=1
+out t=13460 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xdd7fe000 lparam=0x0 ok=1
+out t=13476 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xce3fe000 lparam=0x0 ok=1
+out t=13492 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xbabf9800 lparam=0x0 ok=1
+out t=13508 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xa13f4000 lparam=0x0 ok=1
+out t=13524 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x85fea800 lparam=0x0 ok=1
+out t=13540 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x807e7800 lparam=0x0 ok=1
+out t=13556 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803e9000 lparam=0x0 ok=1
+out t=13572 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803ea000 lparam=0x7ff ok=1
+out t=13589 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803ec800 lparam=0x7fe ok=1
+out t=13604 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803ee800 lparam=0x7fc ok=1
+out t=13620 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803f0000 lparam=0x7fb ok=1
+out t=13637 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803f1800 lparam=0x7fc ok=1
+out t=13652 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803f2000 lparam=0x7fc ok=1
+out t=13668 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803f1800 lparam=0x7fc ok=1
+out t=13684 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803f0000 lparam=0x7fd ok=1
+out t=13701 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803ee000 lparam=0x7fd ok=1
+out t=13717 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803ed000 lparam=0x7fd ok=1
+out t=13732 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803ec800 lparam=0x7fd ok=1
+out t=13748 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803eb800 lparam=0x7fc ok=1
+out t=13764 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803ea800 lparam=0x7fc ok=1
+out t=13780 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803ea800 lparam=0x7fd ok=1
+out t=13797 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803eb800 lparam=0x7fd ok=1
+out t=13812 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803ed000 lparam=0x7fe ok=1
+out t=13828 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803ed000 lparam=0x7fe ok=1
+out t=13845 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803ed800 lparam=0x7ff ok=1
+out t=13860 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803ed800 lparam=0x7ff ok=1
+out t=13877 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803ed000 lparam=0x7ff ok=1
+out t=13892 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803eb800 lparam=0x7fe ok=1
+out t=13908 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803eb800 lparam=0x7fe ok=1
+out t=13924 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803eb800 lparam=0x7fe ok=1
+out t=13940 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803ec800 lparam=0x7fe ok=1
+out t=13956 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803ee000 lparam=0x7ff ok=1
+out t=13972 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803ef800 lparam=0x7ff ok=1
+out t=13989 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x803f6800 lparam=0x7ff ok=1
+out t=14004 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x99fff800 lparam=0x7ff ok=1
+out t=14020 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xbcc00000 lparam=0x7ff ok=1
+out t=14036 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xd5000000 lparam=0x7ff ok=1
+out t=14052 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xe8800000 lparam=0x7fe ok=1
+out t=14068 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xf6c00000 lparam=0x7fe ok=1
+out t=14085 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xffc00000 lparam=0x7ff ok=1
+out t=14100 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x0 ok=1
+out t=14629 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x7ff ok=1
+out t=14644 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x0 ok=1
+out t=14660 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7ff lparam=0x7ff ok=1
+out t=14676 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x0 ok=1
+out t=15316 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x400000 lparam=0x0 ok=1
+out t=15333 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xc00000 lparam=0x0 ok=1
+out t=15349 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x1c00000 lparam=0x0 ok=1
+out t=15364 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x4000000 lparam=0x7ff ok=1
+out t=15380 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7800000 lparam=0x7ff ok=1
+out t=15396 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xbbfe000 lparam=0x7fc ok=1
+out t=15413 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x103fa800 lparam=0x7f6 ok=1
+out t=15429 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x18ff5000 lparam=0x7ef ok=1
+out t=15444 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x24fef000 lparam=0x7e4 ok=1
+out t=15460 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x343e7800 lparam=0x7df ok=1
+out t=15476 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x40be5000 lparam=0x7de ok=1
+out t=15492 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x4fbe1800 lparam=0x7df ok=1
+out t=15509 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x5e3dd000 lparam=0x7dc ok=1
+out t=15525 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x66bd5800 lparam=0x7d5 ok=1
+out t=15540 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x693cd800 lparam=0x7c7 ok=1
+out t=15557 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7a3c4000 lparam=0x7c1 ok=1
+out t=15573 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7ffc5000 lparam=0x7bd ok=1
+out t=15589 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7ffc6800 lparam=0x7b9 ok=1
+out t=15604 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7ffc5800 lparam=0x7b5 ok=1
+out t=15621 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7ffc5800 lparam=0x7b3 ok=1
+out t=15637 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7ffc5000 lparam=0x7b8 ok=1
+out t=15652 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7ffc4000 lparam=0x7ba ok=1
+out t=15668 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7ffc4000 lparam=0x7ba ok=1
+out t=15684 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7fbc3800 lparam=0x7b9 ok=1
+out t=15700 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7fbc1000 lparam=0x7b6 ok=1
+out t=15716 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7fbc0800 lparam=0x7b2 ok=1
+out t=15732 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7fbc0000 lparam=0x7b2 ok=1
+out t=15748 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7ffbf000 lparam=0x7b1 ok=1
+out t=15765 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7ffbf000 lparam=0x7b0 ok=1
+out t=15781 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7fbc0800 lparam=0x7af ok=1
+out t=15796 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7fbc2000 lparam=0x7ab ok=1
+out t=15812 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7ffc1000 lparam=0x7ab ok=1
+out t=15828 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7ffbd800 lparam=0x7b3 ok=1
+out t=15845 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x5a7cf800 lparam=0x7c1 ok=1
+out t=15861 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x2fbe3800 lparam=0x7cf ok=1
+out t=15876 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x10bf0800 lparam=0x7da ok=1
+out t=15893 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x27fa800 lparam=0x7e3 ok=1
+out t=15909 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x7f7 ok=1
+out t=15924 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x0 ok=1
+out t=16964 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x1 lparam=0x0 ok=1
+out t=16981 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x1 lparam=0x0 ok=1
+out t=16996 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x1 lparam=0x0 ok=1
+out t=17013 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x1 lparam=0x0 ok=1
+out t=17029 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x0 ok=1
+out t=17181 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x400000 ok=1
+out t=17197 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x400000 ok=1
+out t=17212 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x1800000 ok=1
+out t=17229 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x4800000 ok=1
+out t=17244 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x8800000 ok=1
+out t=17260 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0xc000000 ok=1
+out t=17277 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x12000000 ok=1
+out t=17293 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x8007ff lparam=0x1b000000 ok=1
+out t=17309 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x10007fd lparam=0x25c00000 ok=1
+out t=17325 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x14007fa lparam=0x34800000 ok=1
+out t=17341 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x1c007f3 lparam=0x487ff800 ok=1
+out t=17357 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x20007ee lparam=0x583fc000 ok=1
+out t=17373 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x30007e5 lparam=0x5a7f8800 ok=1
+out t=17389 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3c007e2 lparam=0x5a7f5000 ok=1
+out t=17405 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x40007df lparam=0x5abf2000 ok=1
+out t=17421 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x40007de lparam=0x5abf0000 ok=1
+out t=17436 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x40007de lparam=0x5abf0000 ok=1
+out t=17452 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3c007dd lparam=0x5abef800 ok=1
+out t=17468 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x38007de lparam=0x5abef000 ok=1
+out t=17485 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x38007df lparam=0x5abef000 ok=1
+out t=17501 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x38007de lparam=0x5abee000 ok=1
+out t=17516 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x30007de lparam=0x5abee000 ok=1
+out t=17532 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x30007de lparam=0x5abee000 ok=1
+out t=17549 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x30007de lparam=0x5abee000 ok=1
+out t=17565 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x34007de lparam=0x5abed800 ok=1
+out t=17581 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x34007de lparam=0x5abed800 ok=1
+out t=17596 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x38007de lparam=0x5abed800 ok=1
+out t=17612 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x38007de lparam=0x5abed800 ok=1
+out t=17628 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x38007de lparam=0x5abed800 ok=1
+out t=17645 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x34007dd lparam=0x5abee800 ok=1
+out t=17661 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x30007dc lparam=0x5abee800 ok=1
+out t=17677 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x2c007da lparam=0x5abef000 ok=1
+out t=17692 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x28007db lparam=0x5abef000 ok=1
+out t=17708 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x24007da lparam=0x5abef800 ok=1
+out t=17724 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x24007da lparam=0x5abef800 ok=1
+out t=17741 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x24007da lparam=0x5abef800 ok=1
+out t=17756 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x24007da lparam=0x5abef800 ok=1
+out t=17773 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x20007d9 lparam=0x5abf0000 ok=1
+out t=17788 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x1c007d8 lparam=0x5abf0800 ok=1
+out t=17805 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x18007d7 lparam=0x5abf0800 ok=1
+out t=17820 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x18007d6 lparam=0x5abf0800 ok=1
+out t=17837 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x10007d4 lparam=0x5abf1800 ok=1
+out t=17853 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xc007d3 lparam=0x5abf2000 ok=1
+out t=17868 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7d2 lparam=0x5a7f3000 ok=1
+out t=17884 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7d2 lparam=0x5a7f5800 ok=1
+out t=17901 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7d2 lparam=0x5a7f8000 ok=1
+out t=17917 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7d9 lparam=0x5a7fb800 ok=1
+out t=17933 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7ed lparam=0x57400000 ok=1
+out t=17948 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7f1 lparam=0x40000000 ok=1
+out t=17964 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x7f8 lparam=0x2d000000 ok=1
+out t=17981 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x12c00000 ok=1
+out t=17996 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x8000000 ok=1
+out t=18012 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x1400000 ok=1
+out t=18029 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x400000 ok=1
+out t=18045 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x0 ok=1
+out t=18357 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x400000 ok=1
+out t=18373 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x400000 ok=1
+out t=18388 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x0 ok=1
+out t=18405 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xffc00000 lparam=0x0 ok=1
+out t=18421 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xffc00000 lparam=0x0 ok=1
+out t=18437 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x0 ok=1
+out t=18500 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3ff800 lparam=0x0 ok=1
+out t=18517 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x0 ok=1
+out t=18532 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x1 lparam=0x0 ok=1
+out t=18549 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xffc00001 lparam=0xffc00000 ok=1
+out t=18565 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xffc00000 lparam=0xffffffff ok=1
+out t=18580 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0xffc00000 lparam=0xffffffff ok=1
+out t=18597 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x3fffff ok=1
+out t=18613 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x3ff800 ok=1
+out t=18629 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x3ff800 ok=1
+out t=18645 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0x3ff800 ok=1
+out t=18660 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0xffc00000 ok=1
+out t=18676 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0xff800000 ok=1
+out t=18692 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0xff800000 ok=1
+out t=18709 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0xff800000 ok=1
+out t=18725 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0xffc00000 ok=1
+out t=18741 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0xffc00000 ok=1
+out t=18757 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0xffc00000 ok=1
+out t=18773 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0xffc00000 ok=1
+out t=18789 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0xffc00000 ok=1
+out t=18805 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0xffc00000 ok=1
+out t=18821 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x0 lparam=0xff800000 ok=1
+out t=18836 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3ff000 lparam=0xfdc00000 ok=1
+out t=18853 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3fe800 lparam=0xfc000000 ok=1
+out t=18869 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3fd800 lparam=0xf9800000 ok=1
+out t=18884 api=post hwnd=0x10c12 msg=0xc1b8 wparam=0x3fd800 lparam=0xf4400000 ok=1
+out t=31101 api=send hwnd=0x10c12 msg=0x4a wparam=0x1042c lparam=0x20ef2fc4e8 ok=1 copy_data=0x11 data=01000000020000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+out t=31691 api=send hwnd=0x10c12 msg=0x4a wparam=0x1042c lparam=0x20ef2fc4e8 ok=1 copy_data=0x11 data=00000000020000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+out t=35774 api=send hwnd=0x10c12 msg=0x4a wparam=0x1042c lparam=0x20ef2fc4e8 ok=1 copy_data=0x11 data=01000000030000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+out t=36445 api=send hwnd=0x10c12 msg=0x4a wparam=0x1042c lparam=0x20ef2fc4e8 ok=1 copy_data=0x11 data=00000000030000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+out t=36926 api=send hwnd=0x10c12 msg=0x4a wparam=0x1042c lparam=0x20ef2fc4e8 ok=1 copy_data=0x11 data=01000000050000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+out t=37646 api=send hwnd=0x10c12 msg=0x4a wparam=0x1042c lparam=0x20ef2fc4e8 ok=1 copy_data=0x11 data=00000000050000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+out t=37935 api=send hwnd=0x10c12 msg=0x4a wparam=0x1042c lparam=0x20ef2fc4e8 ok=1 copy_data=0x11 data=01000000060000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+out t=38576 api=send hwnd=0x10c12 msg=0x4a wparam=0x1042c lparam=0x20ef2fc4e8 ok=1 copy_data=0x11 data=00000000060000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+out t=38861 api=send hwnd=0x10c12 msg=0x4a wparam=0x1042c lparam=0x20ef2fc4e8 ok=1 copy_data=0x11 data=01000000090000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+out t=40102 api=send hwnd=0x10c12 msg=0x4a wparam=0x1042c lparam=0x20ef2fc4e8 ok=1 copy_data=0x11 data=00000000090000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+out t=40102 api=send hwnd=0x10c12 msg=0x4a wparam=0x1042c lparam=0x20ef2fc388 ok=1 copy_data=0xa data=010000004150505f36313900
+out t=40196 api=send hwnd=0x10c12 msg=0x4a wparam=0x1042c lparam=0x20ef2fc388 ok=1 copy_data=0xa data=000000004150505f36313900
+out t=41000 api=send hwnd=0x10c12 msg=0x4a wparam=0x1042c lparam=0x20ef2fc388 ok=1 copy_data=0xa data=010000004150505f393000
+out t=41001 api=send hwnd=0x10c12 msg=0x4a wparam=0x1042c lparam=0x20ef2fc388 ok=1 copy_data=0xa data=000000004150505f393000
+out t=41821 api=send hwnd=0x10c12 msg=0x4a wparam=0x1042c lparam=0x20ef2fc388 ok=1 copy_data=0xa data=010000004150505f31313900
+out t=41822 api=send hwnd=0x10c12 msg=0x4a wparam=0x1042c lparam=0x20ef2fc388 ok=1 copy_data=0xa data=000000004150505f31313900
+out t=42825 api=send hwnd=0x10c12 msg=0x4a wparam=0x1042c lparam=0x20ef2fc388 ok=1 copy_data=0xa data=010000004150505f3130333739393500
+out t=42826 api=send hwnd=0x10c12 msg=0x4a wparam=0x1042c lparam=0x20ef2fc388 ok=1 copy_data=0xa data=000000004150505f3130333739393500
+out t=46729 api=post hwnd=0x10c12 msg=0xc1bd wparam=0xf9b000b lparam=0x10001 ok=1
+out t=46730 api=post hwnd=0x10c12 msg=0xc1bd wparam=0xf9b000b lparam=0x2 ok=1
+out t=55229 api=post hwnd=0x10c12 msg=0xc1bb wparam=0xf9b0002 lparam=0x0 ok=1
+in t=55242 msg=0x4a wparam=0x10c12 lparam=0x20ef2ff630 copy_data=0x6c3f data=2e0000009b0f0000030000001c0000007300770044006f00630041005300530045004d0042004c0059000000300c
+in t=55242 msg=0xc1bc wparam=0xf9b000b lparam=0x1
+out t=55242 api=post hwnd=0x10c12 msg=0xc1bd wparam=0xf9b000b lparam=0x10001 ok=1
+in t=55242 msg=0x4a wparam=0x10c12 lparam=0x20ef2ff640 copy_data=0x6c3f data=280000009b0f0000030000000d000000ffffffff41007300730065006d0062006c0079000000ff40
+in t=55242 msg=0xc1bc wparam=0xf9b000b lparam=0x2
+out t=55242 api=post hwnd=0x10c12 msg=0xc1bd wparam=0xf9b000b lparam=0x2 ok=1
+in t=55243 msg=0xc1bc wparam=0xf9b000b lparam=0x3
+out t=55243 api=post hwnd=0x10c12 msg=0xc1bd wparam=0xf9b000b lparam=0x3 ok=1
+out t=56536 api=send hwnd=0x10c12 msg=0x4a wparam=0x1042c lparam=0x20ef2fc388 ok=1 copy_data=0xa data=010000004150505f36313900
+out t=56690 api=send hwnd=0x10c12 msg=0x4a wparam=0x1042c lparam=0x20ef2fc388 ok=1 copy_data=0xa data=000000004150505f36313900
+out t=58430 api=post hwnd=0x10c12 msg=0xc1bb wparam=0xf9b0002 lparam=0x0 ok=1
+in t=58472 msg=0xc1bc wparam=0xf9b000b lparam=0x1
+out t=58472 api=post hwnd=0x10c12 msg=0xc1bd wparam=0xf9b000b lparam=0x10001 ok=1
+in t=58472 msg=0x4a wparam=0x10c12 lparam=0x20ef2ff630 copy_data=0x6c3f data=2e0000009b0f0000030000001c0000007300770044006f00630041005300530045004d0042004c00590000000000
+in t=58472 msg=0xc1bc wparam=0xf9b000b lparam=0x2
+out t=58472 api=post hwnd=0x10c12 msg=0xc1bd wparam=0xf9b000b lparam=0x2 ok=1
+in t=58472 msg=0x4a wparam=0x10c12 lparam=0x20ef2ff640 copy_data=0x6c3f data=280000009b0f0000030000000d000000ffffffff41007300730065006d0062006c0079000000ff40
+in t=58472 msg=0xc1bc wparam=0xf9b000b lparam=0x3
+out t=58472 api=post hwnd=0x10c12 msg=0xc1bd wparam=0xf9b000b lparam=0x3 ok=1
+out t=64852 api=post hwnd=0x10c12 msg=0xc1bb wparam=0xf9b0002 lparam=0x0 ok=1
+out t=65454 api=post hwnd=0x10c12 msg=0xc1bb wparam=0xf9b0002 lparam=0x0 ok=1

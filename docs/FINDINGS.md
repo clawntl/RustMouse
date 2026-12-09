@@ -244,6 +244,10 @@ Captured on 2026-12-09 on this machine (3DxWare 10.9.14, SpaceMouse Pro) with `t
 | `3dxtest-buttons` | `3DxTest.exe` | siappdll | V3DCMD event per button, sync filter events from Rotate |
 | `actions-sample` | `actions_settings_sample.exe` | siappdll + AppCmd | Ext XML (`Transport` = `S80`), sync ID, classic button events, focus queries |
 | `viewer` | `3DxViewer10.exe` | TDxNavLib → siappdll | driver/device info, scale/version gets, bank "Default", app (action ID) events |
+| `fusion` | `Fusion360.exe` | siappdll (V3DCMD hints) | OPEN "Fusion 360", motion, V3DCMDs for Fit/T/R/F/Roll, Fusion command IDs for keys 1–4 |
+| `cube3d-magellan` | `Cube3D.exe` | Magellan (mwmtrans) | registration, device port, motion, button messages, filter sets |
+| `solidworks-session` | `SLDWORKS.exe` | Magellan (mwmtrans) | registration, device type, FILTER gets, bank/info-line packets, motion |
+| `solidworks-buttons` | `SLDWORKS.exe` | Magellan (mwmtrans) | V3DCMDs and `APP_*` action IDs via `WM_COPYDATA` |
 
 New facts (details in the spec):
 - `SI_ANY_DEVICE` on the wire is `0xFFFFFFFF`.
@@ -264,6 +268,12 @@ New facts (details in the spec):
 - SiSync travels as messages with wParam = hashCode << 16 | item. Arguments are packed per item into the lParam. FUNCTION, AXIS_LABEL and ORIENTATION, and any whole packet, travel as `WM_COPYDATA` with dwData 0x6C3F. The hashCode is computed as for SpaceWare: Cube3D gives 0x0E42.
 - `CommandEvent` codes 0x6C2F–0x6C3C handle registration, device type and port, and the start-up broadcast. Cube3D also sends 0x6C30/31/32, which the stock server ignores.
 
-**SolidWorks uses the Magellan transport.** SOLIDWORKS 3DEXPERIENCE R2027x, with the 3Dconnexion Add-In for SOLIDWORKS 3.8.0.21825 (`TDxSW64.dll`) loaded, produced no s80trans traffic. A probe hooking the `UdTrans*` exports of all four plug-ins showed that mwmtrans serves it: the sync query and filter sets (FILTER 1/2/3) for hashCode 0x13B7, plus the motion. The probe also showed that 3DxService passes each device event through **every** transport plug-in's `UdTransSendEvent` (s80, mwm, kmj, 3DxNLServer, then `UdTransFlush`), and each plug-in acts only on its own connections. A full `mwmtrace.js` capture of SolidWorks is still to do. Fusion is installed too (`NuBase10.dll` references siappdll and NlCreate) and is also still to capture.
+**SolidWorks uses the Magellan transport.** SOLIDWORKS 3DEXPERIENCE R2027x, with the 3Dconnexion Add-In for SOLIDWORKS 3.8.0.21825 (`TDxSW64.dll`), never talks to s80trans. A probe hooking the `UdTrans*` exports of all four plug-ins showed that mwmtrans serves it. The probe also showed that 3DxService passes each device event through **every** transport plug-in's `UdTransSendEvent` (s80, mwm, kmj, 3DxNLServer, then `UdTransFlush`), and each plug-in acts only on its own connections. The captures (spec/magellan.md §6a) show the following:
+- Buttons arrive only as `WM_COPYDATA`: V3DCMDs {pressed, function} with dwData 0x11, and keys 1–4 as action IDs `APP_*` with dwData 10.
+- Bank and info-line text go app → server as whole SiSync packets. The first ones carry hashCode 0.
+- On each activation the app gets FILTER 1–3 by message.
+- The device type reported is 1.
 
-**Corpus coverage.** Of the Phase 2 corpus, only the 3Dconnexion tools are installed here: 3DxTest, 3DxViewer, and the SDK samples. SolidWorks, Solid Edge, Photoshop, Unity, Unreal, Fusion and a TDxInput app are not, and Onshape (browser bridge) was not captured yet.
+**Fusion uses SpaceWare.** Fusion (Autodesk webdeploy build; `NuBase10.dll` holds the siappdll and NavLib references) opens a SpaceWare connection named "Fusion 360" with V3DCMD hints. Fit, T, R, F and Roll arrive as V3DCMDs 2/3/5/6/9; keys 1–4 arrive as type-10 app events carrying Fusion command IDs (`Extrude`, `Revolve`, `FusionHoleCommand`, `PatternRectangular`). The golden test is `fusion.trace`, and the existing SpaceWare checker passes it unchanged.
+
+**Corpus coverage.** Captured: 3DxTest, 3DxViewer, the SDK samples, Cube3D, SolidWorks and Fusion. SolidWorks and Fusion are installed here; my earlier search missed them because it only looked for folder names under Program Files. Not installed: Solid Edge, Photoshop, Unity, Unreal and a TDxInput app. Onshape (browser bridge) is not captured yet.

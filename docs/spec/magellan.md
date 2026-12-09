@@ -8,7 +8,7 @@ This is the legacy protocol that Magellan-era apps use. They never load siappdll
 
 `UdTransInit` (M:0x180003a10) does the following:
 
-- Registers eight window messages, in this order: `CommandEvent`, `MotionEvent`, `ButtonPressEvent`, `ButtonReleaseEvent`, `SyncCommandEvent`, `SyncGetEvent`, `SyncSetEvent`, `V3DCMDEvent`. The ids differ per session, so both sides look them up by name.
+- Registers eight window messages, in this order: `CommandEvent`, `MotionEvent`, `ButtonPressEvent`, `ButtonReleaseEvent`, `SyncCommandEvent`, `SyncGetEvent`, `SyncSetEvent`, `V3DCMDEvent`. The ids differ per session and need not be consecutive (another app can register a message in between, e.g. `CommandEvent` 0xC1B6 then `MotionEvent` 0xC1B8 **[trace]**), so both sides look them up by name.
 - Calls `ChangeWindowMessageFilter(…, MSGFLT_ADD)` (M:0x180008bd0) for `CommandEvent`, the three sync messages and `WM_COPYDATA`, so a lower-integrity app can reach the server.
 - Registers the class `MAGELLAN_3D_CONTROLLER`: style `CS_HREDRAW|CS_VREDRAW`, background `COLOR_WINDOW+1`, window procedure M:0x1800082f0.
 - Creates the window "Magellan 3D Controller" with style 0x02CF0000 (`WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN|WS_CLIPSIBLINGS`, not visible) at (1, 1, 10, 10), then sets `GWLP_USERDATA` = 0x29BA2.
@@ -29,7 +29,7 @@ The wParam holds a code. Handlers are in the window procedure M:0x1800082f0; the
 | 0x6C32 | app → server | integer | Only logged (string resource 0x12). Cube3D sent 4 **[trace]**. |
 | 0x6C35 | app → server | hashCode << 16 \| flag | Enable the connection (flag ≠ 0) or disable it. |
 | 0x6C38 | server → broadcast | 0 | The server has started (M:0x180008d30). |
-| 0x6C39 | server → app | device type | Device type (M:0x180009b00). CNEXT.EXE, 3DEXPERIENCE.EXE and DELMIA.EXE get 0xC629 (SpacePilot Pro) for any device type above 0xC629. |
+| 0x6C39 | server → app | device type | Device type (M:0x180009b00). CNEXT.EXE, 3DEXPERIENCE.EXE and DELMIA.EXE get 0xC629 (SpacePilot Pro) for any device type above 0xC629. SolidWorks received 1 for a SpaceMouse Pro **[trace]**: the value is not the USB product ID. |
 | 0x6C3A | app → server | the app's window | Ask for 0x6C39. |
 | 0x6C3B | app → server | the app's window | Ask for 0x6C3C. Cube3D sends this first **[trace]**. |
 | 0x6C3C | server → app | 0x10000 | Device port. The lParam is always 0x10000 (M:0x18000a080) **[trace]**. |
@@ -65,7 +65,9 @@ M:0x180007460 sends button events from internal button events (type 0xC = press,
 
 With a SpaceMouse Pro under the default Cube3D profile, these button numbers arrived **[trace]**: 31 (lParam 0x40000000; the first button pressed, which per the requested order was Menu), 3, 5, 6 and 9. These match the SpaceWare function numbers for T, R, F and Roll (spaceware-ipc §6.3). Fit, keys 1–4, Esc, Alt, Shift and Ctrl produced no button messages in this run.
 
-V3DCMDs are not delivered as `V3DCMDEvent`. M:0x180007670 sends a `WM_COPYDATA` with **dwData 0x11** (event type 17) and cbData 0x88. The payload starts with u32 pressed; the remaining 0x80 bytes are copied from two 64-byte caller blocks, whose layout is not yet resolved. App action commands go out from M:0x180007950 as `WM_COPYDATA` with **dwData 10** and cbData = len + 5. The payload is {u32 pressed, ASCII action id, NUL}, the same as the SpaceWare type-10 record without its type word. Neither path appeared in the Cube3D run.
+V3DCMDs are not delivered as `V3DCMDEvent`. M:0x180007670 sends them as `WM_COPYDATA` with **dwData 0x11** (event type 17), cbData 0x88. The payload is {u32 pressed, u32 function, 128 zero bytes} **[trace: SolidWorks]**. App action commands go out from M:0x180007950 as `WM_COPYDATA` with **dwData 10** and cbData = len + 5. The payload is {u32 pressed, ASCII action ID, NUL}, the same as the SpaceWare type-10 record without its type word **[trace: SolidWorks]**. Both are sent (not posted), with wParam = the server window. Press and release each send one message; for actions the release follows at once.
+
+Which path a button takes depends on the app and its profile. Cube3D gets Magellan button messages. SolidWorks gets none: Fit, T, R, F and Roll arrive as V3DCMDs 2, 3, 5, 6 and 9 (the SpaceWare function numbers), and keys 1–4 as the add-in's action IDs `APP_619`, `APP_90`, `APP_119`, `APP_1037995` **[trace]**. Menu sends nothing to either app; the service opens its radial menu.
 
 ## 5. SiSync over messages
 
@@ -110,9 +112,22 @@ An app can also send a whole SiSync packet as `WM_COPYDATA` with dwData 0x6C3F. 
 6. While the cap moves, the server posts `MotionEvent` and ends each movement with an all-zero sample. Buttons arrive as press/release pairs. Filter changes arrive as `SyncSetEvent`.
 7. On close, the app sends 0x6C2F with the server's own window.
 
+## 6a. Observed session (SolidWorks, [trace])
+
+These observations are from SOLIDWORKS 3DEXPERIENCE R2027x with the 3Dconnexion Add-In for SOLIDWORKS 3.8.0.21825 (`TDxSW64.dll`, sha `653dd997…9e3d`). The golden tests are `solidworks-session.trace` and `solidworks-buttons.trace`. SolidWorks always uses this transport, never siappdll.
+
+1. The app sends 0x6C2F (register) and 0x6C3A (get device type). The server posts 0x6C39 with lParam 1 and a `SyncCommandEvent` query.
+2. Before the query reaches it, the app sends two SiSync sets as `WM_COPYDATA` 0x6C3F with **hashCode 0**: CURRENT_BANK (0x1C) "Default", and INFO_LINE (0x0D) {i32 −1, "No Document"}. After the query it uses its hashCode: 0x13B7 (`SLDWORKS.EXE` 905 + hwnd 0x10FB2).
+3. On every query (every activation), the app sends `SyncGetEvent` FILTER 1, 2 and 3, one at a time. Each is answered at once by `SyncSetEvent` (filter, value). The answers were (1, 1), (2, 1), (3, 0); after a toggle, (2, 0). Between gets it re-sends CURRENT_BANK and INFO_LINE.
+4. On document change, it sends CURRENT_BANK with the document type ("swDocASSEMBLY") and INFO_LINE with its name ("Assembly").
+5. Filter changes from the device are pushed as unsolicited `SyncSetEvent`s.
+
+The strings in these packets are UTF-16 and NUL-terminated. `size` includes 2 more bytes after the NUL, which hold uninitialised data. cbData equals `size`.
+
 ## 7. Open items
 
 - What 0x6C30, 0x6C31 and 0x6C32 mean to the app. The stock server ignores them.
-- The `WM_COPYDATA` V3DCMD and action paths, and `V3DCMDEvent` (registered but never sent). None of these was exercised by Cube3D. An app built against the Magellan SDK that enables V3DCMDs would show them.
-- Why Fit and keys 1–4 produced nothing in Cube3D. They may be bound to profile actions that this transport does not forward.
+- `V3DCMDEvent` is registered but never sent.
+- How the device type (1 for a SpaceMouse Pro) is derived.
+- Why Fit and keys 1–4 produced nothing in Cube3D. In SolidWorks they work (§4), so this is Cube3D's profile.
 - `kmjtrans.dll`, the other legacy transport.

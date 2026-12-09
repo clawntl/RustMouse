@@ -294,3 +294,48 @@ fn trace_viewer() {
         ]
     );
 }
+
+fn pressed_functions(s: &Seen) -> Vec<u32> {
+    s.events
+        .iter()
+        .filter_map(|e| match e {
+            Event::Cmd {
+                pressed: 1,
+                function,
+            } => Some(*function),
+            _ => None,
+        })
+        .collect()
+}
+
+fn pressed_actions(s: &Seen) -> Vec<&str> {
+    s.events
+        .iter()
+        .filter_map(|e| match e {
+            Event::App {
+                pressed: 1,
+                action_id,
+            } => Some(action_id.as_str()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn trace_fusion() {
+    // Fusion (Autodesk webdeploy build, NuBase10.dll) over SpaceWare.
+    let s = check("fusion", b"Fusion360.exe");
+    assert_eq!(s.opens.len(), 1);
+    assert_eq!(s.opens[0].app_name, "Fusion 360");
+    // Fit, T, R, F, Roll as V3DCMDs; keys 1–4 as Fusion command IDs.
+    assert_eq!(pressed_functions(&s), [2, 3, 5, 6, 9]);
+    assert_eq!(
+        pressed_actions(&s),
+        [
+            "Extrude",
+            "Revolve",
+            "FusionHoleCommand",
+            "PatternRectangular"
+        ]
+    );
+}
