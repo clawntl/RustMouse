@@ -50,7 +50,7 @@ TDxNavLib.dll (rust) ───────────────────�
 | `3dxkmj.sys` / `3dxshim.sys` | none | Keyboard/mouse/joystick emulation is out of scope (§1). Button-to-keystroke actions use `SendInput` in rmservice. |
 | `3DxPair.exe` | `bins/pair` | Optional, low priority: receiver pairing protocol to be reverse-engineered. Only wireless devices need it. |
 | `3DxDFU.exe`, `libdfu.dll`, WinUSB DFU inf | `bins/dfu` + our own WinUSB inf | Optional, low priority; last; brick risk. Users can update firmware with 3DxWare on another machine. |
-| `Cfg/*.xml` app profiles | **our own** profiles in `profiles/` | Write fresh profiles per app; optional import of a user's existing exported settings |
+| `Cfg/*.xml` app profiles | **our own** profiles in `profiles/` | Write fresh profiles per app; optional import of a user's existing exported settings. Never delete the user's `%APPDATA%\3Dconnexion\3DxWare\Cfg` files: SolidCraft reads `solidcraft-KMJ.xml` itself (FINDINGS §4.1) |
 | registry keys apps use to detect the driver | written by our installer | Known: KiCad requires `HKLM\SOFTWARE\3Dconnexion\3DxSoftware` `Version` ≥ `10.7.2` (spec/navlib.md §1; stock writes `10.9.14.745`, plus `Home Directory`). Check other clients for further keys. |
 | `3DxNS_Local.exe` (toasts) | nothing | Not needed |
 
@@ -82,7 +82,7 @@ Use Frida via REA to log IPC requests and replies, posted events, COM calls, WAM
 - `3DxTest`, 3DxViewer / 3DxAssembly
 - SolidWorks, Fusion, KiCad, Onshape in a browser, the Cube3D Magellan sample
 - our own TDxInput test client (no TDxInput app is available)
-- SolidCraft and Blender, which must stay unaffected
+- SolidCraft and Blender, which must stay unaffected (SolidCraft checked, FINDINGS §4.1; Blender is not installed here, so it is unchecked)
 
 ### 3.3 Differential testing
 | Clients | Server | Proves |

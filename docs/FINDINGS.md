@@ -75,7 +75,26 @@ Every client API ends up in `siappdll.dll`, which talks to `3DxService.exe` over
 | Unreal plugin | `siappdll` (`SiOpenEx`, `SiOpenWinAddHint*`, `SiAppCmd*`, `SiAppCfg*`) and `NlCreate` | strings |
 | Unity plugin (.NET `TDx.SpaceMouse.Navigation3D.dll`) | `TDxNavLib` via `NativeNavlibWrapper` | managed strings |
 | `3DxNLServer.exe` | `TDxNavLib` | strings |
-| SolidCraft | **no driver**: `hidapi 2.6.7` (hidapi-rs) plus its own report-descriptor parsing; also a `spacenavd` path | binary strings, THIRD-PARTY-LICENSES.txt |
+| SolidCraft | **no driver API**: `hidapi 2.6.7` (hidapi-rs) plus its own report-descriptor parsing; also a `spacenavd` path. It does read its 3DxWare app profile XML (§4.1) | binary strings, THIRD-PARTY-LICENSES.txt, disassembly |
+
+### 4.1 SolidCraft and the stock stack [static + observed, 2026-12-09]
+
+SolidCraft 0.59.0 (`solidcraft.exe`, SHA-256 `b8f9a1af…d7ff1`) must stay unaffected (PLAN §3.2).
+
+- **No client API.** The running process loads `hid.dll` and none of siappdll, TDxNavLib, TDxInput or spwini. It is not a SpaceWare, Magellan, NavLib or browser-bridge client, so replacing those changes nothing for it.
+- **HID.** It reads the device through hidapi in shared mode. It coexists with our reader and with 3DxService (§9.1, "Concurrent readers"). Its log says `3D mouse: hid 046d:c62b read through the hidraw device (driver setting Automatic)`.
+- **The 3DxWare app profile.** SolidCraft reads `%APPDATA%\3Dconnexion\3DxWare\Cfg\solidcraft-KMJ.xml` and re-applies it when the file changes (log line `3D mouse: applying updated 3DxWare axis profile`). It ignores a file over 1 MiB (`ignoring oversized 3DxWare profile`).
+  - 3DxService created this file on 2026-10-27 as a keyboard/mouse-emulation profile, `InheritsFromID` `ID_Default_KMJ_Cfg`.
+  - Its last axis maps input `HIDMultiAxis_Rx` to output `HIDMouse_Wheel`, reversed. So under stock, tilting the cap in SolidCraft also produces wheel input [inferred from the profile]. RustMouse drops this emulation (CLAUDE.md requirement 1).
+- **Profile fields SolidCraft reads** [static]. Source: the parser around VA `0x14943d1f0`–`0x14943e900`; axis-name matcher at `0x14943d0f0`; quick-xml 0.41.0. Per `Axis`, it reads:
+  - `Input/ActionID` and `Output/ActionID`, where `HIDMultiAxis_X`, `_Y`, `_Z`, `_Rx`, `_Ry`, `_Rz` map to axes 0–5;
+  - `Enabled` and `Reversed` (case-insensitive "true");
+  - `Scale` (a finite double).
+  
+  It also reads `OverallScale` (a double). It does not compare against `Min`, `Max`, `Grab`, `InheritsFromID` or the signature. What a non-axis output such as `HIDMouse_Wheel` does there is [unknown].
+- **Consequence for RustMouse.**
+  - Leave the user's existing `Cfg\*.xml` in place (never delete it on install or uninstall).
+  - If our settings UI offers axis settings for SolidCraft, write them to this file with these fields. Otherwise SolidCraft keeps reading the last values 3DxWare saved.
 
 ## 5. SpaceWare IPC (client side, `siappdll` x64) [observed]
 
@@ -213,6 +232,8 @@ Notes [inferred]:
 - Button bit `n` is virtual key `V3DK = n + 1`. All 15 buttons confirmed: 0 Menu, 1 Fit, 2 T, 4 R, 5 F, 8 Roll, 12-15 keys 1-4, 22 Esc, 23 Alt, 24 Shift, 25 Ctrl, 26 Rotate.
 - Shared-mode reads work on a machine with 3DxWare 10.9.14 and `3dxhid.sys` installed [observed].
 - **Concurrent readers [observed, 2026-12-09].** `hidmon` and SolidCraft (hidapi) both received motion at the same time. With `3DxService.exe` also running, hidmon still received every report and SolidCraft behaved the same, with no doubled motion. So RustMouse can read the device in shared mode alongside other readers, the stock service included.
+
+**SolidCraft [static + observed, 2026-12-09].** Checked against SolidCraft 0.59.0 (`C:\Program Files\SolidCraft\solidcraft.exe`, 516 MB, SHA-256 `b8f9a1af090692c32f51daaad8da695be10bca1843e36e61a3ee6bc3aefd7ff1`). See §4.1.
 
 **Other devices [inferred]**
 - 256F devices are expected to send all six axes in report 1 (12 bytes). The decoder chooses by payload length.
