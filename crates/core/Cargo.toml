@@ -3,6 +3,7 @@ name = "rustmouse-core"
 description = "Filtering, sensitivity, locks, button banks, action sets, per-app profiles"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish = false

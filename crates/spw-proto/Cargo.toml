@@ -3,6 +3,7 @@ name = "rustmouse-spw-proto"
 description = "SpaceWare IPC wire protocol: shared-memory layout, commands, events"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish = false

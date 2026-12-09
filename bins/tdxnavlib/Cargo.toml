@@ -3,6 +3,7 @@ name = "rustmouse-tdxnavlib"
 description = "Drop-in TDxNavLib.dll: Navigation Library ABI and navigation engine (x64 and x86)"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish = false
