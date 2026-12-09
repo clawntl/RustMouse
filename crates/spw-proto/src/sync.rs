@@ -114,6 +114,73 @@ impl SyncPacket {
     }
 }
 
+/// hashCode as `SiSyncSendQuery` computes it (siappdll x64
+/// 4.3.26171.3006 `0x180049660`): the sum of `toupper` over the ANSI module
+/// base name of the process, plus a per-connection seed (the dword at
+/// `conn+0x1430`, meaning unknown). Wrapping arithmetic, as in the u32 field.
+pub fn hash_code(module_base_name: &[u8], seed: u32) -> u32 {
+    module_base_name
+        .iter()
+        .take_while(|&&c| c != 0)
+        .fold(0u32, |h, &c| {
+            h.wrapping_add(u32::from(c.to_ascii_uppercase()))
+        })
+        .wrapping_add(seed)
+}
+
+/// Status the server returns when the client's reply buffer is too small.
+pub const STATUS_BUFFER_TOO_SMALL: i32 = 0x14;
+
+/// Reply to a 0x7E SiSync get (spec §7.2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SyncReply {
+    /// Status 0 and the reply packet.
+    Ok(SyncPacket),
+    /// Buffer too small: the size needed.
+    TooSmall(u32),
+    /// Any other non-zero status.
+    Error(i32),
+}
+
+impl SyncReply {
+    /// Encodes the reply payload.
+    pub fn encode(&self) -> Vec<u8> {
+        let mut w = Writer::new();
+        match self {
+            Self::Ok(p) => {
+                w.i32(0).bytes(&p.encode());
+            }
+            Self::TooSmall(n) => {
+                w.i32(STATUS_BUFFER_TOO_SMALL).u32(*n);
+            }
+            Self::Error(e) => {
+                w.i32(*e);
+            }
+        }
+        w.into_bytes()
+    }
+
+    /// Decodes the reply payload.
+    pub fn decode(b: &[u8]) -> Result<Self, DecodeError> {
+        let mut r = Reader::new(b);
+        let status = r.i32()?;
+        match status {
+            0 => {
+                let size = Reader::new(r.remaining()).u32()? as usize;
+                let packet = r.bytes(size)?;
+                Ok(Self::Ok(SyncPacket::decode(packet)?))
+            }
+            STATUS_BUFFER_TOO_SMALL if b.len() == 8 => Ok(Self::TooSmall(r.u32()?)),
+            e => Ok(Self::Error(e)),
+        }
+    }
+}
+
+/// Reads a NUL-terminated UTF-16 string argument at `offset` into a packet.
+pub fn wstr_at(packet: &[u8], offset: usize) -> Option<String> {
+    packet.get(offset..).map(crate::codec::from_utf16z)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -143,5 +210,34 @@ mod tests {
         .encode();
         b[8] = 9;
         assert!(SyncPacket::decode(&b).is_err());
+    }
+
+    #[test]
+    fn hash() {
+        assert_eq!(hash_code(b"ab\0", 1), u32::from(b'A') + u32::from(b'B') + 1);
+    }
+
+    #[test]
+    fn reply_round_trip() {
+        let p = SyncPacket {
+            hash_code: 7,
+            opcode: Opcode::Get,
+            item: item::VERSION,
+            args: [4u32.to_le_bytes(), 1u32.to_le_bytes()].concat(),
+        };
+        for r in [
+            SyncReply::Ok(p),
+            SyncReply::TooSmall(0x40),
+            SyncReply::Error(-3),
+        ] {
+            assert_eq!(SyncReply::decode(&r.encode()).unwrap(), r);
+        }
+    }
+
+    #[test]
+    fn wstr() {
+        let mut b = vec![0u8; 0x14];
+        b.extend(crate::codec::utf16z("Bank 1"));
+        assert_eq!(wstr_at(&b, 0x14).unwrap(), "Bank 1");
     }
 }

@@ -22,4 +22,4 @@ pub mod ring;
 pub mod sync;
 
 pub use codec::{DecodeError, HandleWidth, Reader, Writer};
-pub use command::Command;
+pub use command::{Command, DevPort, OpenTarget};

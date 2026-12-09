@@ -118,7 +118,11 @@ The full protocol is in [docs/spec/spaceware-ipc.md](spec/spaceware-ipc.md), wit
 - `GetFactory` / `IAppext` and `SiAppCmd*` / `SiAppCfg*` send **no XML over IPC**: they write `%LOCALAPPDATA%\3Dconnexion\3DxWare\Cfg\Ext\<pid>.<syncid>.{commands,images,settings}.xml` and then send SiSync 0x20 and 0x1C. The stock stack never deletes these files; stale ones (`12988.393834.*`, `436.395434.*`) were found on this machine.
 - **x86 siappdll** uses the same header offsets, the same 30 command ids and the same reply flags. Its internal send helper `0x1001ac70` is `__fastcall`; the exports checked so far are `__stdcall` (`SiOpen` `RET 0x14`, `SiBeep` `RET 0x8`).
 
-Still [unknown]: the 0x87 OpenPort reply beyond the OPEN prefix, most SiSync item argument layouts, IAppext slot arguments and the server-only commands. See spec §9.
+- OPENPORT (0x87) carries a 400-byte `SiDevPort` (devID, devType, devClass, devName[128], portName[260]) in place of OPEN's devID; its reply is `status, H, SiDevPort, mapNum, msg`.
+- Every `SiSync*` export is mapped to its item, opcode, arguments and reply offsets. The get reply is `i32 status` + a packet that echoes the request header. `SiSyncSendQuery` sets hashCode to the sum of `toupper` over the exe's module base name plus a per-connection seed (`conn+0x1430`, meaning unknown).
+- The 9 IAppext slots are tied to their stores: slot 0/1/2 write/update/reset the settings, commands and images Ext files; 3 adds a commands tree; 4 sets `"ActionSet"`; 5/6 get/set a settings value; 7 adds a value-changed handler; 8 writes images. IAppext is a virtual base (thunks adjust `this` by `*(int*)(this-4)`).
+
+Still [unknown]: the hashCode seed, the 0x2B V3DKey struct and SetTarget's four u32s, the C++ argument structs behind IAppext/`SiAppCmd*` (Phase 6, SDK headers) and the server-only commands. See spec §9.
 
 ## 6. Exported APIs [observed]
 

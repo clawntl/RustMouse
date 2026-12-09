@@ -96,7 +96,7 @@ Sender addresses are in `S64`; the x86 DLL uses the same ids, payloads (with H p
 | 0x7A | SiGetDeviceInfo | 1 | — | 0x9C bytes: `i32 status, u32 devType, u32 numButtons, u32 numDegrees, u32 canBeep, u32 major, u32 minor, char firmware[128]` |
 | 0x7C | SiSetUiMode | 0 | `u32 mode` | — |
 | 0x7D | SiSync set/command | 0 | SiSync packet (§7) | — |
-| 0x7E | SiSync get | 1 | SiSync packet (§7) | `i32 status` + item data |
+| 0x7E | SiSync get | 1 | SiSync packet (§7) | `i32 status` + reply packet (§7.2) |
 | 0x7F | SiGetDeviceName | 1 | — | `i32 status, char name[128]` |
 | 0x80 | SiGetButtonName | 1 | `u32 button` | `i32 status, char name[128]` |
 | 0x81 | SiGetDeviceImageFileName | 1 | `u32 buf_len` | `i32 status` + name, up to `buf_len + 8` bytes; an 8-byte reply with status 0x14 carries `u32 required_len` [observed `S64:0x180022810`] |
@@ -104,7 +104,7 @@ Sender addresses are in `S64`; the x86 DLL uses the same ids, payloads (with H p
 | 0x84 | SiGetButtonV3DK | 1 | `u32 button` | `i32 status, u32 v3dk` |
 | 0x85 | SiGetButtonNameV3DK | 1 | `u32 v3dk` | 0x84 bytes: `i32 status, char name[128]` (`S64:0x1800225f0`) |
 | 0x86 | SiOpen / SiOpenEx | 1 | (no H) §5.1 | §5.1 (receive buffer 0x20) |
-| 0x87 | SiOpenPort | 1 | (no H) like 0x86, built by `S64:0x18001f0b0` | 0x1AC bytes [partially unknown, §9] |
+| 0x87 | SiOpenPort / SiOpenPortEx | 1 | (no H) §5.2 | §5.2 (receive buffer 0x1AC) |
 | 0x88 | SiGrabAttach_ProcessID | 1 | `u32 pid` | `i32 status, H handle, u32 mapNum, u32 msg` |
 | 0x89 | SiGrabSet_GrabType | 0 | `u32 type` (≤ 7) | — |
 | 0x8A | SiGrabRemove_GrabType | 0 | `u32 type` | — |
@@ -136,6 +136,20 @@ Request, in order:
 x64 `SiOpenData`: `hWnd@0, transCtl@8, processID@0x10, WCHAR exeFile[260]@0x14, libFlag@0x21C, hints@0x220/0x224/0x228`.
 
 Reply (24 bytes with an 8-byte H; siappdll receives into 0x20): `i32 status, H app_handle, u32 devID, u32 mapNum, u32 window_message`. The client opens `SpaceWareMemMap<mapNum:02>` (`S64:0x18001cc60`) and listens for `window_message` on its HWND.
+
+### 5.2 OPENPORT (0x87) [observed `S64:0x18001f0b0`]
+
+Same as OPEN except that item 3 (`u32 devID`) is replaced by a 400-byte `SiDevPort`:
+
+| Offset | Field |
+|---|---|
+| 0x000 | u32 devID |
+| 0x004 | u32 devType |
+| 0x008 | u32 devClass |
+| 0x00C | char devName[128] |
+| 0x08C | char portName[260] |
+
+Reply: `i32 status, H app_handle, SiDevPort (400 bytes, the server's view of the port), u32 mapNum, u32 window_message` (420 bytes with an 8-byte H). The same `SiDevPort` layout is the body of the 0x67 reply after its status.
 
 ## 6. Events
 
@@ -185,58 +199,74 @@ Types (SDK numbering, from `si.h`; names from memory [inferred]): 1 button, 2 mo
 
 s80trans builds motion events by copying the profile engine's `HIDMultiAxis_X/Y/Z/Rx/Ry/Rz` action values into `mData[0..5]` unchanged (and `AltMouseAxis_*` into a second set). The default profiles (`Cfg\Base.xml`, `AppDefCfg.xml`) map each `HIDMultiAxis_*` input to the same-named output with `Reversed=false`, scale 1.0, range −512..511. So no sign flip happens between the profile and SiApp. How the core turns HID usages into `HIDMultiAxis_*` values (`3DxService.exe` / `UdDev\HIDDev.dll`) is [unknown]; until a trace says otherwise, RustMouse passes the HID frame (FINDINGS §9.1) through unchanged.
 
-## 7. SiSync packet [observed `S64:0x180022e20` (get), `S64:0x180023160` (set)]
+## 7. SiSync packet [observed `S64:0x180022e20` (get), `S64:0x180023160` (set); item layouts from every `SiSync*` export, `S64:0x180049660..0x180049ca0`]
 
-After H: `u32 size, u32 hashCode (conn+0x5A0 dword), u32 opcode, u32 item, args…`. Opcode 1 = command, 2 = get, 3 = set.
+### 7.1 Request
 
-| Item | Meaning | Args |
-|---|---|---|
-| 0x01 | version | |
-| 0x02 | query | |
-| 0x04 | number of functions | |
-| 0x05 | function | |
-| 0x06 | button assignment | |
-| 0x07 | button assignment, absolute | |
-| 0x08 | button name | wide string |
-| 0x09 | axis label | |
-| 0x0A | orientation | |
-| 0x0B | filter | |
-| 0x0C | axes state | 6-bit mask |
-| 0x0D | info line | wide string |
-| 0x0E | scale, overall | |
-| 0x0F–0x14 | scale TX, TY, TZ, RX, RY, RZ | |
-| 0x15 | invoke absolute function | |
-| 0x16 | button state | |
-| 0x18 | file writing | 1 = suspend, 0 = resume |
-| 0x19 | invoke action ID | `u32` + wide string |
-| 0x1A | create button bank | wide string |
-| 0x1B | delete button bank | |
-| 0x1C | current bank / activate action set | wide string (also get) |
-| 0x1D | previous bank | |
-| 0x1E | next bank | |
-| 0x20 | sync ID | |
-| 0x2B | button assignment V3DKey | packet size 0x208 |
-| 0x2C | invoke action ID with argument | 2 wide strings |
-| 0x2D | set target | packet size 0x220 |
-| 0x2E | set current bank group | 2 wide strings |
-| 0x2F | LED intensity | |
-| 0x30 | LCD backlight intensity | |
+After H: `u32 size, u32 hashCode, u32 opcode, u32 item, args…`. `size` counts the whole packet including this 16-byte header. Opcode 1 = command, 2 = get, 3 = set.
+
+**hashCode** is the dword at `conn+0x5A0`. `SiSyncSendQuery` recomputes it: the sum of `toupper(c)` over the process's module base name (ANSI, `K32GetModuleBaseNameA`), plus the dword at `conn+0x1430` (`conn[0x50C]`, meaning [unknown]). Every later SiSync packet carries that value; the server can use it to tell which app a sync packet belongs to.
+
+### 7.2 Get reply
+
+The 0x7E reply is `i32 status` followed by a reply packet that repeats the request header (its own `size` first) and fills in the values. siappdll copies `size` bytes into the caller's buffer. If the buffer is too small, the server answers with 8 bytes, `i32 0x14, u32 required_size`, and siappdll returns `SPW_ERROR`-style 0x14 with the size.
+
+### 7.3 Items
+
+"wstr" is a NUL-terminated UTF-16 string that runs to the end of the packet. Offsets are from the start of the packet.
+
+| Item | Export | Op | Request args | Get reply values |
+|---|---|---|---|---|
+| 0x01 | SiSyncGetVersion | 2 | — | +0x10 u32 major, +0x14 u32 minor |
+| 0x02 | SiSyncSendQuery | 1 | — (recomputes hashCode, §7.1) | — |
+| 0x04 | SiSyncGetNumberOfFunctions | 2 | — | +0x10 u32 count |
+| 0x05 | SiSyncGetFunction | 2 | u32 index (size = `2·name_cap + 0x1A`) | +0x14 u32 absolute function number, +0x18 wstr name |
+| 0x06 | SiSyncGet/SetButtonAssignment | 2/3 | u32 button [, u32 function] | +0x14 u32 function |
+| 0x07 | SiSyncSetButtonAssignmentAbsolute | 3 | u32 button, u32 absolute function | — |
+| 0x08 | SiSyncSetButtonName | 3 | u32 button, wstr | — |
+| 0x09 | SiSyncGet/SetAxisLabel | 2/3 | u32 axis [, wstr] (get size = `2·cap + 0x16`) | +0x14 wstr label |
+| 0x0A | SiSyncGet/SetOrientation | 2/3 | set: 6 × i32 (size 0x28) | +0x10 6 × i32 |
+| 0x0B | SiSyncGet/SetFilter | 2/3 | u32 filter (1..3) [, u32 value] | +0x14 u32 value |
+| 0x0C | SiSyncGet/SetAxesState | 2/3 | set: u32 mask (6 bits) | +0x10 u32 mask |
+| 0x0D | SiSyncSetInfoLine | 3 | u32 duration, wstr | — |
+| 0x0E | SiSyncGet/SetScaleOverall | 2/3 | set: f32 scale | +0x10 f32 |
+| 0x0F–0x14 | SiSyncGet/SetScaleTx … Rz | 2/3 | set: f32 scale | +0x10 f32 |
+| 0x15 | SiSyncInvokeAbsoluteFunction | 1 | u32 function | — |
+| 0x16 | SiSyncSetButtonState | 3 | u32 button, u32 state | — |
+| 0x18 | SiSyncSuspend/ResumeFileWriting | 1 | u32 1 = suspend, 0 = resume | — |
+| 0x19 | SiSyncInvokeActionID | 1 | u32 flags, wstr action id | — |
+| 0x1A | SiSyncCreateButtonBank | 1 | wstr | — |
+| 0x1B | SiSyncDeleteButtonBank | 1 | wstr | — |
+| 0x1C | SiSyncSet/GetCurrentButtonBank | 3/2 | set: wstr; get: +0x14 u32 cap (size = `2·cap + 0x18`) | +0x10 wstr |
+| 0x1D | SiSyncPreviousButtonBank | 1 | — | — |
+| 0x1E | SiSyncNextButtonBank | 1 | — | — |
+| 0x20 | SiSyncSetSyncID / SiSyncSetGrabSyncID | 3 | u32 sync id | — |
+| 0x2B | SiSyncSetButtonAssignmentV3DKey | 3 | u32 button, 0x1F4-byte assignment struct passed through (size 0x208) | — |
+| 0x2C | invoke action ID with argument | 1 | u32 flags, wstr id, wstr argument | — |
+| 0x2D | SiSyncSetTarget | 3 | 4 × u32, wchar[128], wchar[128] (size 0x220) | — |
+| 0x2E | SiSyncSetCurrentButtonBankGroup | 3 | wchar[256] group, wstr bank (size `2·len + 0x214`) | — |
+| 0x2F | SiSyncGet/SetLEDIntensityOverall | 2/3 | set: u32 | +0x10 u32 |
+| 0x30 | SiSyncGet/SetLCDBacklightIntensityOverall | 2/3 | set: u32 | +0x10 u32 |
+
+The scale values are typed `float` in the SDK; on the wire they are 4 opaque bytes [inferred]. Get packets for fixed-size items are sent with only the 16-byte header (plus the selector u32 where one is listed); the reply-buffer size siappdll passes is 0x18, or 0x28 for orientation.
 
 ## 8. GetFactory / IAppext and SiAppCmd / SiAppCfg [observed]
 
 `GetFactory("CID_SIAPPDLL_Factory")` (`S64:0x180044700`) returns a `CFactory` (`S64:0x180044830`; vtables `S64:0x1800c5648 / 0x1800c5690 / 0x1800c56a8`) that creates `CID_SIAPPDLL_Appext`. `IAppext` has 9 slots; the `CAppextImpl` vtable is `S64:0x1800c5418..0x1800c5458`:
 
-| Slot thunk | Implementation |
-|---|---|
-| `S64:0x1800446ac` | `S64:0x18003cc70` |
-| `S64:0x1800446c4` | `S64:0x18003cec0` |
-| `S64:0x18004464c` | `S64:0x18003d7e0` |
-| `S64:0x180044640` | `S64:0x18003d0f0` |
-| `S64:0x1800446dc` | `S64:0x18003d240` ("ActionSet") |
-| `S64:0x180044634` | `S64:0x18003d280` |
-| `S64:0x1800446e8` | `S64:0x18003d3e0` |
-| `S64:0x18004468c` | `S64:0x18003d4e0` |
-| `S64:0x18004461c` | `S64:0x18003d220` |
+| Slot | Thunk | Implementation | Signature (x64) | Does [inferred from callees] |
+|---|---|---|---|---|
+| 0 | `S64:0x1800446ac` | `S64:0x18003cc70` | `(this, p, out)` | writes the settings (`0x180046290`), commands (`0x180036560`) and images (`0x180029560`) Ext files, then notifies the server |
+| 1 | `S64:0x1800446c4` | `S64:0x18003cec0` | `(this, p, out)` | counterpart of slot 0 on the same three stores (`0x180047170`, `0x1800374d0`, `0x180029ba0`) |
+| 2 | `S64:0x18004464c` | `S64:0x18003d7e0` | `(this, p, bool)` | resets the three stores (`0x180038e20`, `0x18002a770`, `0x180048400`) |
+| 3 | `S64:0x180044640` | `S64:0x18003d0f0` | `(this, u32* p)` | builds a commands tree and adds it (`0x180037ea0`) |
+| 4 | `S64:0x1800446dc` | `S64:0x18003d240` | `(this, p)` | sets property `"ActionSet"` through its own vtable +0x30: activate action set |
+| 5 | `S64:0x180044634` | `S64:0x18003d280` | `(this, void* buf, const char* key, size_t* len)` | settings get value (`0x180047550`); `*len` in/out, like `SiAppCfgGetValue` |
+| 6 | `S64:0x1800446e8` | `S64:0x18003d3e0` | `(this, key, value)` | settings set value (`0x180047900`), like `SiAppCfgSetValue` |
+| 7 | `S64:0x18004468c` | `S64:0x18003d4e0` | `(this, handler*)` | registers a value-changed handler (boost signals2), like `SiAppCfgAddValueChangedHandler` |
+| 8 | `S64:0x18004461c` | `S64:0x18003d220` | `(this, p, size)` | images store (`0x180029c00`), like `SiAppCmdWriteActionImages` |
+
+The thunks adjust `this` by the offset stored just before the vtable pointer (`this - *(int*)(this-4)`), i.e. IAppext is a virtual base. The slot argument types are pointers to the same C++ structures the `SiAppCmd*` / `SiAppCfg*` exports take; their member layouts come from the SDK headers in Phase 6.
 
 AddRef/Release: `S64:0x18003c2a0` / `S64:0x18003c340`.
 
@@ -244,9 +274,9 @@ AddRef/Release: `S64:0x18003c2a0` / `S64:0x18003c340`.
 
 ## 9. Open items [unknown]
 
-- Exact request/reply layout of 0x87 (OpenPort) beyond the shared OPEN prefix; the 0x1AC-byte reply probably adds device and port names (0x1AC − 0x20 = 128 + 260 + 8) [inferred].
-- Per-item argument and reply layouts for most SiSync items.
-- Meaning of the IAppext slots' arguments.
+- What the dword at `conn+0x1430` that seeds hashCode holds.
+- The 0x1F4-byte V3DKey assignment struct (0x2B) and the four u32s of SetTarget (0x2D).
+- The C++ argument structures of the IAppext slots and `SiAppCmd*` (Phase 6, from the SDK headers).
 - Server-only commands (4, 0x69–0x71, 0x73, 0x74, 0x7B, 0x82, 0xCA).
 - HID usage → `HIDMultiAxis_*` conversion inside the core.
 - Full x86 per-export calling-convention table (exports seen so far are `__stdcall`: `SiOpen` `RET 0x14`, `SiBeep` `RET 0x8`); needed in Phase 4.

@@ -151,13 +151,64 @@ impl HandshakeReply {
     }
 }
 
-/// Request of [`Command::Open`] (spec §5.1; siappdll x64 `0x18001e890`).
+/// `SiDevPort`: device/port description used by OPENPORT and 0x67
+/// (spec §5.2; siappdll x64 `0x18001f0b0`). 400 bytes.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct DevPort {
+    /// Device id.
+    pub dev_id: u32,
+    /// SDK device type.
+    pub dev_type: u32,
+    /// SDK device class.
+    pub dev_class: u32,
+    /// Device name.
+    pub dev_name: String,
+    /// Port name.
+    pub port_name: String,
+}
+
+impl DevPort {
+    /// Encoded size.
+    pub const SIZE: usize = 400;
+
+    /// Appends the struct.
+    pub fn write(&self, w: &mut Writer) {
+        w.u32(self.dev_id)
+            .u32(self.dev_type)
+            .u32(self.dev_class)
+            .cstr(&self.dev_name, NAME_LEN)
+            .cstr(&self.port_name, PORT_NAME_LEN);
+    }
+
+    /// Reads the struct.
+    pub fn read(r: &mut Reader<'_>) -> Result<Self, DecodeError> {
+        Ok(Self {
+            dev_id: r.u32()?,
+            dev_type: r.u32()?,
+            dev_class: r.u32()?,
+            dev_name: r.cstr(NAME_LEN)?,
+            port_name: r.cstr(PORT_NAME_LEN)?,
+        })
+    }
+}
+
+/// What an OPEN request asks for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OpenTarget {
+    /// [`Command::Open`]: a device id (0 = any).
+    Device(u32),
+    /// [`Command::OpenPort`]: a port description.
+    Port(DevPort),
+}
+
+/// Request of [`Command::Open`] and [`Command::OpenPort`] (spec §5.1–§5.2;
+/// siappdll x64 `0x18001e890` and `0x18001f0b0`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpenRequest {
     /// Application name.
     pub app_name: String,
-    /// Requested device (0 = any).
-    pub dev_id: u32,
+    /// Device id or port.
+    pub target: OpenTarget,
     /// Client-side connection pointer, opaque to the server.
     pub client_ptr: u64,
     /// Bit 0: hWnd from SiOpenData; bit 1: internal window. 1..=15.
@@ -186,10 +237,14 @@ impl OpenRequest {
         let mut hdr = self.hints_header;
         hdr[4..8].copy_from_slice(&(self.hints.len() as u32).to_le_bytes());
         let mut out = Writer::new();
-        out.u32(name.len() as u32)
-            .bytes(&name)
-            .u32(self.dev_id)
-            .handle(w, self.client_ptr)
+        out.u32(name.len() as u32).bytes(&name);
+        match &self.target {
+            OpenTarget::Device(id) => {
+                out.u32(*id);
+            }
+            OpenTarget::Port(p) => p.write(&mut out),
+        }
+        out.handle(w, self.client_ptr)
             .u32(OPEN_MAGIC.0)
             .u32(OPEN_MAGIC.1)
             .u32(self.open_flags)
@@ -202,12 +257,24 @@ impl OpenRequest {
         out.into_bytes()
     }
 
-    /// Decodes the request.
-    pub fn decode(b: &[u8], w: HandleWidth) -> Result<Self, DecodeError> {
+    /// Command this request is sent with.
+    pub fn command(&self) -> Command {
+        match self.target {
+            OpenTarget::Device(_) => Command::Open,
+            OpenTarget::Port(_) => Command::OpenPort,
+        }
+    }
+
+    /// Decodes the request of `cmd` ([`Command::Open`] or [`Command::OpenPort`]).
+    pub fn decode(cmd: Command, b: &[u8], w: HandleWidth) -> Result<Self, DecodeError> {
         let mut r = Reader::new(b);
         let name_len = r.u32()? as usize;
         let app_name = from_utf16z(r.bytes(name_len)?);
-        let dev_id = r.u32()?;
+        let target = match cmd {
+            Command::Open => OpenTarget::Device(r.u32()?),
+            Command::OpenPort => OpenTarget::Port(DevPort::read(&mut r)?),
+            _ => return Err(DecodeError::Invalid("open command")),
+        };
         let client_ptr = r.handle(w)?;
         let _magic = (r.u32()?, r.u32()?);
         let open_flags = r.u32()?;
@@ -229,7 +296,7 @@ impl OpenRequest {
         let hints = r.bytes(hints_len)?.to_vec();
         Ok(Self {
             app_name,
-            dev_id,
+            target,
             client_ptr,
             open_flags,
             hwnd,
@@ -389,31 +456,19 @@ impl DriverInfoReply {
 pub struct DevicePortReply {
     /// 0 on success.
     pub status: i32,
-    /// Device id.
-    pub dev_id: u32,
-    /// SDK device type.
-    pub dev_type: u32,
-    /// SDK device class.
-    pub dev_class: u32,
-    /// Device name.
-    pub dev_name: String,
-    /// Port name.
-    pub port_name: String,
+    /// Device and port.
+    pub port: DevPort,
 }
 
 impl DevicePortReply {
     /// Encoded size.
-    pub const SIZE: usize = 0x194;
+    pub const SIZE: usize = 4 + DevPort::SIZE;
 
     /// Encodes the reply.
     pub fn encode(&self) -> Vec<u8> {
         let mut w = Writer::new();
-        w.i32(self.status)
-            .u32(self.dev_id)
-            .u32(self.dev_type)
-            .u32(self.dev_class)
-            .cstr(&self.dev_name, NAME_LEN)
-            .cstr(&self.port_name, PORT_NAME_LEN);
+        w.i32(self.status);
+        self.port.write(&mut w);
         w.into_bytes()
     }
 
@@ -422,11 +477,48 @@ impl DevicePortReply {
         let mut r = Reader::new(b);
         Ok(Self {
             status: r.i32()?,
-            dev_id: r.u32()?,
-            dev_type: r.u32()?,
-            dev_class: r.u32()?,
-            dev_name: r.cstr(NAME_LEN)?,
-            port_name: r.cstr(PORT_NAME_LEN)?,
+            port: DevPort::read(&mut r)?,
+        })
+    }
+}
+
+/// Reply to [`Command::OpenPort`] (spec §5.2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenPortReply {
+    /// 0 on success.
+    pub status: i32,
+    /// Server-side app handle.
+    pub handle: u64,
+    /// The opened port as the server sees it.
+    pub port: DevPort,
+    /// Per-connection map number (0–99).
+    pub map_num: u32,
+    /// Registered window message the server posts.
+    pub message: u32,
+}
+
+impl OpenPortReply {
+    /// Size of the buffer siappdll receives into.
+    pub const RECV_SIZE: usize = 0x1AC;
+
+    /// Encodes the reply.
+    pub fn encode(&self, w: HandleWidth) -> Vec<u8> {
+        let mut out = Writer::new();
+        out.i32(self.status).handle(w, self.handle);
+        self.port.write(&mut out);
+        out.u32(self.map_num).u32(self.message);
+        out.into_bytes()
+    }
+
+    /// Decodes the reply.
+    pub fn decode(b: &[u8], w: HandleWidth) -> Result<Self, DecodeError> {
+        let mut r = Reader::new(b);
+        Ok(Self {
+            status: r.i32()?,
+            handle: r.handle(w)?,
+            port: DevPort::read(&mut r)?,
+            map_num: r.u32()?,
+            message: r.u32()?,
         })
     }
 }
@@ -477,7 +569,7 @@ mod tests {
     fn open_round_trip() {
         let req = OpenRequest {
             app_name: "RustMouse test".into(),
-            dev_id: 0,
+            target: OpenTarget::Device(0),
             client_ptr: 0x1_2345_6780,
             open_flags: 1,
             hwnd: 0x40_0A12,
@@ -489,7 +581,7 @@ mod tests {
         let b = req.encode(HandleWidth::Eight);
         // name (4 + 30) + devID 4 + H 8 + magic 8 + flags 4 + 2×H 16 + 8 + 16 + 3
         assert_eq!(b.len(), 34 + 4 + 8 + 8 + 4 + 16 + 8 + 16 + 3);
-        let back = OpenRequest::decode(&b, HandleWidth::Eight).unwrap();
+        let back = OpenRequest::decode(Command::Open, &b, HandleWidth::Eight).unwrap();
         assert_eq!(back.hints, req.hints);
         assert_eq!(back.app_name, req.app_name);
         assert_eq!(back.hwnd, req.hwnd);
@@ -499,7 +591,7 @@ mod tests {
     fn open_rejects_bad_flags() {
         let req = OpenRequest {
             app_name: "x".into(),
-            dev_id: 0,
+            target: OpenTarget::Device(0),
             client_ptr: 0,
             open_flags: 0,
             hwnd: 0,
@@ -510,7 +602,7 @@ mod tests {
         };
         let b = req.encode(HandleWidth::Eight);
         assert_eq!(
-            OpenRequest::decode(&b, HandleWidth::Eight),
+            OpenRequest::decode(Command::Open, &b, HandleWidth::Eight),
             Err(DecodeError::Invalid("open flags"))
         );
     }
@@ -554,13 +646,14 @@ mod tests {
         assert_eq!(v.encode().len(), DriverInfoReply::SIZE);
         let p = DevicePortReply {
             status: 0,
-            dev_id: 1,
-            dev_type: 0,
-            dev_class: 0,
-            dev_name: "SpaceMouse Pro".into(),
-            port_name: String::new(),
+            port: DevPort {
+                dev_id: 1,
+                dev_name: "SpaceMouse Pro".into(),
+                ..DevPort::default()
+            },
         };
-        assert_eq!(p.encode().len(), DevicePortReply::SIZE);
+        assert_eq!(p.encode().len(), 0x194);
+        assert_eq!(DevicePortReply::decode(&p.encode()).unwrap(), p);
     }
 
     #[test]
@@ -568,5 +661,45 @@ mod tests {
         let b = handle_args(HandleWidth::Eight, 5, &[1]);
         let (h, rest) = split_handle(&b, HandleWidth::Eight).unwrap();
         assert_eq!((h, rest), (5, &[1, 0, 0, 0][..]));
+    }
+
+    #[test]
+    fn open_port_round_trip() {
+        let port = DevPort {
+            dev_id: 2,
+            dev_type: 0,
+            dev_class: 0,
+            dev_name: "SpaceMouse Pro".into(),
+            port_name: r"\\?\HID#VID_046D&PID_C62B".into(),
+        };
+        let req = OpenRequest {
+            app_name: "port test".into(),
+            target: OpenTarget::Port(port.clone()),
+            client_ptr: 1,
+            open_flags: 2,
+            hwnd: 3,
+            trans_ctl: 4,
+            lib_flag: 5,
+            hints_header: [0; 16],
+            hints: vec![],
+        };
+        assert_eq!(req.command(), Command::OpenPort);
+        let b = req.encode(HandleWidth::Eight);
+        let back = OpenRequest::decode(Command::OpenPort, &b, HandleWidth::Eight).unwrap();
+        assert_eq!(back, req);
+        let reply = OpenPortReply {
+            status: 0,
+            handle: 9,
+            port,
+            map_num: 1,
+            message: 0xC000,
+        };
+        let rb = reply.encode(HandleWidth::Eight);
+        assert_eq!(rb.len(), 420);
+        assert!(rb.len() <= OpenPortReply::RECV_SIZE);
+        assert_eq!(
+            OpenPortReply::decode(&rb, HandleWidth::Eight).unwrap(),
+            reply
+        );
     }
 }
