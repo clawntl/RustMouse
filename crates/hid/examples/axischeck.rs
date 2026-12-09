@@ -93,7 +93,7 @@ fn main() -> std::io::Result<()> {
             if clean {
                 ""
             } else {
-                "   (not clean: second axis was large; consider re-running)"
+                "   (second axis also large: normal for tilts, which also slide the cap; re-run if unsure)"
             }
         );
         results.push((step, top, sign, peak, clean));

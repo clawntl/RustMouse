@@ -177,6 +177,18 @@ The inf has more entries; extract the full list in phase 0 (still open).
 - The button-to-virtual-key mapping of other models is [unknown].
 
 **General**
-- Axes are in the HID frame. Which physical direction is positive on each axis, and the conversion to the SiApp frame, are still [unknown]; the conversion belongs to the server.
+- **Axis directions (SpaceMouse Pro) [observed]** with `axischeck`, 2026-12-09. The frame is right-handed: +X right, +Y towards the user, +Z down.
+
+  | Movement | Axis | Sign |
+  |---|---|---|
+  | slide right | TX | + |
+  | pull towards user | TY | + |
+  | lift up | TZ | − |
+  | tilt forward (top away from user) | RX | − |
+  | tilt right (top to the right) | RY | − |
+  | twist clockwise, seen from above | RZ | + |
+
+  Tilts also produce translation in the same direction (forward tilt peaked RX −344 with TY −260; right tilt peaked RY −350 with TX +257). That is mechanical coupling; filtering it out is the server's job (dominant-axis mode).
+- The conversion from this HID frame to the SiApp frame is still [unknown] and belongs to the server. Get it from 3DxService RE or oracle traces.
 - `V3DK_*` values (1 Menu … 31 Minus) come from the SDK header `virtualkeys.hpp`. The values used by the SpaceMouse Pro buttons agree with the device; the rest are transcribed from memory and still unverified.
 - Still [unknown]: LED/LCD output reports, wireless-receiver reports (battery, pairing), and the button reports of the Enterprise and other large devices.
