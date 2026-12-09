@@ -75,6 +75,7 @@ All add-ins use only documented host extension points, never edit host files, an
   - the `GetFactory` → `IFactory`/`IAppext` vtables
   - x86 differences
 - **3DxService**: IPC dispatcher, ring buffers, window messages, focus logic, profile engine, helper-launch rules, RPC endpoint.
+- **mwmtrans** (legacy Magellan window-message protocol, used by Magellan-era apps such as the `Cube3D` sample) and **kmjtrans**: the other UdTrans transports.
 - **TDxNavLib**: property names and types, the `navlib::value` layout, the navigation math.
 - **spwini, TDxInput** (typelib → IDL), **ProfileServer** (interfaces and callers), **NLServer** (WAMP procedures/topics, cert bootstrap), **Mgl** (MIDL interface, callers).
 - **Stock add-ins** (TDxSW64, TDxSolidEdge, Photoshop, Unity, Unreal): which host APIs they call and which features they offer. This is the behaviour spec for our add-ins.

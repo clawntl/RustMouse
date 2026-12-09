@@ -5,6 +5,7 @@
 //! 4.3.26171.3006 `0x180049fe0`, SHA-256 `f15edf12…d362`).
 
 use crate::codec::{DecodeError, Reader, Writer};
+use crate::sync::SyncPacket;
 
 /// SDK event types (`SiEventType`).
 #[allow(missing_docs)]
@@ -91,6 +92,85 @@ impl SpwEvent {
         }
         e.period = r.i32()?;
         Ok(e)
+    }
+}
+
+/// Size of a V3DCMD event record (type 0x11) as the stock server sends it.
+pub const CMD_EVENT_SIZE: usize = 140;
+
+/// Any event carried in a ring record (spec §6.3). Layouts of types 10, 11
+/// and 17 were observed in oracle traces on 2026-12-09.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Event {
+    /// Button (1), motion (2), zero (4) and other `SiSpwData` events.
+    Spw(SpwEvent),
+    /// Application command (10): a profile button mapped to one of the
+    /// app's own action IDs. `{u32 10, u32 pressed, NUL-terminated ASCII id}`.
+    App {
+        /// 1 on press, 0 on release.
+        pressed: u32,
+        /// Action ID, e.g. `ID_MENU_OPEN`.
+        action_id: String,
+    },
+    /// Sync (11): a SiSync packet from the server, e.g. the query (item 2)
+    /// sent when the app gains focus.
+    Sync(SyncPacket),
+    /// V3DCMD (17), for clients whose open hints ask for it:
+    /// `{u32 17, u32 pressed, u32 function, zero padding}` (140 bytes).
+    Cmd {
+        /// 1 on press, 0 on release.
+        pressed: u32,
+        /// `V3DCMD_*` function (1 menu, 2 fit, 3 top, 5 right, 6 front,
+        /// 9 roll, 13–16 keys 1–4 on the SpaceMouse Pro).
+        function: u32,
+    },
+}
+
+impl Event {
+    /// Decodes a ring record payload.
+    pub fn decode(b: &[u8]) -> Result<Self, DecodeError> {
+        let mut r = Reader::new(b);
+        match r.u32()? {
+            kind::APP => {
+                let pressed = r.u32()?;
+                let rest = r.remaining();
+                let end = rest.iter().position(|&c| c == 0).unwrap_or(rest.len());
+                Ok(Self::App {
+                    pressed,
+                    action_id: String::from_utf8_lossy(&rest[..end]).into_owned(),
+                })
+            }
+            kind::SYNC => Ok(Self::Sync(SyncPacket::decode(r.remaining())?)),
+            kind::CMD => Ok(Self::Cmd {
+                pressed: r.u32()?,
+                function: r.u32()?,
+            }),
+            _ => Ok(Self::Spw(SpwEvent::decode(b)?)),
+        }
+    }
+
+    /// Encodes the record payload the way the stock server does.
+    pub fn encode(&self) -> Vec<u8> {
+        let mut w = Writer::new();
+        match self {
+            Self::Spw(e) => return e.encode(),
+            Self::App { pressed, action_id } => {
+                w.u32(kind::APP)
+                    .u32(*pressed)
+                    .bytes(action_id.as_bytes())
+                    .bytes(&[0]);
+            }
+            Self::Sync(p) => {
+                w.u32(kind::SYNC).bytes(&p.encode());
+            }
+            Self::Cmd { pressed, function } => {
+                w.u32(kind::CMD).u32(*pressed).u32(*function);
+                let mut v = w.into_bytes();
+                v.resize(CMD_EVENT_SIZE, 0);
+                return v;
+            }
+        }
+        w.into_bytes()
     }
 }
 

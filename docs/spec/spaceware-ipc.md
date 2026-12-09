@@ -2,7 +2,7 @@
 
 The private protocol between `siappdll.dll` (and everything layered on it: TDxNavLib, TDxInput, the vendor add-ins) and the 3DxWare server. On the server side it lives in the `UdTrans\s80trans.dll` plug-in loaded by `3DxService.exe`, not in 3DxService itself.
 
-Everything here comes from static analysis with REA/Ghidra; nothing has been captured from live traffic yet. Tags: **[observed]** seen in decompiled code, **[inferred]** reasoned from it, **[unknown]** still open.
+Everything here comes from static analysis with REA/Ghidra, checked against live captures of the stock server (`tools/oracle/s80trace.js`, 2026-12-09; golden tests in `crates/spw-proto/tests/oracle_traces.rs`). **[trace]** marks facts seen in those captures. Tags: **[observed]** seen in decompiled code, **[inferred]** reasoned from it, **[unknown]** still open.
 
 ## 0. Binaries and address tags
 
@@ -122,7 +122,7 @@ Request, in order:
 
 1. `u32 name_bytes`
 2. app name, UTF-16, NUL-terminated (`name_bytes` bytes)
-3. `u32 devID` (`SI_ANY_DEVICE` = 0)
+3. `u32 devID`: `SI_ANY_DEVICE` is `0xFFFFFFFF` [trace: 3DxTest, 3DxViewer10, actions sample], echoed in the reply
 4. H: client-side connection pointer, opaque to the server
 5. `u32 3`, `u32 0x80010000` (protocol/version constants [inferred])
 6. `u32 open_flags`: bit 0 = hWnd came from SiOpenData, bit 1 = siappdll created its own window (`S64:0x18004c820`); valid range 1..15
@@ -167,16 +167,18 @@ Records: `u16 seq, u16 len (≤ 0x400), len bytes of raw SiSpwEvent`. Records wr
 
 The server posts `window_message` to the client HWND:
 
-- `wParam = mapNum | flags << 8`
+- `wParam = mapNum | counter << 8`: bits 8–15 are an 8-bit counter the event producer passes in (bits 16–23 of its length argument). In the traces it advanced on motion and zero events, not on command events, and continued across connections [trace]; its meaning is [unknown]
 - `lParam = seq | kind << 16`
 
 | kind | Meaning |
 |---|---|
-| < 0xF0 | a ring record with sequence `seq` is ready |
+| < 0xF0 | a ring record with sequence `seq` is ready; the high word is that record's event type [trace] |
 | 0xFC | inline event: event type in the low 16 bits, no ring record (siappdll itself posts 0xFC0013 and 0xFC0014) |
 | 0xFD | event type 0x14 (reconnect) |
 | 0xFE | resync acknowledged |
 | 0xFF | server shutting down: terminate and reconnect (`S64:0x18001d660`) |
+
+Map numbers are handed out in increasing order (0, 1, 2, 3 for four successive apps), not reused at once [trace].
 
 Sequence handling: if the record's seq is ahead, the client skips forward; a stale seq gives -0x12; a corrupt record gives -0x11, after which the client sends 0xC9 and continues from the returned seq. When the ring is full the server posts `seq-1` so the client notices the gap.
 
@@ -195,6 +197,19 @@ The record carries the raw event. `SiGetEvent` (core `S64:0x180049fe0`) multipli
 
 Types (SDK numbering, from `si.h`; names from memory [inferred]): 1 button, 2 motion, 3 combo, 4 zero, 5 exception, 6 out-of-band, 7 orientation, 8 keyboard, 9 LPFK, 10 app, 11 sync, 12 button press, 13 button release, 14 device change, 15 mouse, 16 joystick, 17 cmd, 18 motion (HID), 19 setting changed, 20 reconnect.
 
+Records seen in the traces [trace]:
+
+| Type | Record | When |
+|---|---|---|
+| 1 button | 48 bytes, `bData` = last, current, pressed, released bitmasks | buttons, for clients whose OPEN has no hints (actions sample) |
+| 2 motion | 48 bytes, `mData` = TX..RZ, period 16–17 | cap deflected |
+| 4 zero | 48 bytes; `bData` holds leftover junk, only type and period matter | cap back at rest |
+| 10 app | `u32 10, u32 pressed, ASCII action ID, NUL` (variable) | a button the profile maps to one of the app's own actions (3DxViewer: `ID_MENU_OPEN` …) |
+| 11 sync | `u32 11` + a SiSync packet (§7) | server query (item 2) when the app gains focus; filter sets (item 0xB) from the Rotate button |
+| 17 cmd | 140 bytes: `u32 17, u32 pressed, u32 V3DCMD function`, zero padding | buttons, for clients whose OPEN hints ask for V3DCMD (3DxTest, NavLib). SpaceMouse Pro: Menu 1, Fit 2, T 3, R 5, F 6, Roll 9, keys 1–4 = 13–16 |
+
+Alt, Shift and Ctrl produce no event: the server turns them into keystrokes itself.
+
 ### 6.4 Axis frame [observed in `T80:0x18000dc50`]
 
 s80trans builds motion events by copying the profile engine's `HIDMultiAxis_X/Y/Z/Rx/Ry/Rz` action values into `mData[0..5]` unchanged (and `AltMouseAxis_*` into a second set). The default profiles (`Cfg\Base.xml`, `AppDefCfg.xml`) map each `HIDMultiAxis_*` input to the same-named output with `Reversed=false`, scale 1.0, range −512..511. So no sign flip happens between the profile and SiApp. How the core turns HID usages into `HIDMultiAxis_*` values (`3DxService.exe` / `UdDev\HIDDev.dll`) is [unknown]; until a trace says otherwise, RustMouse passes the HID frame (FINDINGS §9.1) through unchanged.
@@ -205,11 +220,11 @@ s80trans builds motion events by copying the profile engine's `HIDMultiAxis_X/Y/
 
 After H: `u32 size, u32 hashCode, u32 opcode, u32 item, args…`. `size` counts the whole packet including this 16-byte header. Opcode 1 = command, 2 = get, 3 = set.
 
-**hashCode** is the dword at `conn+0x5A0`. `SiSyncSendQuery` recomputes it: the sum of `toupper(c)` over the process's module base name (ANSI, `K32GetModuleBaseNameA`), plus the dword at `conn+0x1430` (`conn[0x50C]`, meaning [unknown]). Every later SiSync packet carries that value; the server can use it to tell which app a sync packet belongs to.
+**hashCode** is the dword at `conn+0x5A0`. It starts at 0. `SiSyncSendQuery` sets it to the sum of `toupper(c)` over the process's module base name (ANSI, `K32GetModuleBaseNameA`) plus the app's HWND (`conn+0x1430`). The server keeps only the low 16 bits, sends that value in its query sync event, and the client uses it from then on [trace: 3DxTest `0x31F + 0x0326 = 0x645`, 3DxViewer10 sent `0x00530BB8`, server used `0x0BB8`].
 
 ### 7.2 Get reply
 
-The 0x7E reply is `i32 status` followed by a reply packet that repeats the request header (its own `size` first) and fills in the values. siappdll copies `size` bytes into the caller's buffer. If the buffer is too small, the server answers with 8 bytes, `i32 0x14, u32 required_size`, and siappdll returns `SPW_ERROR`-style 0x14 with the size.
+Get requests are padded with zeros up to siappdll's reply-buffer size; `size` gives the real packet length [trace]. The 0x7E reply is `i32 status` followed by a reply packet that repeats the request header (its own `size` first) with **opcode 3** in place of 2 [trace], and fills in the values. siappdll copies `size` bytes into the caller's buffer. If the buffer is too small, the server answers with 8 bytes, `i32 0x14, u32 required_size`, and siappdll returns `SPW_ERROR`-style 0x14 with the size.
 
 ### 7.3 Items
 
@@ -248,7 +263,7 @@ The 0x7E reply is `i32 status` followed by a reply packet that repeats the reque
 | 0x2F | SiSyncGet/SetLEDIntensityOverall | 2/3 | set: u32 | +0x10 u32 |
 | 0x30 | SiSyncGet/SetLCDBacklightIntensityOverall | 2/3 | set: u32 | +0x10 u32 |
 
-The scale values are typed `float` in the SDK; on the wire they are 4 opaque bytes [inferred]. Get packets for fixed-size items are sent with only the 16-byte header (plus the selector u32 where one is listed); the reply-buffer size siappdll passes is 0x18, or 0x28 for orientation.
+The scale values are IEEE `f32` (overall scale read back as `0x3F800000` = 1.0 [trace]). Get packets for fixed-size items are sent with only the 16-byte header (plus the selector u32 where one is listed); the reply-buffer size siappdll passes is 0x18, or 0x28 for orientation.
 
 ## 8. GetFactory / IAppext and SiAppCmd / SiAppCfg [observed]
 
@@ -272,9 +287,22 @@ AddRef/Release: `S64:0x18003c2a0` / `S64:0x18003c340`.
 
 **None of this sends XML over the IPC.** IAppext, `SiAppCmd*` and `SiAppCfg*` write files to `%LOCALAPPDATA%\3Dconnexion\3DxWare\Cfg\Ext\<ProcessID>.<SyncID>.{commands,images,settings}.xml` (KnownFolder `{F1B32785-6FBA-4FCF-9D55-7B8E7F157091}`; writers `S64:0x1800388b0` commands, `S64:0x18002a200` images, `S64:0x180047e30` / `S64:0x180046290` settings). Roots are `AppCommandsExt`, `AppSettingsExt`, … with `ExtFormatVersion="1.0"` and `AppInfo{ExecutableName, SyncID, Transport (e.g. MWM), ProcessID}`. siappdll then tells the server with SiSync 0x20 (sync ID) and 0x1C (activate action set), and posts local 0xFC0013 notifications to itself. The server reads the files; the stock stack never deletes them.
 
+## 8.1 Observed session flow [trace]
+
+1. Connect, handshake (2), init (3), device count (0x65); NavLib also reads driver info (0x68) and device info (0x7A).
+2. OPEN (0x86) → app handle, map number, window message (`0xC185` in this session).
+3. The server posts a sync event: SiSync query (item 2) with the server hashCode.
+4. The client answers with gets of axes state (0xC, `0x3F`) and the dominant filter (0xB/3, `0`); NavLib also reads scale (0xE) and version (1, = 2.0) and sets the current bank (0x1C, `"Default"`). Apps using AppCmd set their sync ID (0x20) first.
+5. Steps 3–4 repeat each time the app gains focus.
+6. On exit the client clears its sync ID (0x20 = 0) and sends CLOSE (0x72).
+
+Replies that carry fixed-size strings (0x7A, 0x7F) contain uninitialised server memory after the NUL; compare strings only up to it.
+
+The Magellan sample `Cube3D.exe` does not use this protocol at all: it registers `MAGELLAN_3D_CONTROLLER` window messages and talks to a "Magellan 3D Controller" window, served by `UdTrans\mwmtrans.dll`. That legacy transport needs its own spec.
+
 ## 9. Open items [unknown]
 
-- What the dword at `conn+0x1430` that seeds hashCode holds.
+- The meaning of the wParam counter (§6.2).
 - The 0x1F4-byte V3DKey assignment struct (0x2B) and the four u32s of SetTarget (0x2D).
 - The C++ argument structures of the IAppext slots and `SiAppCmd*` (Phase 6, from the SDK headers).
 - Server-only commands (4, 0x69–0x71, 0x73, 0x74, 0x7B, 0x82, 0xCA).

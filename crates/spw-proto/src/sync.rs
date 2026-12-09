@@ -98,34 +98,46 @@ impl SyncPacket {
         w.into_bytes()
     }
 
-    /// Decodes a packet. Arguments run to the end of the payload.
+    /// Decodes a packet. Arguments end at `size`: siappdll pads get requests
+    /// up to its reply-buffer size, and the padding is ignored [observed].
     pub fn decode(b: &[u8]) -> Result<Self, DecodeError> {
         let mut r = Reader::new(b);
-        let _size = r.u32()?;
+        let size = r.u32()? as usize;
         let hash_code = r.u32()?;
         let opcode = Opcode::from_u32(r.u32()?).ok_or(DecodeError::Invalid("sync opcode"))?;
         let item = r.u32()?;
+        let args_len = size
+            .checked_sub(HEADER_SIZE)
+            .ok_or(DecodeError::Invalid("sync size"))?;
         Ok(Self {
             hash_code,
             opcode,
             item,
-            args: r.remaining().to_vec(),
+            args: r.bytes(args_len)?.to_vec(),
         })
     }
 }
 
-/// hashCode as `SiSyncSendQuery` computes it (siappdll x64
+/// hashCode as the client computes it in `SiSyncSendQuery` (siappdll x64
 /// 4.3.26171.3006 `0x180049660`): the sum of `toupper` over the ANSI module
-/// base name of the process, plus a per-connection seed (the dword at
-/// `conn+0x1430`, meaning unknown). Wrapping arithmetic, as in the u32 field.
-pub fn hash_code(module_base_name: &[u8], seed: u32) -> u32 {
+/// base name of the process, plus the app's HWND (the dword at
+/// `conn+0x1430`). Wrapping u32 arithmetic.
+pub fn client_hash_code(module_base_name: &[u8], hwnd: u32) -> u32 {
     module_base_name
         .iter()
         .take_while(|&&c| c != 0)
         .fold(0u32, |h, &c| {
             h.wrapping_add(u32::from(c.to_ascii_uppercase()))
         })
-        .wrapping_add(seed)
+        .wrapping_add(hwnd)
+}
+
+/// hashCode as the server uses it: the low 16 bits of
+/// [`client_hash_code`]. The server sends it in its query sync event and the
+/// client uses it from then on [observed in oracle traces of 3DxTest,
+/// actions_settings_sample and 3DxViewer10, 2026-12-09].
+pub fn server_hash_code(module_base_name: &[u8], hwnd: u32) -> u32 {
+    client_hash_code(module_base_name, hwnd) & 0xFFFF
 }
 
 /// Status the server returns when the client's reply buffer is too small.
@@ -214,7 +226,12 @@ mod tests {
 
     #[test]
     fn hash() {
-        assert_eq!(hash_code(b"ab\0", 1), u32::from(b'A') + u32::from(b'B') + 1);
+        // 3DxViewer10 trace: the client sent 0x00530BB8, the server used 0x0BB8.
+        assert_eq!(
+            client_hash_code(b"3DxViewer10.exe\0", 0x0053_07A6),
+            0x0053_0BB8
+        );
+        assert_eq!(server_hash_code(b"3DxViewer10.exe", 0x0053_07A6), 0x0BB8);
     }
 
     #[test]

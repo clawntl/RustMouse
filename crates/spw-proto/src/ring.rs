@@ -131,7 +131,9 @@ pub enum NotifyKind {
 pub struct Notification {
     /// Per-connection map number (low byte of wParam).
     pub map_num: u8,
-    /// Flags (wParam >> 8).
+    /// wParam bits 8 and up. Bits 8–15 are an 8-bit counter passed in by the
+    /// event producer; in the traces it advanced on motion and zero events
+    /// and was shared across connections [observed]. Meaning unknown.
     pub flags: usize,
     /// Low word of lParam.
     pub seq: u16,

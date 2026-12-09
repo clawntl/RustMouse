@@ -122,7 +122,7 @@ The full protocol is in [docs/spec/spaceware-ipc.md](spec/spaceware-ipc.md), wit
 - Every `SiSync*` export is mapped to its item, opcode, arguments and reply offsets. The get reply is `i32 status` + a packet that echoes the request header. `SiSyncSendQuery` sets hashCode to the sum of `toupper` over the exe's module base name plus a per-connection seed (`conn+0x1430`, meaning unknown).
 - The 9 IAppext slots are tied to their stores: slot 0/1/2 write/update/reset the settings, commands and images Ext files; 3 adds a commands tree; 4 sets `"ActionSet"`; 5/6 get/set a settings value; 7 adds a value-changed handler; 8 writes images. IAppext is a virtual base (thunks adjust `this` by `*(int*)(this-4)`).
 
-Still [unknown]: the hashCode seed, the 0x2B V3DKey struct and SetTarget's four u32s, the C++ argument structs behind IAppext/`SiAppCmd*` (Phase 6, SDK headers) and the server-only commands. See spec §9.
+Still [unknown]: the 0x2B V3DKey struct and SetTarget's four u32s, the C++ argument structs behind IAppext/`SiAppCmd*` (Phase 6, SDK headers) and the server-only commands. See spec §9.
 
 ## 6. Exported APIs [observed]
 
@@ -233,3 +233,29 @@ Notes [inferred]:
 - **HID → SiApp frame.** s80trans (`0x18000dc50`, UdTransSendEvent) copies the profile engine's `HIDMultiAxis_X/Y/Z/Rx/Ry/Rz` values into `mData[0..5]` unchanged [observed]. The default profiles (`Cfg\Base.xml`, `AppDefCfg.xml`) map each `HIDMultiAxis_*` to itself with `Reversed=false`, scale 1.0, range −512..511 [observed]. So there is no sign flip between profile and SiApp. The step from HID usages to `HIDMultiAxis_*` (in 3DxService / `HIDDev.dll`) is still [unknown]; until an oracle trace says otherwise, RustMouse passes the HID frame above through unchanged [inferred].
 - `V3DK_*` values (1 Menu … 31 Minus) come from the SDK header `virtualkeys.hpp`. The values used by the SpaceMouse Pro buttons agree with the device; the rest are transcribed from memory and still unverified.
 - Still [unknown]: LED/LCD output reports, wireless-receiver reports (battery, pairing), and the button reports of the Enterprise and other large devices.
+
+## 10. Runtime oracle (Phase 2) [observed]
+
+Captured on 2026-12-09 on this machine (3DxWare 10.9.14, SpaceMouse Pro) with `tools/oracle/s80trace.js` attached to `3DxService.exe` through REA/Frida. The script hooks s80trans.dll 3.10.26171.3006 (hash in §1) at its dispatcher (RVA 0x8930), reply helper (0x2100), event send (0x2190) and its `PostMessageW` calls. Trimmed traces are golden tests in `crates/spw-proto/tests/traces/` and `oracle_traces.rs`; every request, reply, event and notification in them decodes with `rustmouse-spw-proto`, and OPEN, SiSync and events re-encode byte for byte.
+
+| Trace | Client | Transport | What it shows |
+|---|---|---|---|
+| `3dxtest-motion` | `3DxTest.exe` | siappdll (V3DCMD hints) | startup, OPEN, motion and zero events, CLOSE |
+| `3dxtest-buttons` | `3DxTest.exe` | siappdll | V3DCMD event per button, sync filter events from Rotate |
+| `actions-sample` | `actions_settings_sample.exe` | siappdll + AppCmd | Ext XML (`Transport` = `S80`), sync ID, classic button events, focus queries |
+| `viewer` | `3DxViewer10.exe` | TDxNavLib → siappdll | driver/device info, scale/version gets, bank "Default", app (action ID) events |
+
+New facts (details in the spec):
+- `SI_ANY_DEVICE` on the wire is `0xFFFFFFFF`.
+- The notification lParam high word is the record's event type. wParam bits 8–15 are an 8-bit counter shared across connections, meaning [unknown].
+- Map numbers increase per OPEN (0, 1, 2, 3) rather than being reused at once.
+- hashCode: the client sends `sum(toupper(exe name)) + HWND`; the server keeps the low 16 bits and pushes it back in its query sync event, which the client then uses.
+- Get requests are zero-padded beyond their `size`; get replies echo opcode 3.
+- Buttons reach the app in three ways depending on the client and profile: classic button events (type 1), V3DCMD events (type 17: Menu 1, Fit 2, T 3, R 5, F 6, Roll 9, keys 1–4 = 13–16) or app events (type 10, carrying the app's action ID). Alt, Shift and Ctrl become keystrokes and send nothing over IPC.
+- On every focus change the server sends a SiSync query and the client re-reads axes state and filters (and NavLib re-sets bank "Default").
+- 0x7A/0x7F replies carry uninitialised server memory after the string NUL.
+- The stock stack left `Cfg\Ext` files from earlier processes, including PID 436, which was 3DxService itself.
+
+**Legacy Magellan transport.** `Cube3D.exe` never touches siappdll. It uses the Magellan window-message protocol (`MAGELLAN_3D_CONTROLLER`, "Magellan 3D Controller" window, `MagellanProvideAppButtonLabels`), served by `UdTrans\mwmtrans.dll`. RustMouse must implement it too (hard requirement 1); it needs its own static RE and capture.
+
+**Corpus coverage.** Of the Phase 2 corpus, only the 3Dconnexion tools are installed here: 3DxTest, 3DxViewer, and the SDK samples. SolidWorks, Solid Edge, Photoshop, Unity, Unreal, Fusion and a TDxInput app are not, and Onshape (browser bridge) was not captured yet.

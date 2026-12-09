@@ -113,6 +113,10 @@ pub const SERVER_ONLY: &[u32] = &[
     0x04, 0x69, 0x6A, 0x6B, 0x6C, 0x6D, 0x6E, 0x6F, 0x70, 0x71, 0x73, 0x74, 0x7B, 0x82, 0xCA,
 ];
 
+/// `SI_ANY_DEVICE`: the devID 3DxTest, 3DxViewer and the AppCmd sample
+/// send in OPEN, echoed back in the reply (oracle traces, 2026-12-09).
+pub const ANY_DEVICE: u32 = 0xFFFF_FFFF;
+
 /// Size of the fixed-length name fields in replies.
 pub const NAME_LEN: usize = 128;
 /// Size of the port name in [`DevicePortReply`].
