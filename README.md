@@ -2,7 +2,7 @@
 
 An open-source, Rust replacement for the 3Dconnexion 3DxWare driver stack on Windows: SpaceMouse, SpaceNavigator, SpacePilot and related 6-DoF devices.
 
-> **Status: planning.** No working code yet. See [docs/PLAN.md](docs/PLAN.md).
+> **Status: phase 0.** Device layer (`rustmouse-hid`) only; nothing usable yet. See [docs/PLAN.md](docs/PLAN.md).
 
 ## Goals
 

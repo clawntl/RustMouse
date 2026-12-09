@@ -158,4 +158,18 @@ Source file name in build paths: `...\3DxWinCore-main\driver\dll\siappdll\src\ap
 | 256F:C638 (+ _BLE) | SpaceMouse Pro Wireless Bluetooth Edition |
 | 256F:C63A | SpaceMouse Wireless Bluetooth Edition |
 
-The inf has more entries; extract the full list in phase 0. Report formats are [unknown]. Expected [inferred]: report 1 = translation (3 × i16), report 2 = rotation, report 3 = buttons; newer 256F devices pack all six axes into report 1.
+The inf has more entries; extract the full list in phase 0 (still open).
+
+### 9.1 HID reports [inferred, implemented in `rustmouse-hid`, to verify on the device]
+
+Not yet observed on a device. Taken from the HID report descriptors that open-source drivers rely on. `cargo run -p rustmouse-hid --example hidmon -- --raw` dumps raw reports so this can be confirmed.
+
+- Top-level collection: usage page 0x01 (Generic Desktop), usage 0x08 (Multi-axis Controller). Enumeration filters on it, which also picks the right interface on composite devices (the `MI_01` entries in the inf).
+- Report 1: TX, TY, TZ as `i16` LE (6 bytes) on 046D devices; all six axes (12 bytes) on 256F devices. The decoder chooses by payload length.
+- Report 2: RX, RY, RZ as `i16` LE (046D devices).
+- Report 3: button bitmask, LE.
+- Axes are in the HID frame (X right, Y towards the user, Z down). The SiApp frame conversion is still [unknown] and belongs to the server.
+- SpaceMouse Pro button bit `n` maps to virtual key `V3DK = n + 1`: 0 Menu, 1 Fit, 2 T, 4 R, 5 F, 8 Roll, 12-15 keys 1-4, 22 Esc, 23 Alt, 24 Shift, 25 Ctrl, 26 Rotate.
+- `V3DK_*` values (1 Menu … 31 Minus) come from the SDK header `virtualkeys.hpp`. They were transcribed from memory and are not yet checked against the header or `siappdll`.
+- Devices are opened with `FILE_SHARE_READ | FILE_SHARE_WRITE`, never exclusively, so hidapi readers such as SolidCraft keep receiving reports. Whether `3dxhid.sys` grabs devices exclusively is still [unknown].
+- Still [unknown]: LED/LCD output reports, wireless-receiver reports (battery, pairing), and the button reports of the Enterprise and other large devices.

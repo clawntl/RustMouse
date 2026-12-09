@@ -48,4 +48,4 @@ RustMouse is a full Rust replacement for the 3Dconnexion 3DxWare driver stack on
 
 ## Status
 
-Planning only; nothing is implemented yet. Work proceeds by the phases in docs/PLAN.md, tracked as GitHub issues labeled `phase-N`.
+Phase 0 in progress. `rustmouse-hid` has the device table, report decoder, virtual keys and Windows shared-mode reader, plus the `hidmon` example; it still needs verification on a device. Everything else is a stub. Work proceeds by the phases in docs/PLAN.md, tracked as GitHub issues labeled `phase-N`.
