@@ -4,14 +4,15 @@ RustMouse is a full Rust replacement for the 3Dconnexion 3DxWare driver stack on
 
 ## Hard requirements (do not trade these away)
 
-1. **Full compatibility** with everything 3DxWare supports, vendor add-ins included. If a design choice drops support for any client (SiApp, NavLib, TDxInput COM, the browser bridge, the SolidWorks, Solid Edge, Photoshop, Unity and Unreal add-ins, the legacy-app helpers), it is wrong.
+1. **Full compatibility** with every client API 3DxWare supports. If a design choice drops support for any of them, it is wrong: SiApp, the Magellan window-message transport, NavLib (which KiCad uses), TDxInput COM, the browser bridge, the SolidWorks add-in and the legacy-app helpers.
+   Out of scope (owner's decision, 2026-12-09): the Solid Edge, Photoshop, Unity and Unreal add-ins (their hosts are not available to test against) and keyboard/mouse/joystick emulation (`kmjtrans`, the KMJ drivers, a virtual joystick). Button-to-keystroke actions (`SendInput`) stay in scope.
 2. **No 3DxWare files** shipped, required or loaded at runtime. RustMouse replaces 3DxWare entirely.
-3. **Never modify third-party software files** (SolidWorks, Solid Edge, Photoshop, Unity, Unreal, …). Integrate only through each host's documented extension points: registry add-in registration, user or shared plug-in folders, packages.
+3. **Never modify third-party software files** (SolidWorks, Fusion, KiCad, …). Integrate only through each host's documented extension points: registry add-in registration, user or shared plug-in folders, packages.
 4. **Nothing resident.**
    - No HKLM/HKCU Run entries and no Auto-start services.
    - Start on demand: client-initiated launch, COM activation, service trigger-start.
    - Exit when idle; a tray Quit really quits.
-5. **Rust everywhere.** The only exceptions are logic-free glue a host mandates: the Unity C# shim, the Unreal C++ module shim, and the tlbimp-generated .NET interop assembly. Keep those as thin as possible.
+5. **Rust everywhere.** The only exception is the tlbimp-generated .NET interop assembly for TDxInput.
 
 ## Reference & Source Policy
 
@@ -48,4 +49,4 @@ RustMouse is a full Rust replacement for the 3Dconnexion 3DxWare driver stack on
 
 ## Status
 
-Phase 0 done (device-verified on a SpaceMouse Pro). Phase 1 done: the SpaceWare IPC is decoded in `docs/spec/spaceware-ipc.md` and `rustmouse-spw-proto` has its codecs. Phase 2 in progress: `tools/oracle/s80trace.js` captures the stock server; traces of 3DxTest, 3DxViewer and the AppCmd sample are golden tests. The legacy Magellan window-message transport (`mwmtrans`) is decoded in `docs/spec/magellan.md`, captured with `tools/oracle/mwmtrace.js` (Cube3D golden test), with codecs in `spw-proto::magellan`. SolidWorks (Magellan) and Fusion (SpaceWare) are captured too. The browser bridge (3DxNLServer) is decoded in `docs/spec/nlproxy.md` from an Onshape capture (`tools/oracle/nltrace.js`), with WAMP v1 and navlib codecs in `rustmouse-nl-proto`. Not yet captured: Solid Edge, Photoshop, Unity, Unreal and a TDxInput app (not installed here), and `kmjtrans`. `rustmouse-hid` has the device table, report decoder, virtual keys, Windows shared-mode reader and the `hidmon`/`axischeck` examples. Everything else is a stub. Work proceeds by the phases in docs/PLAN.md, tracked as GitHub issues labeled `phase-N`.
+Phase 0 done (device-verified on a SpaceMouse Pro). Phase 1 done: the SpaceWare IPC is decoded in `docs/spec/spaceware-ipc.md` and `rustmouse-spw-proto` has its codecs. Phase 2 in progress: `tools/oracle/s80trace.js` captures the stock server; traces of 3DxTest, 3DxViewer and the AppCmd sample are golden tests. The legacy Magellan window-message transport (`mwmtrans`) is decoded in `docs/spec/magellan.md`, captured with `tools/oracle/mwmtrace.js` (Cube3D golden test), with codecs in `spw-proto::magellan`. SolidWorks (Magellan) and Fusion (SpaceWare) are captured too. The browser bridge (3DxNLServer) is decoded in `docs/spec/nlproxy.md` from an Onshape capture (`tools/oracle/nltrace.js`), with WAMP v1 and navlib codecs in `rustmouse-nl-proto`. Next to capture: KiCad 10 (NavLib). TDxInput has no app here; it is tested with our own client against the stock DLL. Solid Edge, Photoshop, Unity, Unreal and `kmjtrans` are out of scope (requirement 1). `rustmouse-hid` has the device table, report decoder, virtual keys, Windows shared-mode reader and the `hidmon`/`axischeck` examples. Everything else is a stub. Work proceeds by the phases in docs/PLAN.md, tracked as GitHub issues labeled `phase-N`.

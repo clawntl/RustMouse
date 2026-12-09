@@ -5,12 +5,13 @@ The findings this plan relies on are in [FINDINGS.md](FINDINGS.md).
 ## 1. Requirements
 
 1. **Full compatibility** with every client the stock driver supports:
-   - SiApp apps, NavLib apps, TDxInput COM apps, web apps through the browser bridge, and apps served by the legacy-app helpers
-   - the host add-ins for SolidWorks, Solid Edge, Photoshop, Unity and Unreal
+   - SiApp apps, Magellan apps, NavLib apps (e.g. KiCad), TDxInput COM apps, web apps through the browser bridge, and apps served by the legacy-app helpers
+   - the SolidWorks host add-in
+   - Out of scope (owner's decision, 2026-12-09): the Solid Edge, Photoshop, Unity and Unreal add-ins (their hosts are not available to test against) and keyboard/mouse/joystick emulation (`kmjtrans`, the KMJ drivers, a virtual joystick). Button-to-keystroke actions (`SendInput`) stay in scope.
 2. **No 3DxWare files.** Nothing from 3Dconnexion is shipped, required or loaded. RustMouse is installed *instead of* 3DxWare; the installer refuses to run while 3DxWare is installed and points to its uninstaller.
 3. **No modification of third-party software.** Add-ins are registered through each host's own extension mechanism. No host files are patched, replaced or added to the host's install directory, unless that directory is the host's documented plug-in location.
 4. **Nothing resident.** No Run entries, no Auto services. Everything starts on demand and exits when idle.
-5. **Rust**, except logic-free glue a host mandates (Unity C#, Unreal C++, the .NET COM interop assembly).
+5. **Rust**, except the generated .NET COM interop assembly.
 
 ## 2. Architecture
 
@@ -23,11 +24,10 @@ RustMouse speaks the stock **SpaceWare IPC** byte-for-byte on both sides, and ex
 ```
 SiApp apps ─────────────────────────────┐
 TDxInput COM (rust) ────────────────────┤
-Unreal plugin (C++ shim → rust) ────────┤
 SolidWorks add-in (rust) ───────────────┼──► siappdll.dll (rust) ══ SpaceWare IPC ══► RustMouse server (rust)
 TDxNavLib.dll (rust) ───────────────────┘        └ spwini.dll (rust)                    ├ HID (user mode)
-  ▲ NavLib apps, Solid Edge add-in (rust),                                              ├ profiles, actions, SendInput
-  ▲ Unity package (C# shim), web bridge (rust)                                          ├ COM profile server (rust)
+  ▲ NavLib apps (KiCad, …),                                                             ├ profiles, actions, SendInput
+  ▲ web bridge (rust)                                                                   ├ COM profile server (rust)
                                                                                         └ RPC endpoint (rust)
 ```
 
@@ -47,7 +47,7 @@ TDxNavLib.dll (rust) ───────────────────�
 | `Win64\DLLs\*` legacy-app helpers | `crates/rustmouse-legacyapps` | Scroll/zoom/pan emulation for apps with no native support |
 | Pie menus, numpad, virtual LCD, SmartUI, Home (settings), Diag, Test | `bins/ui` (egui) | Launched on demand |
 | `3dxhid.sys` | none | Devices are standard HID; confirm the filter adds nothing user-visible |
-| `3dxkmj.sys` / `3dxshim.sys` | keyboard/mouse: `SendInput`; joystick: `drivers/vjoy-umdf` (optional) | The joystick driver needs attestation signing (EV cert) |
+| `3dxkmj.sys` / `3dxshim.sys` | none | Keyboard/mouse/joystick emulation is out of scope (§1). Button-to-keystroke actions use `SendInput` in rmservice. |
 | `3DxPair.exe` | `bins/pair` | Receiver pairing protocol to be reverse-engineered |
 | `3DxDFU.exe`, `libdfu.dll`, WinUSB DFU inf | `bins/dfu` + our own WinUSB inf | Last; brick risk |
 | `Cfg/*.xml` app profiles | **our own** profiles in `profiles/` | Write fresh profiles per app; optional import of a user's existing exported settings |
@@ -60,10 +60,6 @@ All add-ins use only documented host extension points, never edit host files, an
 | Host | Mechanism | Language | Notes |
 |---|---|---|---|
 | SolidWorks | COM add-in (`ISwAddin`) registered under `HKLM\SOFTWARE\SolidWorks\Addins\{CLSID}` (+ `AddInsStartup`) | Rust (windows-rs COM) | Drive the SolidWorks API via **IDispatch late binding**, so we don't bundle bindings generated from SolidWorks' typelib. Must reproduce the stock add-in's features (view navigation, selection, commands for button mapping, pie menus). Same SiApp/`IAppext` usage as stock, so our server sees identical traffic. |
-| Solid Edge | COM add-in (`ISolidEdgeAddIn`), registry implemented-categories | Rust | Built on our TDxNavLib, like stock |
-| Photoshop | Plug-in in the shared Adobe plug-ins location (`Common Files\Adobe\Plug-Ins\CC`), not Photoshop's own folder | Rust behind a C ABI entry point | Needs the Photoshop plug-in SDK interface. Check the SDK license before depending on its headers. |
-| Unity | UPM package (git URL or tarball) | Thin C# MonoBehaviour shim + Rust native plugin | Unity requires C# for scripts |
-| Unreal | Engine/project plugin (`.uplugin`) | Thin C++ module + Rust static lib | UE requires a C++ module entry point |
 
 ## 3. Method
 
@@ -75,17 +71,17 @@ All add-ins use only documented host extension points, never edit host files, an
   - the `GetFactory` → `IFactory`/`IAppext` vtables
   - x86 differences
 - **3DxService**: IPC dispatcher, ring buffers, window messages, focus logic, profile engine, helper-launch rules, RPC endpoint.
-- **mwmtrans** (legacy Magellan window-message protocol, used by Magellan-era apps such as the `Cube3D` sample) and **kmjtrans**: the other UdTrans transports.
+- **mwmtrans** (legacy Magellan window-message protocol, used by Magellan-era apps such as the `Cube3D` sample) the other app-facing UdTrans transport. (`kmjtrans` is out of scope.)
 - **TDxNavLib**: property names and types, the `navlib::value` layout, the navigation math.
 - **spwini, TDxInput** (typelib → IDL), **ProfileServer** (interfaces and callers), **NLServer** (WAMP procedures/topics, cert bootstrap), **Mgl** (MIDL interface, callers).
-- **Stock add-ins** (TDxSW64, TDxSolidEdge, Photoshop, Unity, Unreal): which host APIs they call and which features they offer. This is the behaviour spec for our add-ins.
+- **Stock SolidWorks add-in** (TDxSW64): which host APIs it calls and which features it offers. This is the behaviour spec for our add-in.
 - **Pairing and DFU protocols.**
 
 ### 3.2 Runtime oracle (dev VM with 3DxWare + device)
 Use Frida via REA to log IPC requests and replies, posted events, COM calls, WAMP traffic and host-API calls from the stock add-ins, while running this corpus:
 - `3DxTest`, 3DxViewer / 3DxAssembly
-- SolidWorks, Solid Edge, Photoshop, Unity and Unreal editors
-- a TDxInput app, Onshape in a browser, Fusion
+- SolidWorks, Fusion, KiCad, Onshape in a browser, the Cube3D Magellan sample
+- our own TDxInput test client (no TDxInput app is available)
 - SolidCraft and Blender, which must stay unaffected
 
 ### 3.3 Differential testing
@@ -112,9 +108,9 @@ Recorded traces become golden tests in `rustmouse-spw-proto`.
 | 8 | `nlserver` | yes | Onshape works |
 | 9 | `rpcbroker` (trigger-start) + rmservice RPC endpoint | yes | its callers work; nothing resident |
 | 10 | UI apps, actions, legacy-app helpers, our own profiles | yes | settings parity |
-| 11 | **Rust add-ins**: SolidWorks, Solid Edge, Unity, Unreal, Photoshop | yes | feature parity with stock add-ins with no 3DxWare installed |
+| 11 | **Rust SolidWorks add-in** | yes | feature parity with the stock add-in with no 3DxWare installed |
 | 12 | Installer (MSI via cargo-wix): System32/SysWOW64 DLLs, COM registration, add-in registration, trigger service; refuses if 3DxWare present; clean uninstall | – | fresh-VM install/uninstall test |
-| 13 | Pairing, DFU, optional joystick driver | yes | per item |
+| 13 | Pairing, DFU | yes | per item |
 
 Phases 1 and 2 are the critical path.
 
@@ -124,6 +120,6 @@ Phases 1 and 2 are the critical path.
 - **App-bundled stock DLLs.** Some apps may ship old `siappdll`/`TDxNavLib` copies. These work because our server speaks the stock protocol; keep old-version handshake support.
 - **NavLib behavioural parity.** The camera feel has to match the stock driver. Budget tuning time.
 - **SolidWorks add-in parity** is the largest single item. Its spec comes from RE of `TDxSW64.dll` behaviour plus the oracle.
-- **DFU brick risk; driver signing cost** for the optional joystick driver.
+- **DFU brick risk.**
 - **Legal.** Reference and source usage per [REFERENCE-POLICY.md](REFERENCE-POLICY.md). Interoperability RE is permitted (EU Software Directive art. 6; US DMCA §1201(f)). Trademarks are used only descriptively. Check SDK licenses (Photoshop) before depending on any headers.
 - **Open questions**: listed in FINDINGS §5.4. Also: which clients read the `HKLM\SOFTWARE\3Dconnexion` keys; what `3dxhid.sys` adds; the callers of Mgl RPC and ProfileServer.

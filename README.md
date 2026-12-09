@@ -6,11 +6,11 @@ An open-source, Rust replacement for the 3Dconnexion 3DxWare driver stack on Win
 
 ## Goals
 
-1. **Full compatibility.** Every application that works with the official driver keeps working. That includes apps using the SiApp API (`siappdll.dll`), the Navigation Library (`TDxNavLib.dll`), the TDxInput COM API and the browser bridge, plus the hosts that need an add-in: SolidWorks, Solid Edge, Photoshop, Unity and Unreal.
+1. **Full compatibility.** Every application that works with the official driver keeps working. That includes apps using the SiApp API (`siappdll.dll`), the Navigation Library (`TDxNavLib.dll`), the TDxInput COM API and the browser bridge, plus the legacy Magellan protocol and SolidWorks, which needs an add-in. Not covered: the Solid Edge, Photoshop, Unity and Unreal add-ins, and the keyboard/mouse/joystick emulation mode.
 2. **No 3DxWare files at all.** RustMouse is installed *instead of* 3DxWare, not on top of it.
 3. **No modification of third-party software.** Integration happens only through each host's own extension mechanisms (add-in registration, plug-in folders, packages). No application files are patched or replaced.
 4. **Nothing resident.** No Run key and no auto-start services. Components start when a 3D-mouse-aware app needs them and exit when it's done. Quit really quits.
-5. **Written in Rust.** Exceptions only where a host requires another language for its plug-in entry point: Unity (a thin C# shim), Unreal (a thin C++ module) and the .NET COM interop assembly. Those stay as logic-free glue.
+5. **Written in Rust.** The only exception is the generated .NET COM interop assembly for TDxInput.
 
 ## Why
 
@@ -21,8 +21,7 @@ The official driver keeps about five processes and a Windows service running at 
 ```
 crates/   shared libraries: protocol, device I/O, core logic, input, COM plumbing
 bins/     the binaries that replace each stock component (server, DLLs, COM servers, UI)
-addins/   host add-ins (SolidWorks, Solid Edge, Photoshop, Unity, Unreal)
-drivers/  optional kernel/UMDF driver (virtual joystick)
+addins/   host add-ins (SolidWorks)
 docs/     plan, reverse-engineering findings, reference policy
 ```
 
