@@ -1,0 +1,254 @@
+# SpaceWare IPC
+
+The private protocol between `siappdll.dll` (and everything layered on it: TDxNavLib, TDxInput, the vendor add-ins) and the 3DxWare server. On the server side it lives in the `UdTrans\s80trans.dll` plug-in loaded by `3DxService.exe`, not in 3DxService itself.
+
+Everything here comes from static analysis with REA/Ghidra; nothing has been captured from live traffic yet. Tags: **[observed]** seen in decompiled code, **[inferred]** reasoned from it, **[unknown]** still open.
+
+## 0. Binaries and address tags
+
+Every address in this document carries one of these prefixes. Versions are 3DxWare 10.9.14 / 3DxWinCore 17.9.14.3006 (build 26171).
+
+| Tag | File | Version | SHA-256 |
+|---|---|---|---|
+| `S64:` | `System32\siappdll.dll` (x64) | 4.3.26171.3006 | `f15edf12328f96dcf5bc106260b1a94407b68c5d895ab3e5faad5ad9ad13d362` |
+| `S32:` | `SysWOW64\siappdll.dll` (x86) | 4.3.26171.3006 | `5028c91f23abab1138224dd5b97e0dcc192129e5108741bc5026b81a9d735c3b` |
+| `T80:` | `3DxWinCore\UdTrans\s80trans.dll` (x64) | 3.10.26171.3006 | `056e9d6e60f48302e1d95804b39f95df285a6e22c4ba0d96415ebb7248e93f72` |
+
+All multi-byte integers are little-endian. "H" is a handle-width field, see §3.
+
+## 1. Kernel objects [observed]
+
+| Name | Type | Created by | Notes |
+|---|---|---|---|
+| `SpaceWareMemMap` | file mapping, 0x2191D4 bytes | server (`T80:0x180001870`) | NULL DACL, low-integrity label `S:(ML;;NW;;;LW)`, so low-IL clients can open it |
+| `SpaceWareAppLock` | mutex | server | serialises clients; held for one request/reply exchange |
+| `SpaceWareDvrPoke` | semaphore | server | client → server: "a request is in the buffer" |
+| `SpaceWareAppPoke` | semaphore | server | server → client: "the reply is in the buffer" |
+| `SpaceWareDvrLock` | mutex | server | server-internal only; clients never open it |
+| `SpaceWareMemMap%02d` | file mapping, 0x710 bytes, one per open connection (00–99) | server (`T80:0x180001e50`) | per-connection event ring, §6 |
+| `SpaceWareMessage%02d` | registered window message | both | format string at `S64:0x1800c3a60`; the id actually used is returned by OPEN |
+| `SpaceWare Driver Class` | window class | server | siappdll looks for it before launching the server |
+
+Clients open with `OpenFileMappingW(FILE_MAP_WRITE)`, `OpenMutexW(0x1F0001)`, `OpenSemaphoreW(0x1F0003)` (`S64:0x18001c8b0`). A failed mapping open is error -3 (-0x14 when access is denied).
+
+## 2. Shared request buffer [observed]
+
+`SpaceWareMemMap` layout:
+
+| Offset | Type | Meaning |
+|---|---|---|
+| 0x00 | u64 | server token, `_time64(0)` at creation. Zero means "not ready" (connect error -9). A changed value means the server restarted |
+| 0x08 | i32 | command id (request) / status (reply) |
+| 0x0C | i32 | wants_reply flag (request) |
+| 0x10 | i32 | payload length |
+| 0x14 | bytes | payload, at most 2,200,000 bytes |
+
+### 2.1 Exchange
+
+Client send helper `S64:0x18001ce80` (`FUN_18001ce80(cmd, data, len, wants_reply)`), receive helper `S64:0x18001cfe0` (`FUN_18001cfe0(buf, cap)`); x86 equivalents `S32:0x1001ac70` (`__fastcall`) and its sibling.
+
+1. Wait on `SpaceWareAppLock`, timeout 30 s.
+2. Write cmd, wants_reply, len and the payload.
+3. Release `SpaceWareDvrPoke`.
+4. If wants_reply is 0: wait on `SpaceWareAppPoke` (20 s), release the mutex, done.
+5. Otherwise the receive helper waits on `SpaceWareAppPoke` (20 s), copies `min(len, cap)` bytes of payload, and releases the mutex. It returns the reply length, or -1 on error.
+6. A negative value at +0x08 in the reply is an error code.
+
+The server's reply helper `T80:0x180002100` writes the status into +0x08 (1 = success, or a negative code), the reply payload, and releases `AppPoke`. The dispatcher is `T80:0x180008930`.
+
+Most replies begin with their own `i32 status` inside the payload; 0 is success (`SpwErrorVal` semantics).
+
+## 3. Handle width [observed]
+
+Requests that address an open connection start with the server-side app handle "H", stored by siappdll at `conn+0x10`.
+
+- 64-bit Windows: H is 8 bytes. The x64 DLL sends it natively; the x86 DLL under WOW64 sends it sign-extended to 8 bytes.
+- 32-bit Windows: H is 4 bytes.
+- The x64 code has a 16-byte branch when `IsWow64Process` is true; it is dead code.
+
+A Rust server only ever runs on 64-bit Windows, so H = 8 bytes in practice; the codec still supports 4.
+
+## 4. Startup sequence [observed]
+
+1. Connect (§1). The u64 token must be non-zero.
+2. **cmd 2** handshake, no payload, wants reply. Reply `{u32 max_payload = 2200000, u32 ring_size = 0x708}`.
+3. `SiInitialize` (`S64:0x18001e090`) calls `IsWow64Process`, registers `SpaceWareMessage%02d`, then sends **cmd 3** `{u64 1}`; the reply u32 must be 0, otherwise error 0xC.
+4. **cmd 0x65**, no payload; the reply u32 is the number of devices and is kept as the "initialized" marker (`S64:DAT_1800deea0`).
+
+On-demand launch: if connect fails with -3, -4 or -9, siappdll reads `<home>` with `UdInitGetHomeDirW` (spwini), checks `<home>\3DxService.exe`, starts it with `CreateProcessW` when no `SpaceWare Driver Class` window exists, polls `FindWindowW` every 500 ms up to 10 times and retries the connect up to 20 times at 500 ms. RustMouse's server must create a window of that class (or siappdll replacement must launch it) to satisfy this.
+
+## 5. Command table
+
+Sender addresses are in `S64`; the x86 DLL uses the same ids, payloads (with H per §3) and reply flags. "R" = wants_reply.
+
+| Cmd | Name (export) | R | Request after H | Reply |
+|---|---|---|---|---|
+| 0x02 | handshake | 1 | (no H, empty) | `u32 max_payload, u32 ring_size` |
+| 0x03 | init | 1 | (no H) `u64 1` | `u32` must be 0 |
+| 0x65 | num devices | 1 | (no H, empty) | `u32 count` |
+| 0x67 | SiGetDevicePort | 1 | — | 0x194 bytes: `i32 status, u32 devID, u32 devType, u32 devClass, char devName[128], char portName[260]` |
+| 0x68 | SiGetDriverInfo | 1 | (no H, empty) | 0x110 bytes: `i32 status, u32 major, u32 minor, u32 build, char version[128], char date[128]` |
+| 0x72 | SiClose | 0 | — | — |
+| 0x76 | SiBeep | 0 | `char pattern[15]` | — |
+| 0x77 | SiRezero | 0 | — | — |
+| 0x78 | SiGrabDevice | 1 | `u32 exclusive` | `i32 status` |
+| 0x79 | SiReleaseDevice | 0 | — | — |
+| 0x7A | SiGetDeviceInfo | 1 | — | 0x9C bytes: `i32 status, u32 devType, u32 numButtons, u32 numDegrees, u32 canBeep, u32 major, u32 minor, char firmware[128]` |
+| 0x7C | SiSetUiMode | 0 | `u32 mode` | — |
+| 0x7D | SiSync set/command | 0 | SiSync packet (§7) | — |
+| 0x7E | SiSync get | 1 | SiSync packet (§7) | `i32 status` + item data |
+| 0x7F | SiGetDeviceName | 1 | — | `i32 status, char name[128]` |
+| 0x80 | SiGetButtonName | 1 | `u32 button` | `i32 status, char name[128]` |
+| 0x81 | SiGetDeviceImageFileName | 1 | `u32 buf_len` | `i32 status` + name, up to `buf_len + 8` bytes; an 8-byte reply with status 0x14 carries `u32 required_len` [observed `S64:0x180022810`] |
+| 0x83 | SiSetLEDs | 0 | `u32 mask` | — |
+| 0x84 | SiGetButtonV3DK | 1 | `u32 button` | `i32 status, u32 v3dk` |
+| 0x85 | SiGetButtonNameV3DK | 1 | `u32 v3dk` | 0x84 bytes: `i32 status, char name[128]` (`S64:0x1800225f0`) |
+| 0x86 | SiOpen / SiOpenEx | 1 | (no H) §5.1 | §5.1 (receive buffer 0x20) |
+| 0x87 | SiOpenPort | 1 | (no H) like 0x86, built by `S64:0x18001f0b0` | 0x1AC bytes [partially unknown, §9] |
+| 0x88 | SiGrabAttach_ProcessID | 1 | `u32 pid` | `i32 status, H handle, u32 mapNum, u32 msg` |
+| 0x89 | SiGrabSet_GrabType | 0 | `u32 type` (≤ 7) | — |
+| 0x8A | SiGrabRemove_GrabType | 0 | `u32 type` | — |
+| 0x8B | SiGrabFilterResponse | 0 | 20-byte event header, `u32`, `u32 len`, `len` bytes (≤ 0x1404) | — |
+| 0x8C | SiSetImage | 0 | `u32 count` (≤ 1), 48-byte SiImage header, data of length `hdr+0x24` | — |
+| 0x8D | SiMoveImage | 0 | `u32, u32` | — |
+| 0x8E | SiSlideImage | 0 | `u32, u32` | — |
+| 0xC9 | resync | 1 | — | `u16 seq` |
+
+The server dispatcher also accepts 4, 0x69–0x71, 0x73, 0x74, 0x7B, 0x82 and 0xCA, which siappdll never sends [observed `T80:0x180008930`]. They are other transports' or tools' commands; RustMouse answers them with an error until a client is found that uses them.
+
+### 5.1 OPEN (0x86) [observed `S64:0x18001e890`, reopen `S64:0x18001d8c0`]
+
+Request, in order:
+
+1. `u32 name_bytes`
+2. app name, UTF-16, NUL-terminated (`name_bytes` bytes)
+3. `u32 devID` (`SI_ANY_DEVICE` = 0)
+4. H: client-side connection pointer, opaque to the server
+5. `u32 3`, `u32 0x80010000` (protocol/version constants [inferred])
+6. `u32 open_flags`: bit 0 = hWnd came from SiOpenData, bit 1 = siappdll created its own window (`S64:0x18004c820`); valid range 1..15
+7. H hwnd
+8. H transCtl (`SiOpenData+8`)
+9. `u32 0x3F`
+10. `u32 libFlag` (`SiOpenData+0x21C`)
+11. 16 bytes copied from `SiOpenData+0x220`: `u32 ?`, `u32 hints_len`, 8-byte pointer (meaningless to the server)
+12. `hints_len` bytes of hints (from `SiOpenWinAddHint*`)
+
+x64 `SiOpenData`: `hWnd@0, transCtl@8, processID@0x10, WCHAR exeFile[260]@0x14, libFlag@0x21C, hints@0x220/0x224/0x228`.
+
+Reply (24 bytes with an 8-byte H; siappdll receives into 0x20): `i32 status, H app_handle, u32 devID, u32 mapNum, u32 window_message`. The client opens `SpaceWareMemMap<mapNum:02>` (`S64:0x18001cc60`) and listens for `window_message` on its HWND.
+
+## 6. Events
+
+### 6.1 Ring (`SpaceWareMemMap%02d`, 0x710 bytes) [observed]
+
+| Offset | Type | Meaning |
+|---|---|---|
+| 0x0 | u32 | head, written by the server |
+| 0x4 | u32 | tail, written by the client |
+| 0x8 | 0x708 bytes | ring |
+
+Records: `u16 seq, u16 len (≤ 0x400), len bytes of raw SiSpwEvent`. Records wrap at the ring end. Server send path `T80:0x180002190`; client read `S64:0x18001d130` / `S64:0x18001d380`.
+
+### 6.2 Notification [observed `S64:0x180025d70`]
+
+The server posts `window_message` to the client HWND:
+
+- `wParam = mapNum | flags << 8`
+- `lParam = seq | kind << 16`
+
+| kind | Meaning |
+|---|---|
+| < 0xF0 | a ring record with sequence `seq` is ready |
+| 0xFC | inline event: event type in the low 16 bits, no ring record (siappdll itself posts 0xFC0013 and 0xFC0014) |
+| 0xFD | event type 0x14 (reconnect) |
+| 0xFE | resync acknowledged |
+| 0xFF | server shutting down: terminate and reconnect (`S64:0x18001d660`) |
+
+Sequence handling: if the record's seq is ahead, the client skips forward; a stale seq gives -0x12; a corrupt record gives -0x11, after which the client sends 0xC9 and continues from the returned seq. When the ring is full the server posts `seq-1` so the client notices the gap.
+
+### 6.3 SiSpwEvent [observed layout, names from the SDK]
+
+| Offset | Field |
+|---|---|
+| 0x00 | u32 type |
+| 0x04 | `bData[4]`: button last, current, pressed, released (u32 each) |
+| 0x14 | `mData[6]`: TX, TY, TZ, RX, RY, RZ (i32 each) |
+| 0x2C | i32 period (ms, default 16) |
+
+For other event types the bytes after `type` are a type-specific union [inferred from the SDK `SiSpwEvent`].
+
+The record carries the raw event. `SiGetEvent` (core `S64:0x180049fe0`) multiplies `mData` by period (default 16 ms) unless flag bit 0 is set, which it is for types 2, 0x12 and 0x15.
+
+Types (SDK numbering, from `si.h`; names from memory [inferred]): 1 button, 2 motion, 3 combo, 4 zero, 5 exception, 6 out-of-band, 7 orientation, 8 keyboard, 9 LPFK, 10 app, 11 sync, 12 button press, 13 button release, 14 device change, 15 mouse, 16 joystick, 17 cmd, 18 motion (HID), 19 setting changed, 20 reconnect.
+
+### 6.4 Axis frame [observed in `T80:0x18000dc50`]
+
+s80trans builds motion events by copying the profile engine's `HIDMultiAxis_X/Y/Z/Rx/Ry/Rz` action values into `mData[0..5]` unchanged (and `AltMouseAxis_*` into a second set). The default profiles (`Cfg\Base.xml`, `AppDefCfg.xml`) map each `HIDMultiAxis_*` input to the same-named output with `Reversed=false`, scale 1.0, range −512..511. So no sign flip happens between the profile and SiApp. How the core turns HID usages into `HIDMultiAxis_*` values (`3DxService.exe` / `UdDev\HIDDev.dll`) is [unknown]; until a trace says otherwise, RustMouse passes the HID frame (FINDINGS §9.1) through unchanged.
+
+## 7. SiSync packet [observed `S64:0x180022e20` (get), `S64:0x180023160` (set)]
+
+After H: `u32 size, u32 hashCode (conn+0x5A0 dword), u32 opcode, u32 item, args…`. Opcode 1 = command, 2 = get, 3 = set.
+
+| Item | Meaning | Args |
+|---|---|---|
+| 0x01 | version | |
+| 0x02 | query | |
+| 0x04 | number of functions | |
+| 0x05 | function | |
+| 0x06 | button assignment | |
+| 0x07 | button assignment, absolute | |
+| 0x08 | button name | wide string |
+| 0x09 | axis label | |
+| 0x0A | orientation | |
+| 0x0B | filter | |
+| 0x0C | axes state | 6-bit mask |
+| 0x0D | info line | wide string |
+| 0x0E | scale, overall | |
+| 0x0F–0x14 | scale TX, TY, TZ, RX, RY, RZ | |
+| 0x15 | invoke absolute function | |
+| 0x16 | button state | |
+| 0x18 | file writing | 1 = suspend, 0 = resume |
+| 0x19 | invoke action ID | `u32` + wide string |
+| 0x1A | create button bank | wide string |
+| 0x1B | delete button bank | |
+| 0x1C | current bank / activate action set | wide string (also get) |
+| 0x1D | previous bank | |
+| 0x1E | next bank | |
+| 0x20 | sync ID | |
+| 0x2B | button assignment V3DKey | packet size 0x208 |
+| 0x2C | invoke action ID with argument | 2 wide strings |
+| 0x2D | set target | packet size 0x220 |
+| 0x2E | set current bank group | 2 wide strings |
+| 0x2F | LED intensity | |
+| 0x30 | LCD backlight intensity | |
+
+## 8. GetFactory / IAppext and SiAppCmd / SiAppCfg [observed]
+
+`GetFactory("CID_SIAPPDLL_Factory")` (`S64:0x180044700`) returns a `CFactory` (`S64:0x180044830`; vtables `S64:0x1800c5648 / 0x1800c5690 / 0x1800c56a8`) that creates `CID_SIAPPDLL_Appext`. `IAppext` has 9 slots; the `CAppextImpl` vtable is `S64:0x1800c5418..0x1800c5458`:
+
+| Slot thunk | Implementation |
+|---|---|
+| `S64:0x1800446ac` | `S64:0x18003cc70` |
+| `S64:0x1800446c4` | `S64:0x18003cec0` |
+| `S64:0x18004464c` | `S64:0x18003d7e0` |
+| `S64:0x180044640` | `S64:0x18003d0f0` |
+| `S64:0x1800446dc` | `S64:0x18003d240` ("ActionSet") |
+| `S64:0x180044634` | `S64:0x18003d280` |
+| `S64:0x1800446e8` | `S64:0x18003d3e0` |
+| `S64:0x18004468c` | `S64:0x18003d4e0` |
+| `S64:0x18004461c` | `S64:0x18003d220` |
+
+AddRef/Release: `S64:0x18003c2a0` / `S64:0x18003c340`.
+
+**None of this sends XML over the IPC.** IAppext, `SiAppCmd*` and `SiAppCfg*` write files to `%LOCALAPPDATA%\3Dconnexion\3DxWare\Cfg\Ext\<ProcessID>.<SyncID>.{commands,images,settings}.xml` (KnownFolder `{F1B32785-6FBA-4FCF-9D55-7B8E7F157091}`; writers `S64:0x1800388b0` commands, `S64:0x18002a200` images, `S64:0x180047e30` / `S64:0x180046290` settings). Roots are `AppCommandsExt`, `AppSettingsExt`, … with `ExtFormatVersion="1.0"` and `AppInfo{ExecutableName, SyncID, Transport (e.g. MWM), ProcessID}`. siappdll then tells the server with SiSync 0x20 (sync ID) and 0x1C (activate action set), and posts local 0xFC0013 notifications to itself. The server reads the files; the stock stack never deletes them.
+
+## 9. Open items [unknown]
+
+- Exact request/reply layout of 0x87 (OpenPort) beyond the shared OPEN prefix; the 0x1AC-byte reply probably adds device and port names (0x1AC − 0x20 = 128 + 260 + 8) [inferred].
+- Per-item argument and reply layouts for most SiSync items.
+- Meaning of the IAppext slots' arguments.
+- Server-only commands (4, 0x69–0x71, 0x73, 0x74, 0x7B, 0x82, 0xCA).
+- HID usage → `HIDMultiAxis_*` conversion inside the core.
+- Full x86 per-export calling-convention table (exports seen so far are `__stdcall`: `SiOpen` `RET 0x14`, `SiBeep` `RET 0x8`); needed in Phase 4.
+
+All of these get confirmed or corrected by oracle traces (PLAN §3.2), which become golden tests in `rustmouse-spw-proto`.

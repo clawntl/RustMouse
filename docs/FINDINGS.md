@@ -46,6 +46,8 @@ Local copies live in the gitignored `oracle\` folder: `oracle\3Dconnexion\3DxWar
 | `3DxProfileServer.exe -Embedding` | COM activation | Profile COM server | 24 MB |
 | `Mgl3DCtlrRPCService` | Windows service, **Auto** | RPC broker | 7 MB |
 
+Shutdown [observed, 2026-12-09]: the tray icon gives the owner no way to stop the stack; they end the processes in Task Manager. After `3DxService.exe` was ended, `3DxSmartUi` kept running as an orphan. This is the behaviour RustMouse's "tray Quit really quits" requirement replaces.
+
 Kernel components:
 - `3dxhid` (HID filter, Manual; loads with the device)
 - `KMJHidMini` (`3dxkmj.sys`, running)
@@ -86,7 +88,7 @@ Source file name in build paths: `...\3DxWinCore-main\driver\dll\siappdll\src\ap
 4. `OpenSemaphoreW(0x1F0003, FALSE, L"SpaceWareDvrPoke")`.
 5. `OpenSemaphoreW(0x1F0003, FALSE, L"SpaceWareAppPoke")`.
 6. Header pointers into the view: `p+8`, `p+0xC`, `p+0x10`, `p+0x14`. The qword `*p` must be non-zero, otherwise error -9.
-7. Send command **2** with no payload (`FUN_18001ce80(2, NULL, 0, 1)`), then receive 8 bytes (`FUN_18001cfe0(buf, 8)`). The reply is two u32s, stored in globals; probably protocol version and connection ID [inferred].
+7. Send command **2** with no payload (`FUN_18001ce80(2, NULL, 0, 1)`), then receive 8 bytes (`FUN_18001cfe0(buf, 8)`). The reply is `{u32 max_payload = 2200000, u32 ring_size = 0x708}` [observed in s80trans].
 
 ### 5.2 Initialize: `FUN_18001e090` (SiInitialize path)
 - On connect success:
@@ -103,12 +105,20 @@ Source file name in build paths: `...\3DxWinCore-main\driver\dll\siappdll\src\ap
 - Window classes: `SpaceWare Driver Class`, `SpaceWare Driver Window`, `SpaceWare Transport Class`
 - Window messages: `SpaceWareShutdown`, `SpaceWareChangeGUIState` (in 3DxService)
 
-### 5.4 Open questions [unknown]
-- Shared-memory layout beyond the header, buffer sizes, framing used by `FUN_18001ce80` / `FUN_18001cfe0`, and lock/semaphore discipline.
-- The full command table (every caller of `FUN_18001ce80`).
-- The event payload delivered with `SpaceWareMessage00`, and `SiGetEvent` decoding.
-- The `GetFactory` / `IFactory` / `IAppext` vtables.
-- Differences in the x86 `siappdll` (calling conventions, struct packing).
+### 5.4 Decoded protocol (Phase 1) [observed]
+
+The full protocol is in [docs/spec/spaceware-ipc.md](spec/spaceware-ipc.md), with addresses in siappdll x64/x86 4.3.26171.3006 and s80trans 3.10.26171.3006 (hashes in §1). Summary:
+
+- **The server side is `UdTrans\s80trans.dll`**, not 3DxService.exe: it creates `SpaceWareMemMap` (0x2191D4 bytes, NULL DACL, low-IL label), the AppLock mutex, both Poke semaphores and a private `SpaceWareDvrLock`, and dispatches commands at `0x180008930`.
+- Header: `u64 token (_time64), i32 cmd/status, i32 wants_reply, i32 len, data` (max 2,200,000). AppLock wait 30 s, AppPoke wait 20 s. Server reply status 1 = OK.
+- "H" handle fields are 8 bytes on 64-bit Windows for both x64 and WOW64 clients (x86 sign-extends), 4 bytes on 32-bit Windows.
+- 30 commands siappdll can send (handshake 2, init 3, 0x65, 0x67–0x68, 0x72–0x8E, 0xC9), with payloads and reply flags; the server also accepts 15 ids siappdll never sends.
+- Events go through a per-connection 0x710-byte map `SpaceWareMemMap%02d` (ring of `{u16 seq, u16 len, SiSpwEvent}`), announced by posting the registered `SpaceWareMessage%02d` id (returned by OPEN) with `wParam = mapNum|flags<<8`, `lParam = seq|kind<<16`.
+- SiSync goes over 0x7D/0x7E as `{size, hashCode, opcode, item, args}`; 33 item codes.
+- `GetFactory` / `IAppext` and `SiAppCmd*` / `SiAppCfg*` send **no XML over IPC**: they write `%LOCALAPPDATA%\3Dconnexion\3DxWare\Cfg\Ext\<pid>.<syncid>.{commands,images,settings}.xml` and then send SiSync 0x20 and 0x1C. The stock stack never deletes these files; stale ones (`12988.393834.*`, `436.395434.*`) were found on this machine.
+- **x86 siappdll** uses the same header offsets, the same 30 command ids and the same reply flags. Its internal send helper `0x1001ac70` is `__fastcall`; the exports checked so far are `__stdcall` (`SiOpen` `RET 0x14`, `SiBeep` `RET 0x8`).
+
+Still [unknown]: the 0x87 OpenPort reply beyond the OPEN prefix, most SiSync item argument layouts, IAppext slot arguments and the server-only commands. See spec §9.
 
 ## 6. Exported APIs [observed]
 
@@ -196,7 +206,8 @@ Notes [inferred]:
 - Axis range is ±350; rotation was seen pinned at 350.
 - Report 3: button bitmask, 6 bytes LE.
 - Button bit `n` is virtual key `V3DK = n + 1`. All 15 buttons confirmed: 0 Menu, 1 Fit, 2 T, 4 R, 5 F, 8 Roll, 12-15 keys 1-4, 22 Esc, 23 Alt, 24 Shift, 25 Ctrl, 26 Rotate.
-- Shared-mode reads work on a machine with 3DxWare 10.9.14 and `3dxhid.sys` installed [observed]. Not yet confirmed: that they also work while `3DxService.exe` is running, and alongside SolidCraft.
+- Shared-mode reads work on a machine with 3DxWare 10.9.14 and `3dxhid.sys` installed [observed].
+- **Concurrent readers [observed, 2026-12-09].** `hidmon` and SolidCraft (hidapi) both received motion at the same time. With `3DxService.exe` also running, hidmon still received every report and SolidCraft behaved the same, with no doubled motion. So RustMouse can read the device in shared mode alongside other readers, the stock service included.
 
 **Other devices [inferred]**
 - 256F devices are expected to send all six axes in report 1 (12 bytes). The decoder chooses by payload length.
@@ -215,6 +226,6 @@ Notes [inferred]:
   | twist clockwise, seen from above | RZ | + |
 
   Tilts also produce translation in the same direction (forward tilt peaked RX −344 with TY −260; right tilt peaked RY −350 with TX +257). That is mechanical coupling; filtering it out is the server's job (dominant-axis mode).
-- The conversion from this HID frame to the SiApp frame is still [unknown] and belongs to the server. Get it from 3DxService RE or oracle traces.
+- **HID → SiApp frame.** s80trans (`0x18000dc50`, UdTransSendEvent) copies the profile engine's `HIDMultiAxis_X/Y/Z/Rx/Ry/Rz` values into `mData[0..5]` unchanged [observed]. The default profiles (`Cfg\Base.xml`, `AppDefCfg.xml`) map each `HIDMultiAxis_*` to itself with `Reversed=false`, scale 1.0, range −512..511 [observed]. So there is no sign flip between profile and SiApp. The step from HID usages to `HIDMultiAxis_*` (in 3DxService / `HIDDev.dll`) is still [unknown]; until an oracle trace says otherwise, RustMouse passes the HID frame above through unchanged [inferred].
 - `V3DK_*` values (1 Menu … 31 Minus) come from the SDK header `virtualkeys.hpp`. The values used by the SpaceMouse Pro buttons agree with the device; the rest are transcribed from memory and still unverified.
 - Still [unknown]: LED/LCD output reports, wireless-receiver reports (battery, pairing), and the button reports of the Enterprise and other large devices.
