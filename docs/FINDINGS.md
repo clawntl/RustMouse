@@ -169,7 +169,7 @@ The inf has more entries; extract the full list in phase 0 (still open).
 - Reports 1 and 2 alternate while the cap is deflected. After one all-zero pair at rest the device goes quiet.
 - Axis range is ±350; rotation was seen pinned at 350.
 - Report 3: button bitmask, 6 bytes LE.
-- Button bit `n` is virtual key `V3DK = n + 1`. Bits seen: 0 Menu, 1 Fit, 2 T, 8 Roll, 12-15 keys 1-4, 22 Esc, 23 Alt, 24 Shift, 25 Ctrl, 26 Rotate. Bits 4 (R) and 5 (F) have not been pressed yet.
+- Button bit `n` is virtual key `V3DK = n + 1`. All 15 buttons confirmed: 0 Menu, 1 Fit, 2 T, 4 R, 5 F, 8 Roll, 12-15 keys 1-4, 22 Esc, 23 Alt, 24 Shift, 25 Ctrl, 26 Rotate.
 - Shared-mode reads work on a machine with 3DxWare 10.9.14 and `3dxhid.sys` installed [observed]. Not yet confirmed: that they also work while `3DxService.exe` is running, and alongside SolidCraft.
 
 **Other devices [inferred]**
