@@ -1,6 +1,6 @@
 [package]
 name = "rustmouse-nl-proto"
-description = "Browser bridge (3DxNLServer) wire protocol: nlproxy discovery, WAMP v1, the 3Dconnexion navlib RPC layer"
+description = "NavLib property vocabulary, and the browser bridge (3DxNLServer) wire protocol: nlproxy discovery, WAMP v1, the navlib RPC layer"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

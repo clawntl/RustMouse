@@ -51,7 +51,7 @@ TDxNavLib.dll (rust) ───────────────────�
 | `3DxPair.exe` | `bins/pair` | Optional, low priority: receiver pairing protocol to be reverse-engineered. Only wireless devices need it. |
 | `3DxDFU.exe`, `libdfu.dll`, WinUSB DFU inf | `bins/dfu` + our own WinUSB inf | Optional, low priority; last; brick risk. Users can update firmware with 3DxWare on another machine. |
 | `Cfg/*.xml` app profiles | **our own** profiles in `profiles/` | Write fresh profiles per app; optional import of a user's existing exported settings |
-| registry keys apps use to detect the driver | written by our installer | e.g. `HKLM\SOFTWARE\3Dconnexion\3DxWare` `Home Directory`/`Version` **if** clients check them (verify which, and what values they expect) |
+| registry keys apps use to detect the driver | written by our installer | Known: KiCad requires `HKLM\SOFTWARE\3Dconnexion\3DxSoftware` `Version` ≥ `10.7.2` (spec/navlib.md §1; stock writes `10.9.14.745`, plus `Home Directory`). Check other clients for further keys. |
 | `3DxNS_Local.exe` (toasts) | nothing | Not needed |
 
 ### 2.3 Host add-ins (standalone, Rust)

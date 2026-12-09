@@ -121,11 +121,15 @@ fn check_w(name: &str, exe: &[u8], w: HandleWidth) -> Seen {
                 assert_eq!(ev.encode(), r.data, "{name}: re-encode {ev:?}");
                 if let Event::Sync(p) = &ev {
                     if p.item == item::QUERY {
-                        if let Some(open) = seen.opens.last() {
-                            assert_eq!(
-                                p.hash_code,
-                                server_hash_code(exe, open.hwnd as u32),
-                                "{name}: hashCode"
+                        // The query goes to one of the open connections (a
+                        // NavLib client can hold several, one per view).
+                        if !seen.opens.is_empty() {
+                            assert!(
+                                seen.opens
+                                    .iter()
+                                    .any(|o| p.hash_code == server_hash_code(exe, o.hwnd as u32)),
+                                "{name}: hashCode {} matches no open connection",
+                                p.hash_code
                             );
                         }
                     }
@@ -378,4 +382,28 @@ fn trace_nlserver_onshape() {
     assert_eq!(pressed_actions(&s), ["newSketch", "extrude", "cPlane"]);
     // One burst of zero events re-posted the previous notification's seq.
     assert_eq!(s.reposted_zero, 21);
+}
+
+#[test]
+fn trace_kicad() {
+    // KiCad 10 uses NavLib; the stock TDxNavLib opens one SpaceWare
+    // connection per navigation instance, named by NlCreate's appname.
+    let s = check("kicad", b"pcbnew.exe");
+    let names: Vec<_> = s.opens.iter().map(|o| o.app_name.as_str()).collect();
+    assert_eq!(names, ["KiCAD PCB", "KiCAD 3D", "KiCAD 3D"]);
+    assert_eq!(
+        pressed_actions(&s),
+        [
+            "pcbnew.InteractiveRouter.SingleTrack",
+            "pcbnew.InteractiveDrawing.via",
+            "common.Interactive.search",
+            "common.Control.show3DViewer",
+        ]
+    );
+    // Fit, T, R, F and Roll as V3DCMDs, in both the PCB editor and the
+    // 3D viewer (Roll three times).
+    let mut f = pressed_functions(&s);
+    f.sort_unstable();
+    f.dedup();
+    assert_eq!(f, [2, 3, 5, 6, 9]);
 }

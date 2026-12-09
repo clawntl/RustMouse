@@ -15,12 +15,16 @@
 //! (3DxWare 10.9.14), strings and a capture of Onshape taken with
 //! `tools/oracle/nltrace.js` on 2026-12-09.
 //!
+//! [`property`] holds the NavLib property vocabulary that both the bridge and
+//! the C API (`TDxNavLib.dll`) use.
+//!
 //! Pure data: no sockets, no TLS, no `unsafe`.
 
 #![forbid(unsafe_code)]
 
 pub mod discovery;
 pub mod navlib;
+pub mod property;
 pub mod wamp;
 
 /// Why a message could not be decoded.

@@ -250,6 +250,8 @@ Captured on 2026-12-09 on this machine (3DxWare 10.9.14, SpaceMouse Pro) with `t
 | `solidworks-session` | `SLDWORKS.exe` | Magellan (mwmtrans) | registration, device type, FILTER gets, bank/info-line packets, motion |
 | `solidworks-buttons` | `SLDWORKS.exe` | Magellan (mwmtrans) | V3DCMDs and `APP_*` action IDs via `WM_COPYDATA` |
 | `nlserver-onshape` | `3DxNLServer.exe` (x86) serving Onshape | TDxNavLib → siappdll | OPEN "Onshape", 8-byte handles from an x86 client under WOW64, V3DCMDs, Onshape command IDs, re-posted zero-event seq |
+| `kicad` | `pcbnew.exe` (KiCad 10.0) | TDxNavLib → siappdll | three OPENs ("KiCAD PCB", "KiCAD 3D" ×2) held at once, V3DCMDs, KiCad command IDs |
+| `nl-proto/…/kicad.navlib` | `pcbnew.exe` | NavLib C API | NlCreate/NlWriteValue/accessor calls, frames, errors (`tools/oracle/navlibtrace.js`) |
 | `nl-proto/…/onshape.wamp` | Onshape in Firefox | WSS/WAMP v1 to the bridge | discovery, setup, page↔server navlib calls, per-frame view writes (`tools/oracle/nltrace.js`) |
 
 New facts (details in the spec):
@@ -281,7 +283,16 @@ New facts (details in the spec):
 
 **Corpus coverage.** Captured: 3DxTest, 3DxViewer, the SDK samples, Cube3D, SolidWorks and Fusion. SolidWorks and Fusion are installed here; my earlier search missed them because it only looked for folder names under Program Files. Solid Edge, Photoshop, Unity, Unreal and `kmjtrans` were dropped from scope on 2026-12-09 (PLAN §1). No TDxInput app is installed; TDxInput will be tested with our own client.
 
-**KiCad uses NavLib.** KiCad 10.0 (`C:\Program Files\KiCad\10.0\bin`) builds 3Dconnexion's NavLib C++ wrapper (`TDx::SpaceMouse::Navigation3D::CNavlibImpl`; sources `3d-viewer/3d_navlib/*`, `pcbnew/navlib/nl_pcbnew_plugin_impl.cpp`) into `_pcbnew.dll`, `_eeschema.dll`, `_gerbview.dll`, `_cvpcb.dll` and `_pl_editor.dll` [observed strings]. TDxNavLib is not in their import tables: they load `TDxNavLib` at runtime and resolve `NlCreate`, `NlClose`, `NlGetType`, `NlReadValue` and `NlWriteValue`, and they read `Software\3Dconnexion\3DxSoftware`. So KiCad needs 3DxWare's TDxNavLib today and will run on our `tdxnavlib`, as long as it loads from the same place. [unknown] Which load path and registry value KiCad uses: check this before capturing it.
+**KiCad uses NavLib.** KiCad 10.0 (`C:\Program Files\KiCad\10.0\bin`) builds 3Dconnexion's NavLib C++ wrapper (`TDx::SpaceMouse::Navigation3D::CNavlibImpl`; sources `3d-viewer/3d_navlib/*`, `pcbnew/navlib/nl_pcbnew_plugin_impl.cpp`) into `_pcbnew.dll`, `_eeschema.dll`, `_gerbview.dll`, `_cvpcb.dll` and `_pl_editor.dll` [observed strings]. TDxNavLib is not in their import tables: they load `TDxNavLib` at runtime and resolve `NlCreate`, `NlClose`, `NlGetType`, `NlReadValue` and `NlWriteValue`, and they read `Software\3Dconnexion\3DxSoftware`. So KiCad needs 3DxWare's TDxNavLib today and will run on our `tdxnavlib`.
+
+KiCad details, from statics and a capture on 2026-12-09 (spec/navlib.md):
+- **Load path.** It calls `LoadLibraryW(L"TDxNavLib")`, the default search order, which finds System32.
+- **Registry gate.** It creates its NavLib plug-in only when `HKLM\Software\3Dconnexion\3DxSoftware` `Version` is at least `10.7.2`, so our installer must write that value. 3DxWare writes `10.9.14.745`.
+- **Capture.** `tools/oracle/navlibtrace.js`, spawned with pcbnew. The golden tests are `nl-proto/tests/traces/kicad.navlib` and `spw-proto/tests/traces/kicad.trace`.
+- **Instances.** There is one NavLib instance per view ("KiCAD PCB", "KiCAD 3D"), and each opens its own SpaceWare connection named after it.
+- **Frames.** Each frame is `transaction` n (counting up), then `view.affine` / `view.extents`, then `transaction` 0.
+- **Buttons.** Fit/T/R/F/Roll are V3DCMDs that the library handles itself. Keys 1–4 are KiCad command ids, delivered to the app as `commands.activeCommand`.
+- **Value types.** The library sends string properties as cstr and `hit.aperture` as a double, although the SDK table declares them string and float.
 
 **Onshape uses the browser bridge.** Captured on 2026-12-09 with `nltrace.js` on 3DxNLServer and `s80trace.js` on 3DxService (spec/nlproxy.md):
 - Discovery is `GET https://127.51.68.120:8181/3dconnexion/nlproxy`, which returns `{ "port" : 8182, "version" : "1.5.0.21893" }`.

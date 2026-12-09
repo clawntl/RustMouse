@@ -1,0 +1,759 @@
+# KiCad 10.0 (pcbnew.exe: PCB editor, then its 3D viewer twice) <-> stock TDxNavLib.dll 0.9.26171.3006 (x64), 3DxWare 10.9.14, SpaceMouse Pro, 2026-12-09.
+# Captured with tools/oracle/navlibtrace.js. After the first 40 frames per instance, the per-frame transaction/view.affine/view.extents calls are dropped; every other call is kept.
+# set lines log the value on entry (ret=pending); a failing setter adds a setret line.
+note t=0 waiting for TDxNavLib.dll
+start t=1404 module=TDxNavLib.DLL base=0x7ffb933b0000 size=1699840
+set t=6820 param=0xb22651f6 prop=hit.selectionOnly value=bool:0 ret=pending
+setret t=6820 param=0xb22651f6 prop=hit.selectionOnly ret=-2147221503
+create t=6820 ret=0 nh=1663869916304 app="KiCAD PCB" options=0c0000000001000000000000 accessors=motion:s,transaction:s,coordinateSystem:g,views.front:g,view.affine:gs,view.constructionPlane:g,view.extents:gs,view.fov:gs,view.frustum:gs,view.perspective:g,view.target:gs,view.rotatable:g,pointer.position:gs,pivot.position:gs,pivot.user:g,pivot.visible:gs,hit.lookfrom:s,hit.direction:s,hit.aperture:s,hit.lookat:g,hit.selectionOnly:s,model.extents:g,selection.empty:g,selection.extents:g,selection.affine:gs,commands.activeCommand:s,events.keyPress:s,events.keyRelease:s,settings.changed:s
+write t=6820 nh=1663869916304 prop=frame.timingSource value=long:0 ret=0
+write t=6820 nh=1663869916304 prop=commands.activeSet value=cstr:19:5043425f445241575f50414e454c5f47414c00 ret=0
+write t=6863 nh=1663869916304 prop=commands.tree value=actionnodeex:0x6e95d2d658 ret=0
+write t=6873 nh=1663869916304 prop=images value=imagearray:376 ret=0
+write t=6875 nh=1663869916304 prop=focus value=bool:1 ret=0
+set t=7473 param=0xb22651f6 prop=settings.changed value=long:1 ret=pending
+set t=7473 param=0xb22651f6 prop=settings.changed value=long:2 ret=pending
+write t=94747 nh=1663869916304 prop=focus value=bool:0 ret=0
+write t=96446 nh=1663869916304 prop=focus value=bool:1 ret=0
+set t=96492 param=0xb22651f6 prop=settings.changed value=long:3 ret=pending
+get t=100461 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,148501100,105003600,0,1 ret=0
+get t=100461 param=0xb22651f6 prop=coordinateSystem value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,0,0,0,1 ret=0
+get t=100461 param=0xb22651f6 prop=views.front value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,0,0,0,1 ret=0
+get t=100461 param=0xb22651f6 prop=view.perspective value=bool:0 ret=0
+get t=100463 param=0xb22651f6 prop=view.extents value=box:-95199969.76941177,-110231543.94352943,-1052467142.1741178,95199969.76941177,110231543.94352943,1052210192.1882355 ret=0
+get t=100463 param=0xb22651f6 prop=view.constructionPlane value=plane:110231543.94352943,1052210192.1882355,8.220759606355e-312,1.53e-322 ret=-2147221384
+get t=100464 param=0xb22651f6 prop=view.rotatable value=bool:0 ret=0
+get t=100464 param=0xb22651f6 prop=model.extents value=box:0,0,-25694.9985882353,297002200,210007200,25694.9985882353 ret=0
+get t=100464 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,148501100,105003600,0,1 ret=0
+get t=100464 param=0xb22651f6 prop=view.perspective value=bool:0 ret=0
+get t=100464 param=0xb22651f6 prop=view.extents value=box:-95199969.76941177,-110231543.94352943,-1052467142.1741178,95199969.76941177,110231543.94352943,1052210192.1882355 ret=0
+get t=100464 param=0xb22651f6 prop=view.constructionPlane value=plane:110231543.94352943,1052210192.1882355,8.220759606355e-312,1.53e-322 ret=-2147221384
+get t=100464 param=0xb22651f6 prop=view.rotatable value=bool:0 ret=0
+get t=100464 param=0xb22651f6 prop=view.target value=point:6.95257175297436e-310,8e-323,1 ret=-2147221384
+get t=100464 param=0xb22651f6 prop=selection.empty value=bool:1 ret=0
+get t=100464 param=0xb22651f6 prop=model.extents value=box:0,0,-25694.9985882353,297002200,210007200,25694.9985882353 ret=0
+get t=100464 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,148501100,105003600,0,1 ret=0
+set t=100464 param=0xb22651f6 prop=hit.aperture value=double:60209747.53010318 ret=pending
+setret t=100464 param=0xb22651f6 prop=hit.aperture ret=-2147221503
+set t=100464 param=0xb22651f6 prop=hit.direction value=vector:0,0,1 ret=pending
+setret t=100464 param=0xb22651f6 prop=hit.direction ret=-2147221503
+set t=100464 param=0xb22651f6 prop=hit.lookfrom value=point:148501100,105003600,-25694.9985982353 ret=pending
+setret t=100464 param=0xb22651f6 prop=hit.lookfrom ret=-2147221503
+get t=100464 param=0xb22651f6 prop=hit.lookat value=point:2.346614312435e-312,3.229563632827997e+209,9.07114568e-315 ret=-2147221384
+set t=100464 param=0xb22651f6 prop=pivot.position value=point:148501100,105003600,0 ret=pending
+setret t=100464 param=0xb22651f6 prop=pivot.position ret=-2147221503
+get t=100464 param=0xb22651f6 prop=view.perspective value=bool:0 ret=0
+get t=100464 param=0xb22651f6 prop=view.extents value=box:-95199969.76941177,-110231543.94352943,-1052467142.1741178,95199969.76941177,110231543.94352943,1052210192.1882355 ret=0
+get t=100464 param=0xb22651f6 prop=view.constructionPlane value=plane:110231543.94352943,1052210192.1882355,8.220759606355e-312,1.53e-322 ret=-2147221384
+get t=100464 param=0xb22651f6 prop=view.rotatable value=bool:0 ret=0
+get t=100464 param=0xb22651f6 prop=view.target value=point:6.95257175297436e-310,8e-323,1 ret=-2147221384
+get t=100464 param=0xb22651f6 prop=selection.empty value=bool:1 ret=0
+set t=100464 param=0xb22651f6 prop=hit.selectionOnly value=bool:0 ret=pending
+setret t=100464 param=0xb22651f6 prop=hit.selectionOnly ret=-2147221503
+set t=100465 param=0xb22651f6 prop=motion value=bool:1 ret=pending
+set t=100465 param=0xb22651f6 prop=pivot.visible value=bool:1 ret=pending
+setret t=100465 param=0xb22651f6 prop=pivot.visible ret=-2147221503
+set t=100466 param=0xb22651f6 prop=transaction value=long:1 ret=pending
+set t=100466 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,148508889.7184864,105003600,0,1 ret=pending
+set t=100466 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100472 param=0xb22651f6 prop=transaction value=long:2 ret=pending
+set t=100472 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,148512727.95278758,105003600,0,1 ret=pending
+set t=100472 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100476 param=0xb22651f6 prop=transaction value=long:3 ret=pending
+set t=100476 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,148516534.65685877,105003600,0,1 ret=pending
+set t=100476 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100482 param=0xb22651f6 prop=transaction value=long:4 ret=pending
+set t=100482 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,148524147.76036125,105003600,0,1 ret=pending
+set t=100482 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100487 param=0xb22651f6 prop=transaction value=long:5 ret=pending
+set t=100487 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,148531759.94994402,105003600,0,1 ret=pending
+set t=100487 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100492 param=0xb22651f6 prop=transaction value=long:6 ret=pending
+set t=100492 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,148539379.9078443,105003600,0,1 ret=pending
+set t=100492 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100497 param=0xb22651f6 prop=transaction value=long:7 ret=pending
+set t=100497 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,148558432.4681942,105003600,0,1 ret=pending
+set t=100497 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100501 param=0xb22651f6 prop=transaction value=long:8 ret=pending
+set t=100501 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,148577444.28295702,105003600,0,1 ret=pending
+set t=100501 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100507 param=0xb22651f6 prop=transaction value=long:9 ret=pending
+set t=100507 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,148596514.36010134,105003600,0,1 ret=pending
+set t=100507 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100512 param=0xb22651f6 prop=transaction value=long:10 ret=pending
+set t=100512 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,148649752.77263558,105003600,0,1 ret=pending
+set t=100512 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100517 param=0xb22651f6 prop=transaction value=long:11 ret=pending
+set t=100517 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,148703043.4309132,105003600,0,1 ret=pending
+set t=100517 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100522 param=0xb22651f6 prop=transaction value=long:12 ret=pending
+set t=100522 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,148756376.7387773,105003600,0,1 ret=pending
+set t=100522 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100527 param=0xb22651f6 prop=transaction value=long:13 ret=pending
+set t=100527 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,148862904.74334952,105003600,0,1 ret=pending
+set t=100527 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100531 param=0xb22651f6 prop=transaction value=long:14 ret=pending
+set t=100532 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,148969594.81635028,105003600,0,1 ret=pending
+set t=100532 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100537 param=0xb22651f6 prop=transaction value=long:15 ret=pending
+set t=100537 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,149076280.6243924,105003600,0,1 ret=pending
+set t=100537 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100541 param=0xb22651f6 prop=transaction value=long:16 ret=pending
+set t=100541 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,149182919.51788938,105003600,0,1 ret=pending
+set t=100541 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100547 param=0xb22651f6 prop=transaction value=long:17 ret=pending
+set t=100547 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,149377076.962155,105003600,0,1 ret=pending
+set t=100547 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100551 param=0xb22651f6 prop=transaction value=long:18 ret=pending
+set t=100551 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,149571405.30940637,105003600,0,1 ret=pending
+set t=100551 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100557 param=0xb22651f6 prop=transaction value=long:19 ret=pending
+set t=100557 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,149765477.30217913,105003600,0,1 ret=pending
+set t=100557 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100562 param=0xb22651f6 prop=transaction value=long:20 ret=pending
+set t=100562 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,150093207.53922895,104992167.54987036,0,1 ret=pending
+set t=100562 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100567 param=0xb22651f6 prop=transaction value=long:21 ret=pending
+set t=100567 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,150421736.846745,104980707.22518957,0,1 ret=pending
+set t=100567 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100572 param=0xb22651f6 prop=transaction value=long:22 ret=pending
+set t=100572 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,150748045.78632617,104969324.35520418,0,1 ret=pending
+set t=100572 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100577 param=0xb22651f6 prop=transaction value=long:23 ret=pending
+set t=100577 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,151327671.94466686,104927377.72532426,0,1 ret=pending
+set t=100577 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100581 param=0xb22651f6 prop=transaction value=long:24 ret=pending
+set t=100581 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,151905631.1134569,104885551.73284604,0,1 ret=pending
+set t=100581 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100587 param=0xb22651f6 prop=transaction value=long:25 ret=pending
+set t=100587 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,152484389.04807332,104843667.93494616,0,1 ret=pending
+set t=100587 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100592 param=0xb22651f6 prop=transaction value=long:26 ret=pending
+set t=100592 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,153315412.73682317,104763615.19428678,0,1 ret=pending
+set t=100592 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100597 param=0xb22651f6 prop=transaction value=long:27 ret=pending
+set t=100597 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,154144626.71222767,104683736.78381203,0,1 ret=pending
+set t=100597 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100602 param=0xb22651f6 prop=transaction value=long:28 ret=pending
+set t=100602 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,154975368.15210715,104603711.23226401,0,1 ret=pending
+set t=100602 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100607 param=0xb22651f6 prop=transaction value=long:29 ret=pending
+set t=100607 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,156086169.62465402,104489587.79330371,0,1 ret=pending
+set t=100607 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100612 param=0xb22651f6 prop=transaction value=long:30 ret=pending
+set t=100612 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,157198794.67166182,104375277.0008029,0,1 ret=pending
+set t=100612 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100616 param=0xb22651f6 prop=transaction value=long:31 ret=pending
+set t=100616 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,158310863.75084618,104261023.32828397,0,1 ret=pending
+set t=100616 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100621 param=0xb22651f6 prop=transaction value=long:32 ret=pending
+set t=100621 param=0xb22651f6 prop=view.extents value=box:-95177113.5538028,-110205078.85177167,-1052467142.1741178,95177113.5538028,110205078.85177167,1052210192.1882355 ret=pending
+set t=100621 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,159686211.16434696,104081961.47666475,0,1 ret=pending
+set t=100621 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100627 param=0xb22651f6 prop=transaction value=long:33 ret=pending
+set t=100627 param=0xb22651f6 prop=view.extents value=box:-95154288.85986964,-110178650.25879642,-1052467142.1741178,95154288.85986964,110178650.25879642,1052210192.1882355 ret=pending
+setret t=100627 param=0xb22651f6 prop=view.extents ret=-2147221499
+get t=100627 param=0xb22651f6 prop=view.extents value=box:-95154288.85986964,-110178650.25879644,-1051962124.615455,95154288.85986964,110178650.25879644,1051705297.924875 ret=0
+set t=100627 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,161059661.60810086,103903146.5989461,0,1 ret=pending
+set t=100627 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100632 param=0xb22651f6 prop=transaction value=long:34 ret=pending
+set t=100632 param=0xb22651f6 prop=view.extents value=box:-95131444.5248865,-110152198.92355281,-1051962124.615455,95131444.5248865,110152198.92355281,1051705297.924875 ret=pending
+set t=100632 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,162434294.1115271,103724177.8242618,0,1 ret=pending
+set t=100632 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100637 param=0xb22651f6 prop=transaction value=long:35 ret=pending
+set t=100637 param=0xb22651f6 prop=view.extents value=box:-95108621.65254477,-110125772.43978868,-1051962124.615455,95108621.65254477,110125772.43978868,1051705297.924875 ret=pending
+setret t=100637 param=0xb22651f6 prop=view.extents ret=-2147221499
+get t=100637 param=0xb22651f6 prop=view.extents value=box:-95108621.6525448,-110125772.43978868,-1051457258.5393344,95108621.6525448,110125772.43978868,1051200555.1070738 ret=0
+set t=100637 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,163807635.00897112,103545377.2088051,0,1 ret=pending
+set t=100637 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100642 param=0xb22651f6 prop=transaction value=long:36 ret=pending
+set t=100642 param=0xb22651f6 prop=view.extents value=box:-95081978.46015921,-110094922.42755274,-1051457258.5393344,95081978.46015921,110094922.42755274,1051200555.1070738 ret=pending
+setret t=100642 param=0xb22651f6 prop=view.extents ret=-2147221499
+get t=100642 param=0xb22651f6 prop=view.extents value=box:-95081978.46015918,-110094922.42755273,-1051162709.238359,95081978.46015918,110094922.42755273,1050906077.7175488 ret=0
+set t=100642 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,165391223.68989733,103305554.88453022,0,1 ret=pending
+set t=100642 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100647 param=0xb22651f6 prop=transaction value=long:37 ret=pending
+set t=100647 param=0xb22651f6 prop=view.extents value=box:-95055369.3469468,-110064111.87541208,-1051162709.238359,95055369.3469468,110064111.87541208,1050906077.7175488 ret=pending
+set t=100647 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,166972786.58910817,103066039.34931318,0,1 ret=pending
+set t=100647 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100651 param=0xb22651f6 prop=transaction value=long:38 ret=pending
+set t=100651 param=0xb22651f6 prop=view.extents value=box:-95028796.41711642,-110033343.219819,-1051162709.238359,95028796.41711642,110033343.219819,1050906077.7175488 ret=pending
+setret t=100651 param=0xb22651f6 prop=view.extents ret=-2147221499
+get t=100651 param=0xb22651f6 prop=view.extents value=box:-95028796.4171164,-110033343.219819,-1050574764.1687146,95028796.4171164,110033343.219819,1050318276.1891813 ret=0
+set t=100651 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,168552198.6218763,102826849.54627378,0,1 ret=pending
+set t=100651 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100657 param=0xb22651f6 prop=transaction value=long:39 ret=pending
+set t=100657 param=0xb22651f6 prop=view.extents value=box:-94983121.50517552,-109980456.47967692,-1050574764.1687146,94983121.50517552,109980456.47967692,1050318276.1891813 ret=pending
+set t=100657 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,170314912.62615055,102556541.35123388,0,1 ret=pending
+set t=100657 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=100662 param=0xb22651f6 prop=transaction value=long:40 ret=pending
+set t=100662 param=0xb22651f6 prop=view.extents value=box:-94937594.31979631,-109927740.7913431,-1050574764.1687146,94937594.31979631,109927740.7913431,1050318276.1891813 ret=pending
+setret t=100662 param=0xb22651f6 prop=view.extents ret=-2147221499
+get t=100662 param=0xb22651f6 prop=view.extents value=box:-94937594.31979632,-109927740.79134311,-1049566494.8283015,94937594.31979632,109927740.79134311,1049310253.0082752 ret=0
+set t=100662 param=0xb22651f6 prop=view.affine value=matrix:1,0,0,0,0,-1,0,0,0,0,-1,0,172071924.31328228,102287107.59359598,0,1 ret=pending
+set t=100662 param=0xb22651f6 prop=transaction value=long:0 ret=pending
+set t=101172 param=0xb22651f6 prop=pivot.visible value=bool:0 ret=pending
+setret t=101172 param=0xb22651f6 prop=pivot.visible ret=-2147221503
+set t=101172 param=0xb22651f6 prop=motion value=bool:0 ret=pending
+get t=101172 param=0xb22651f6 prop=selection.empty value=bool:1 ret=0
+get t=101172 param=0xb22651f6 prop=model.extents value=box:0,0,-24699.293695495842,297002200,210007200,24699.293695495842 ret=0
+set t=101172 param=0xb22651f6 prop=hit.aperture value=double:57876564.28432631 ret=pending
+setret t=101172 param=0xb22651f6 prop=hit.aperture ret=-2147221503
+set t=101172 param=0xb22651f6 prop=hit.direction value=vector:0,0,1 ret=pending
+setret t=101172 param=0xb22651f6 prop=hit.direction ret=-2147221503
+set t=101172 param=0xb22651f6 prop=hit.lookfrom value=point:297777094.0003918,82073015.90354355,-24699.293705495842 ret=pending
+setret t=101172 param=0xb22651f6 prop=hit.lookfrom ret=-2147221503
+get t=101172 param=0xb22651f6 prop=hit.lookat value=point:2.34661433196e-312,3.229563632827997e+209,9.07114568e-315 ret=-2147221384
+set t=101172 param=0xb22651f6 prop=pivot.position value=point:148501100,105003600,0 ret=pending
+setret t=101172 param=0xb22651f6 prop=pivot.position ret=-2147221503
+get t=101806 param=0xb22651f6 prop=view.perspective value=bool:0 ret=0
+get t=101806 param=0xb22651f6 prop=view.constructionPlane value=plane:105959969.95367716,1011436076.8305547,8.220759606355e-312,1.53e-322 ret=-2147221384
+get t=101806 param=0xb22651f6 prop=view.rotatable value=bool:0 ret=0
+get t=101806 param=0xb22651f6 prop=view.target value=point:6.95257175297436e-310,8e-323,1 ret=-2147221384
+get t=101806 param=0xb22651f6 prop=selection.empty value=bool:1 ret=0
+set t=101806 param=0xb22651f6 prop=hit.selectionOnly value=bool:0 ret=pending
+setret t=101806 param=0xb22651f6 prop=hit.selectionOnly ret=-2147221503
+set t=101806 param=0xb22651f6 prop=motion value=bool:1 ret=pending
+set t=101806 param=0xb22651f6 prop=pivot.visible value=bool:1 ret=pending
+setret t=101806 param=0xb22651f6 prop=pivot.visible ret=-2147221503
+set t=102437 param=0xb22651f6 prop=pivot.visible value=bool:0 ret=pending
+setret t=102437 param=0xb22651f6 prop=pivot.visible ret=-2147221503
+set t=102437 param=0xb22651f6 prop=motion value=bool:0 ret=pending
+get t=102437 param=0xb22651f6 prop=selection.empty value=bool:1 ret=0
+get t=102437 param=0xb22651f6 prop=model.extents value=box:0,0,-25927.267691140372,297002200,210007200,25927.267691140372 ret=0
+set t=102437 param=0xb22651f6 prop=hit.aperture value=double:60754011.581993856 ret=pending
+setret t=102437 param=0xb22651f6 prop=hit.aperture ret=-2147221503
+set t=102437 param=0xb22651f6 prop=hit.direction value=vector:0,0,1 ret=pending
+setret t=102437 param=0xb22651f6 prop=hit.direction ret=-2147221503
+set t=102437 param=0xb22651f6 prop=hit.lookfrom value=point:183595772.9110874,79999765.08447449,-25927.267701140372 ret=pending
+setret t=102437 param=0xb22651f6 prop=hit.lookfrom ret=-2147221503
+get t=102437 param=0xb22651f6 prop=hit.lookat value=point:2.34661433196e-312,3.229563632827997e+209,9.07114568e-315 ret=-2147221384
+set t=102437 param=0xb22651f6 prop=pivot.position value=point:148501100,105003600,0 ret=pending
+setret t=102437 param=0xb22651f6 prop=pivot.position ret=-2147221503
+get t=102654 param=0xb22651f6 prop=view.perspective value=bool:0 ret=0
+get t=102654 param=0xb22651f6 prop=view.constructionPlane value=plane:111227978.3949922,1061721611.9521983,8.220759606355e-312,1.53e-322 ret=-2147221384
+get t=102654 param=0xb22651f6 prop=view.rotatable value=bool:0 ret=0
+get t=102654 param=0xb22651f6 prop=view.target value=point:6.95257175297436e-310,8e-323,1 ret=-2147221384
+get t=102654 param=0xb22651f6 prop=selection.empty value=bool:1 ret=0
+set t=102654 param=0xb22651f6 prop=hit.selectionOnly value=bool:0 ret=pending
+setret t=102654 param=0xb22651f6 prop=hit.selectionOnly ret=-2147221503
+set t=102654 param=0xb22651f6 prop=motion value=bool:1 ret=pending
+set t=102654 param=0xb22651f6 prop=pivot.visible value=bool:1 ret=pending
+setret t=102654 param=0xb22651f6 prop=pivot.visible ret=-2147221503
+set t=105772 param=0xb22651f6 prop=pivot.visible value=bool:0 ret=pending
+setret t=105772 param=0xb22651f6 prop=pivot.visible ret=-2147221503
+set t=105772 param=0xb22651f6 prop=motion value=bool:0 ret=pending
+get t=105772 param=0xb22651f6 prop=selection.empty value=bool:1 ret=0
+get t=105772 param=0xb22651f6 prop=model.extents value=box:0,0,-21541.334663469202,297002200,210007200,21541.334663469202 ret=0
+set t=105772 param=0xb22651f6 prop=hit.aperture value=double:50476683.899986036 ret=pending
+setret t=105772 param=0xb22651f6 prop=hit.aperture ret=-2147221503
+set t=105772 param=0xb22651f6 prop=hit.direction value=vector:0,0,1 ret=pending
+setret t=105772 param=0xb22651f6 prop=hit.direction ret=-2147221503
+set t=105772 param=0xb22651f6 prop=hit.lookfrom value=point:182364413.8096257,102260278.28559935,-21541.334673469202 ret=pending
+setret t=105772 param=0xb22651f6 prop=hit.lookfrom ret=-2147221503
+get t=105772 param=0xb22651f6 prop=hit.lookat value=point:2.34661433196e-312,3.229563632827997e+209,9.07114568e-315 ret=-2147221384
+set t=105772 param=0xb22651f6 prop=pivot.position value=point:148501100,105003600,0 ret=pending
+setret t=105772 param=0xb22651f6 prop=pivot.position ret=-2147221503
+get t=105782 param=0xb22651f6 prop=view.perspective value=bool:0 ret=0
+get t=105782 param=0xb22651f6 prop=view.constructionPlane value=plane:92412325.70628287,882117654.4690638,8.220759606355e-312,1.53e-322 ret=-2147221384
+get t=105782 param=0xb22651f6 prop=view.rotatable value=bool:0 ret=0
+get t=105782 param=0xb22651f6 prop=view.target value=point:6.95257175297436e-310,8e-323,1 ret=-2147221384
+get t=105782 param=0xb22651f6 prop=selection.empty value=bool:1 ret=0
+set t=105782 param=0xb22651f6 prop=hit.selectionOnly value=bool:0 ret=pending
+setret t=105782 param=0xb22651f6 prop=hit.selectionOnly ret=-2147221503
+set t=105782 param=0xb22651f6 prop=motion value=bool:1 ret=pending
+set t=105782 param=0xb22651f6 prop=pivot.visible value=bool:1 ret=pending
+setret t=105782 param=0xb22651f6 prop=pivot.visible ret=-2147221503
+set t=108972 param=0xb22651f6 prop=pivot.visible value=bool:0 ret=pending
+setret t=108972 param=0xb22651f6 prop=pivot.visible ret=-2147221503
+set t=108972 param=0xb22651f6 prop=motion value=bool:0 ret=pending
+get t=108972 param=0xb22651f6 prop=selection.empty value=bool:1 ret=0
+get t=108972 param=0xb22651f6 prop=model.extents value=box:0,0,-20855.75603773748,297002200,210007200,20855.75603773748 ret=0
+set t=108972 param=0xb22651f6 prop=hit.aperture value=double:48870203.33040774 ret=pending
+setret t=108972 param=0xb22651f6 prop=hit.aperture ret=-2147221503
+set t=108972 param=0xb22651f6 prop=hit.direction value=vector:0,0,1 ret=pending
+setret t=108972 param=0xb22651f6 prop=hit.direction ret=-2147221503
+set t=108972 param=0xb22651f6 prop=hit.lookfrom value=point:179437630.13174698,102321625.1764457,-20855.75604773748 ret=pending
+setret t=108972 param=0xb22651f6 prop=hit.lookfrom ret=-2147221503
+get t=108972 param=0xb22651f6 prop=hit.lookat value=point:2.34661433196e-312,3.229563632827997e+209,9.07114568e-315 ret=-2147221384
+set t=108972 param=0xb22651f6 prop=pivot.position value=point:148501100,105003600,0 ret=pending
+setret t=108972 param=0xb22651f6 prop=pivot.position ret=-2147221503
+write t=111755 nh=1663869916304 prop=focus value=bool:0 ret=0
+write t=111845 nh=1663869916304 prop=focus value=bool:1 ret=0
+set t=111898 param=0xb22651f6 prop=settings.changed value=long:4 ret=pending
+set t=111906 param=0xb22651f6 prop=settings.changed value=long:5 ret=pending
+get t=113854 param=0xb22651f6 prop=selection.empty value=bool:1 ret=0
+set t=113854 param=0xb22651f6 prop=hit.selectionOnly value=bool:0 ret=pending
+setret t=113854 param=0xb22651f6 prop=hit.selectionOnly ret=-2147221503
+get t=113854 param=0xb22651f6 prop=view.perspective value=bool:0 ret=0
+get t=113854 param=0xb22651f6 prop=view.target value=point:0,-1,0 ret=-2147221384
+get t=113854 param=0xb22651f6 prop=model.extents value=box:0,0,-20855.75603773748,297002200,210007200,20855.75603773748 ret=0
+set t=113854 param=0xb22651f6 prop=motion value=bool:1 ret=pending
+set t=113854 param=0xb22651f6 prop=pivot.visible value=bool:0 ret=pending
+setret t=113854 param=0xb22651f6 prop=pivot.visible ret=-2147221503
+set t=114448 param=0xb22651f6 prop=pivot.visible value=bool:0 ret=pending
+setret t=114448 param=0xb22651f6 prop=pivot.visible ret=-2147221503
+set t=114448 param=0xb22651f6 prop=motion value=bool:0 ret=pending
+get t=114448 param=0xb22651f6 prop=selection.empty value=bool:1 ret=0
+get t=114448 param=0xb22651f6 prop=model.extents value=box:0,0,-48097.522267206485,297002200,210007200,48097.522267206485 ret=0
+set t=114448 param=0xb22651f6 prop=pivot.position value=point:148501100,105003600,0 ret=pending
+setret t=114448 param=0xb22651f6 prop=pivot.position ret=-2147221503
+get t=115263 param=0xb22651f6 prop=view.perspective value=bool:0 ret=0
+get t=115263 param=0xb22651f6 prop=view.constructionPlane value=plane:206338370.5263158,1969593536.8421054,8.220759606355e-312,1.53e-322 ret=-2147221384
+get t=115263 param=0xb22651f6 prop=view.rotatable value=bool:0 ret=0
+get t=115263 param=0xb22651f6 prop=view.target value=point:6.95257175297436e-310,8e-323,1 ret=-2147221384
+get t=115263 param=0xb22651f6 prop=selection.empty value=bool:1 ret=0
+set t=115263 param=0xb22651f6 prop=hit.selectionOnly value=bool:0 ret=pending
+setret t=115263 param=0xb22651f6 prop=hit.selectionOnly ret=-2147221503
+set t=115263 param=0xb22651f6 prop=motion value=bool:1 ret=pending
+set t=115263 param=0xb22651f6 prop=pivot.visible value=bool:0 ret=pending
+setret t=115263 param=0xb22651f6 prop=pivot.visible ret=-2147221503
+set t=115408 param=0xb22651f6 prop=pivot.visible value=bool:0 ret=pending
+setret t=115408 param=0xb22651f6 prop=pivot.visible ret=-2147221503
+set t=115639 param=0xb22651f6 prop=pivot.visible value=bool:0 ret=pending
+setret t=115639 param=0xb22651f6 prop=pivot.visible ret=-2147221503
+set t=115858 param=0xb22651f6 prop=pivot.visible value=bool:0 ret=pending
+setret t=115858 param=0xb22651f6 prop=pivot.visible ret=-2147221503
+set t=115858 param=0xb22651f6 prop=motion value=bool:0 ret=pending
+get t=115858 param=0xb22651f6 prop=selection.empty value=bool:1 ret=0
+get t=115858 param=0xb22651f6 prop=model.extents value=box:0,0,-48097.522267206485,297002200,210007200,48097.522267206485 ret=0
+set t=115858 param=0xb22651f6 prop=pivot.position value=point:148501100,105003600,0 ret=pending
+setret t=115858 param=0xb22651f6 prop=pivot.position ret=-2147221503
+get t=115919 param=0xb22651f6 prop=view.perspective value=bool:0 ret=0
+get t=115919 param=0xb22651f6 prop=view.constructionPlane value=plane:206338370.5263158,1969593536.8421054,8.220759606355e-312,1.53e-322 ret=-2147221384
+get t=115919 param=0xb22651f6 prop=view.rotatable value=bool:0 ret=0
+get t=115919 param=0xb22651f6 prop=view.target value=point:6.95257175297436e-310,8e-323,1 ret=-2147221384
+get t=115919 param=0xb22651f6 prop=selection.empty value=bool:1 ret=0
+set t=115919 param=0xb22651f6 prop=hit.selectionOnly value=bool:0 ret=pending
+setret t=115919 param=0xb22651f6 prop=hit.selectionOnly ret=-2147221503
+set t=115919 param=0xb22651f6 prop=motion value=bool:1 ret=pending
+set t=115919 param=0xb22651f6 prop=pivot.visible value=bool:0 ret=pending
+setret t=115919 param=0xb22651f6 prop=pivot.visible ret=-2147221503
+set t=116513 param=0xb22651f6 prop=pivot.visible value=bool:0 ret=pending
+setret t=116513 param=0xb22651f6 prop=pivot.visible ret=-2147221503
+set t=116513 param=0xb22651f6 prop=motion value=bool:0 ret=pending
+get t=116513 param=0xb22651f6 prop=selection.empty value=bool:1 ret=0
+get t=116513 param=0xb22651f6 prop=model.extents value=box:0,0,-48097.522267206485,297002200,210007200,48097.522267206485 ret=0
+set t=116514 param=0xb22651f6 prop=pivot.position value=point:148501100,105003600,0 ret=pending
+setret t=116514 param=0xb22651f6 prop=pivot.position ret=-2147221503
+get t=116591 param=0xb22651f6 prop=view.perspective value=bool:0 ret=0
+get t=116591 param=0xb22651f6 prop=view.constructionPlane value=plane:206338370.5263158,1969593536.8421054,8.220759606355e-312,1.53e-322 ret=-2147221384
+get t=116591 param=0xb22651f6 prop=view.rotatable value=bool:0 ret=0
+get t=116591 param=0xb22651f6 prop=view.target value=point:6.95257175297436e-310,8e-323,1 ret=-2147221384
+get t=116591 param=0xb22651f6 prop=selection.empty value=bool:1 ret=0
+set t=116591 param=0xb22651f6 prop=hit.selectionOnly value=bool:0 ret=pending
+setret t=116591 param=0xb22651f6 prop=hit.selectionOnly ret=-2147221503
+set t=116591 param=0xb22651f6 prop=motion value=bool:1 ret=pending
+set t=116591 param=0xb22651f6 prop=pivot.visible value=bool:0 ret=pending
+setret t=116591 param=0xb22651f6 prop=pivot.visible ret=-2147221503
+set t=117188 param=0xb22651f6 prop=pivot.visible value=bool:0 ret=pending
+setret t=117188 param=0xb22651f6 prop=pivot.visible ret=-2147221503
+set t=117188 param=0xb22651f6 prop=motion value=bool:0 ret=pending
+get t=117188 param=0xb22651f6 prop=selection.empty value=bool:1 ret=0
+get t=117188 param=0xb22651f6 prop=model.extents value=box:0,0,-48097.522267206485,297002200,210007200,48097.522267206485 ret=0
+set t=117188 param=0xb22651f6 prop=pivot.position value=point:148501100,105003600,0 ret=pending
+setret t=117188 param=0xb22651f6 prop=pivot.position ret=-2147221503
+get t=118807 param=0xb22651f6 prop=view.perspective value=bool:0 ret=0
+get t=118808 param=0xb22651f6 prop=view.constructionPlane value=plane:206338370.5263158,1969593536.8421054,8.220759606355e-312,1.53e-322 ret=-2147221384
+get t=118808 param=0xb22651f6 prop=view.rotatable value=bool:0 ret=0
+get t=118808 param=0xb22651f6 prop=view.target value=point:6.95257175297436e-310,8e-323,1 ret=-2147221384
+get t=118808 param=0xb22651f6 prop=selection.empty value=bool:1 ret=0
+set t=118808 param=0xb22651f6 prop=hit.selectionOnly value=bool:0 ret=pending
+setret t=118808 param=0xb22651f6 prop=hit.selectionOnly ret=-2147221503
+set t=118808 param=0xb22651f6 prop=motion value=bool:1 ret=pending
+set t=118808 param=0xb22651f6 prop=pivot.visible value=bool:0 ret=pending
+setret t=118808 param=0xb22651f6 prop=pivot.visible ret=-2147221503
+set t=118813 param=0xb22651f6 prop=pivot.visible value=bool:0 ret=pending
+setret t=118813 param=0xb22651f6 prop=pivot.visible ret=-2147221503
+set t=118813 param=0xb22651f6 prop=motion value=bool:0 ret=pending
+get t=118813 param=0xb22651f6 prop=selection.empty value=bool:1 ret=0
+get t=118813 param=0xb22651f6 prop=model.extents value=box:0,0,-48097.522267206485,297002200,210007200,48097.522267206485 ret=0
+set t=118813 param=0xb22651f6 prop=pivot.position value=point:148501100,105003600,0 ret=pending
+setret t=118813 param=0xb22651f6 prop=pivot.position ret=-2147221503
+set t=120295 param=0xb22651f6 prop=commands.activeCommand value=cstr:37:7063626e65772e496e746572616374697665526f757465722e53696e676c65547261636b00 ret=pending
+set t=120335 param=0xb22651f6 prop=commands.activeCommand value=cstr:1:00 ret=pending
+set t=121463 param=0xb22651f6 prop=commands.activeCommand value=cstr:30:7063626e65772e496e74657261637469766544726177696e672e76696100 ret=pending
+set t=121504 param=0xb22651f6 prop=commands.activeCommand value=cstr:1:00 ret=pending
+set t=122815 param=0xb22651f6 prop=commands.activeCommand value=cstr:26:636f6d6d6f6e2e496e7465726163746976652e73656172636800 ret=pending
+set t=122855 param=0xb22651f6 prop=commands.activeCommand value=cstr:1:00 ret=pending
+set t=124399 param=0xb22651f6 prop=commands.activeCommand value=cstr:28:636f6d6d6f6e2e436f6e74726f6c2e73686f77334456696577657200 ret=pending
+set t=124925 param=0xb93097b9 prop=hit.selectionOnly value=bool:0 ret=pending
+setret t=124925 param=0xb93097b9 prop=hit.selectionOnly ret=-2147221464
+create t=124925 ret=0 nh=1664321680448 app="KiCAD 3D" options=0c0000000000000000000000 accessors=motion:s,transaction:s,coordinateSystem:g,views.front:g,view.affine:gs,view.constructionPlane:g,view.extents:gs,view.fov:gs,view.frustum:gs,view.perspective:g,view.target:gs,view.rotatable:g,pointer.position:gs,pivot.position:gs,pivot.user:g,pivot.visible:gs,hit.lookfrom:s,hit.direction:s,hit.aperture:s,hit.lookat:g,hit.selectionOnly:s,model.extents:g,selection.empty:g,selection.extents:g,selection.affine:gs,commands.activeCommand:s,events.keyPress:s,events.keyRelease:s,settings.changed:s
+write t=124925 nh=1664321680448 prop=frame.timingSource value=long:0 ret=0
+write t=124925 nh=1664321680448 prop=commands.activeSet value=cstr:14:4544415f33445f43414e56415300 ret=0
+write t=124942 nh=1664321680448 prop=commands.tree value=actionnodeex:0x183675a08f8 ret=0
+write t=124947 nh=1664321680448 prop=images value=imagearray:153 ret=0
+write t=124948 nh=1663869916304 prop=focus value=bool:0 ret=0
+write t=124986 nh=1664321680448 prop=focus value=bool:1 ret=0
+set t=125058 param=0xb22651f6 prop=commands.activeCommand value=cstr:1:00 ret=pending
+set t=125058 param=0xb22651f6 prop=settings.changed value=long:6 ret=pending
+set t=125059 param=0xb22651f6 prop=settings.changed value=long:7 ret=pending
+set t=125059 param=0xb93097b9 prop=settings.changed value=long:1 ret=pending
+set t=125059 param=0xb93097b9 prop=settings.changed value=long:2 ret=pending
+write t=127443 nh=1664321680448 prop=focus value=bool:0 ret=0
+write t=127482 nh=1663869916304 prop=focus value=bool:1 ret=0
+close t=127526 nh=1664321680448 ret=0
+set t=127570 param=0xb22651f6 prop=settings.changed value=long:8 ret=pending
+set t=133391 param=0xb22651f6 prop=settings.changed value=long:9 ret=pending
+set t=143165 param=0xba474cff prop=hit.selectionOnly value=bool:0 ret=pending
+setret t=143165 param=0xba474cff prop=hit.selectionOnly ret=-2147221464
+create t=143165 ret=0 nh=1664865712064 app="KiCAD 3D" options=0c0000000000000000000000 accessors=motion:s,transaction:s,coordinateSystem:g,views.front:g,view.affine:gs,view.constructionPlane:g,view.extents:gs,view.fov:gs,view.frustum:gs,view.perspective:g,view.target:gs,view.rotatable:g,pointer.position:gs,pivot.position:gs,pivot.user:g,pivot.visible:gs,hit.lookfrom:s,hit.direction:s,hit.aperture:s,hit.lookat:g,hit.selectionOnly:s,model.extents:g,selection.empty:g,selection.extents:g,selection.affine:gs,commands.activeCommand:s,events.keyPress:s,events.keyRelease:s,settings.changed:s
+write t=143165 nh=1664865712064 prop=frame.timingSource value=long:0 ret=0
+write t=143165 nh=1664865712064 prop=commands.activeSet value=cstr:14:4544415f33445f43414e56415300 ret=0
+write t=143183 nh=1664865712064 prop=commands.tree value=actionnodeex:0x184092808f8 ret=0
+write t=143186 nh=1664865712064 prop=images value=imagearray:153 ret=0
+write t=143188 nh=1663869916304 prop=focus value=bool:0 ret=0
+write t=143219 nh=1664865712064 prop=focus value=bool:1 ret=0
+set t=143307 param=0xb22651f6 prop=settings.changed value=long:10 ret=pending
+set t=143307 param=0xb22651f6 prop=settings.changed value=long:11 ret=pending
+set t=143307 param=0xba474cff prop=settings.changed value=long:1 ret=pending
+set t=143308 param=0xba474cff prop=settings.changed value=long:2 ret=pending
+write t=145940 nh=1664865712064 prop=focus value=bool:0 ret=0
+write t=148393 nh=1664865712064 prop=focus value=bool:1 ret=0
+set t=148452 param=0xba474cff prop=settings.changed value=long:3 ret=pending
+get t=151097 param=0xba474cff prop=view.affine value=matrix:1,0,0,0,0,1,0,0,0,0,1,0,0,0,16,1 ret=0
+get t=151097 param=0xba474cff prop=coordinateSystem value=matrix:1,0,0,0,0,0,-1,0,0,1,0,0,0,0,0,1 ret=0
+get t=151097 param=0xba474cff prop=views.front value=matrix:1,0,0,0,0,0,1,0,0,-1,0,0,0,0,0,1 ret=0
+get t=151097 param=0xba474cff prop=view.perspective value=bool:0 ret=0
+get t=151097 param=0xba474cff prop=view.extents value=box:-8.04810905456543,-6.627417087554932,-64,8.04810905456543,6.627417087554932,64 ret=0
+get t=151097 param=0xba474cff prop=view.constructionPlane value=plane:6.627417087554932,64,8.232518581767e-312,1.53e-322 ret=-2147221384
+get t=151097 param=0xba474cff prop=view.rotatable value=bool:1 ret=0
+get t=151097 param=0xba474cff prop=model.extents value=box:-6.400000095367432,-6.400000095367432,-0.5856000185012817,6.400000095367432,6.400000095367432,0.5856000185012817 ret=0
+get t=151097 param=0xba474cff prop=view.affine value=matrix:1,0,0,0,0,1,0,0,0,0,1,0,0,0,16,1 ret=0
+get t=151097 param=0xba474cff prop=view.perspective value=bool:0 ret=0
+get t=151097 param=0xba474cff prop=view.extents value=box:-8.04810905456543,-6.627417087554932,-64,8.04810905456543,6.627417087554932,64 ret=0
+get t=151097 param=0xba474cff prop=view.constructionPlane value=plane:6.627417087554932,64,8.232518581767e-312,1.53e-322 ret=-2147221384
+get t=151097 param=0xba474cff prop=view.rotatable value=bool:1 ret=0
+get t=151097 param=0xba474cff prop=view.target value=point:6.95257175297436e-310,8e-323,1 ret=-2147221384
+get t=151097 param=0xba474cff prop=selection.empty value=bool:1 ret=0
+get t=151097 param=0xba474cff prop=model.extents value=box:-6.400000095367432,-6.400000095367432,-0.5856000185012817,6.400000095367432,6.400000095367432,0.5856000185012817 ret=0
+get t=151097 param=0xba474cff prop=view.affine value=matrix:1,0,0,0,0,1,0,0,0,0,1,0,0,0,16,1 ret=0
+set t=151097 param=0xba474cff prop=pivot.position value=point:0,0,0 ret=pending
+get t=151097 param=0xba474cff prop=view.perspective value=bool:0 ret=0
+get t=151097 param=0xba474cff prop=view.extents value=box:-8.04810905456543,-6.627417087554932,-64,8.04810905456543,6.627417087554932,64 ret=0
+get t=151097 param=0xba474cff prop=view.constructionPlane value=plane:6.627417087554932,64,8.232518581767e-312,1.53e-322 ret=-2147221384
+get t=151097 param=0xba474cff prop=view.rotatable value=bool:1 ret=0
+get t=151097 param=0xba474cff prop=view.target value=point:6.95257175297436e-310,8e-323,1 ret=-2147221384
+get t=151097 param=0xba474cff prop=selection.empty value=bool:1 ret=0
+set t=151097 param=0xba474cff prop=hit.selectionOnly value=bool:0 ret=pending
+setret t=151097 param=0xba474cff prop=hit.selectionOnly ret=-2147221464
+set t=151099 param=0xba474cff prop=motion value=bool:1 ret=pending
+set t=151099 param=0xba474cff prop=pivot.visible value=bool:1 ret=pending
+set t=151103 param=0xba474cff prop=transaction value=long:1 ret=pending
+set t=151103 param=0xba474cff prop=view.affine value=matrix:1,0,0,0,0,1,0,0,0,0,1,0,-0.001674624778125,0,16,1 ret=pending
+set t=151103 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151111 param=0xba474cff prop=transaction value=long:2 ret=pending
+set t=151111 param=0xba474cff prop=view.affine value=matrix:1,0,0,0,0,1,0,0,0,0,1,0,-0.0023157435838989256,0,16,1 ret=pending
+set t=151111 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151113 param=0xba474cff prop=transaction value=long:3 ret=pending
+set t=151113 param=0xba474cff prop=view.affine value=matrix:1,0,0,0,0,1,0,0,0,0,1,0,-0.0029795387417449947,0,16,1 ret=pending
+set t=151113 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151118 param=0xba474cff prop=transaction value=long:4 ret=pending
+set t=151118 param=0xba474cff prop=view.extents value=box:-8.045629485850633,-6.625375224558444,-64,8.045629485850633,6.625375224558444,64 ret=pending
+set t=151118 param=0xba474cff prop=view.affine value=matrix:1,0,0,0,0,1,0,0,0,0,1,0,-0.006389471040266418,0,16,1 ret=pending
+set t=151118 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151123 param=0xba474cff prop=transaction value=long:5 ret=pending
+set t=151123 param=0xba474cff prop=view.extents value=box:-8.043055090405241,-6.623255274114279,-64,8.043055090405241,6.623255274114279,64 ret=pending
+set t=151123 param=0xba474cff prop=view.affine value=matrix:1,0,0,0,0,1,0,0,0,0,1,0,-0.009929831220198597,0,16,1 ret=pending
+set t=151123 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151128 param=0xba474cff prop=transaction value=long:6 ret=pending
+set t=151128 param=0xba474cff prop=view.extents value=box:-8.040484246032275,-6.621138247889693,-64,8.040484246032275,6.621138247889693,64 ret=pending
+set t=151128 param=0xba474cff prop=view.affine value=matrix:1,0,0,0,0,1,0,0,0,0,1,0,-0.01346530729462192,0,16,1 ret=pending
+set t=151128 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151133 param=0xba474cff prop=transaction value=long:7 ret=pending
+set t=151133 param=0xba474cff prop=view.extents value=box:-8.033075030108508,-6.615036943361432,-64,8.033075030108508,6.615036943361432,64 ret=pending
+set t=151133 param=0xba474cff prop=view.affine value=matrix:1,0,0,0,0,1,0,0,0,0,1,0,-0.02055565073349426,0,16,1 ret=pending
+set t=151133 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151137 param=0xba474cff prop=transaction value=long:8 ret=pending
+set t=151137 param=0xba474cff prop=view.extents value=box:-8.02569494025384,-6.608959623424675,-64,8.02569494025384,6.608959623424675,64 ret=pending
+set t=151137 param=0xba474cff prop=view.affine value=matrix:1,0,0,0,0,1,0,0,0,0,1,0,-0.027618111800324842,0,16,1 ret=pending
+set t=151137 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151143 param=0xba474cff prop=transaction value=long:9 ret=pending
+set t=151143 param=0xba474cff prop=view.extents value=box:-8.018320597823347,-6.602887036348384,-64,8.018320597823347,6.602887036348384,64 ret=pending
+set t=151143 param=0xba474cff prop=view.affine value=matrix:1,0,0,0,0,1,0,0,0,0,1,0,-0.03467507325851028,0,16,1 ret=pending
+set t=151143 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151148 param=0xba474cff prop=transaction value=long:10 ret=pending
+set t=151148 param=0xba474cff prop=view.extents value=box:-8.008057563074088,-6.5944356831912305,-64,8.008057563074088,6.5944356831912305,64 ret=pending
+set t=151148 param=0xba474cff prop=view.affine value=matrix:0.9999999991990397,8.009602980862949e-10,0.00004002399997862824,0,8.009602980862949e-10,0.9999999991990397,-0.00004002399997862824,0,-0.00004002399997862824,0.00004002399997862824,0.9999999983980794,0,-0.041413037234049405,0.0006403839670007754,15.999998342484597,1 ret=pending
+set t=151148 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151153 param=0xba474cff prop=transaction value=long:11 ret=pending
+set t=151153 param=0xba474cff prop=view.extents value=box:-7.997817082701191,-6.58600290300051,-64,7.997817082701191,6.58600290300051,64 ret=pending
+set t=151153 param=0xba474cff prop=view.affine value=matrix:0.999999996799104,3.200896074742447e-9,0.00008001119982926165,0,3.200896074742447e-9,0.999999996799104,-0.00008001119982926165,0,-0.00008001119982926165,0.00008001119982926165,0.9999999935982078,0,-0.04813700850266994,0.0012801790472843446,15.99999614850018,1 ret=pending
+set t=151153 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151158 param=0xba474cff prop=transaction value=long:12 ret=pending
+set t=151158 param=0xba474cff prop=view.extents value=box:-7.987591128944814,-6.5775820851162,-64,7.987591128944814,6.5775820851162,64 ret=pending
+set t=151158 param=0xba474cff prop=view.affine value=matrix:0.9999999928008642,7.199136009875205e-9,0.00011999279942410368,0,7.199136009875205e-9,0.9999999928008642,-0.00011999279942410368,0,-0.00011999279942410368,0.00011999279942410368,0.9999999856017279,0,-0.05485225881110469,0.0019198844097182961,15.999993418123863,1 ret=pending
+set t=151158 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151162 param=0xba474cff prop=transaction value=long:13 ret=pending
+set t=151162 param=0xba474cff prop=view.extents value=box:-7.974173863993091,-6.566533302053443,-64,7.974173863993091,6.566533302053443,64 ret=pending
+set t=151162 param=0xba474cff prop=view.affine value=matrix:0.999999960770651,3.282038600821284e-8,0.0002801047939565527,0,2.321424257802981e-8,0.999999979990239,-0.00020004879669032822,0,-0.00028010479491740153,0.00020004879534496478,0.9999999407608897,0,-0.0634888674617297,0.003200778788880583,15.999982523976584,1 ret=pending
+set t=151163 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151168 param=0xba474cff prop=transaction value=long:14 ret=pending
+set t=151168 param=0xba474cff prop=view.extents value=box:-7.96079652323547,-6.555517395568826,-64,7.96079652323547,6.555517395568826,64 ret=pending
+set t=151168 param=0xba474cff prop=view.affine value=matrix:0.9999999031961302,7.120131013265606e-8,0.0004400087787723672,0,5.20015029685154e-8,0.999999960799777,-0.00028000078909823546,0,-0.0004400087814603481,0.0002800007848741934,0.999999863995907,0,-0.07210406317614328,0.004480007925350108,15.999969195234584,1 ret=pending
+set t=151168 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151173 param=0xba474cff prop=transaction value=long:15 ret=pending
+set t=151173 param=0xba474cff prop=view.extents value=box:-7.9474213295200355,-6.544503257119901,-64,7.9474213295200355,6.544503257119901,64 ret=pending
+set t=151173 param=0xba474cff prop=view.affine value=matrix:0.999999819906395,1.2245443184098378e-7,0.0006001559486982179,0,9.364637057292175e-8,0.9999999351732162,-0.0003600743740611608,0,-0.000600155953884741,0.00036007436541649507,0.9999997550796111,0,-0.08072218297175841,0.005761181137741401,15.999953398362441,1 ret=pending
+set t=151173 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151178 param=0xba474cff prop=transaction value=long:16 ret=pending
+set t=151178 param=0xba474cff prop=view.extents value=box:-7.927738503636387,-6.528294940892047,-64,7.927738503636387,6.528294940892047,64 ret=pending
+set t=151178 param=0xba474cff prop=view.affine value=matrix:0.9999993726952456,3.720556255689092e-7,0.0011200932893536144,0,3.000515163909295e-7,0.9999998199726653,-0.0006000454543636514,0,-0.0011200933109564916,0.0006000454140379751,0.999999192667912,0,-0.09730547003965112,0.009600697089333827,15.99989816517082,1 ret=pending
+set t=151178 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151183 param=0xba474cff prop=transaction value=long:17 ret=pending
+set t=151183 param=0xba474cff prop=view.extents value=box:-7.908113054167466,-6.512133872710758,-64,7.908113054167466,6.512133872710758,64 ret=pending
+set t=151183 param=0xba474cff prop=view.affine value=matrix:0.9999986555244156,7.462345589996727e-7,0.0016398014527291525,0,6.310534379277099e-7,0.999999647274696,-0.0008399107605369766,0,-0.0016398015011001225,0.0008399106660998104,0.9999983027991147,0,-0.11386096400012881,0.013438505269347594,15.999829158400612,1 ret=pending
+set t=151183 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151188 param=0xba474cff prop=transaction value=long:18 ret=pending
+set t=151188 param=0xba474cff prop=view.extents value=box:-7.888520146211692,-6.495999601653966,-64,7.888520146211692,6.495999601653966,64 ret=pending
+set t=151188 param=0xba474cff prop=view.affine value=matrix:0.9999976673358923,0.0000012455339649379799,0.002159935467252297,0,0.0000010871404486554535,0.9999994168288164,-0.0010799726133938125,0,-0.002159935552782745,0.0010799724423336734,0.9999970841647148,0,-0.13040957897803046,0.0172794396918698,15.999746315020113,1 ret=pending
+set t=151188 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151193 param=0xba474cff prop=transaction value=long:19 ret=pending
+set t=151193 param=0xba474cff prop=view.extents value=box:-7.868966413844332,-6.479897590717197,-64,7.868966413844332,6.479897590717197,64 ret=pending
+set t=151193 param=0xba474cff prop=view.affine value=matrix:0.9999964079385406,0.0000018700273569667691,0.0026803183614605127,0,0.000001668400764823387,0.9999991286010971,-0.0013201493337976046,0,-0.002680318494549402,0.0013201490635852667,0.9999955365396476,0,-0.14694568779787692,0.021122190420511652,15.999649668117339,1 ret=pending
+set t=151193 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151198 param=0xba474cff prop=transaction value=long:20 ret=pending
+set t=151198 param=0xba474cff prop=view.extents value=box:-7.84257474487449,-6.458164709525608,-64,7.84257474487449,6.458164709525608,64 ret=pending
+set t=151198 param=0xba474cff prop=view.affine value=matrix:0.9999933745246127,0.0000033675271949957403,0.003640177954074701,0,0.000003185107728795034,0.9999983798511781,-0.0018000791301046987,0,-0.0036401781182600996,0.0018000787980836633,0.9999917543757988,0,-0.17363277630475646,0.02880087218804885,15.999448027363547,1 ret=pending
+set t=151198 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151203 param=0xba474cff prop=transaction value=long:21 ret=pending
+set t=151203 param=0xba474cff prop=view.extents value=box:-7.8162495301166,-6.4364865517202015,-64,7.8162495301166,6.4364865517202015,64 ret=pending
+set t=151203 param=0xba474cff prop=view.affine value=matrix:0.9999894160665826,0.000005327532884604092,0.004600839752966558,0,0.000005164336743856437,0.9999973998483332,-0.002280410029550627,0,-0.004600839939044827,0.0022804096541284994,0.9999868159149221,0,-0.2003040020047817,0.036485879510771854,15.999206165491008,1 ret=pending
+set t=151203 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151208 param=0xba474cff prop=transaction value=long:22 ret=pending
+set t=151208 param=0xba474cff prop=view.extents value=box:-7.7900791647230845,-6.4149359085044315,-64,7.7900791647230845,6.4149359085044315,64 ret=pending
+set t=151208 param=0xba474cff prop=view.affine value=matrix:0.9999845482882807,0.000007742247462249226,0.005559057900484462,0,0.000007598225894847391,0.9999961924910444,-0.00275951910330958,0,-0.0055590580992014955,0.0027595187029936024,0.9999807407793297,0,-0.22686939165261888,0.04415123138608092,15.998925110551287,1 ret=pending
+set t=151208 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151213 param=0xba474cff prop=transaction value=long:23 ret=pending
+set t=151213 param=0xba474cff prop=view.extents value=box:-7.760481134822074,-6.390562669052285,-64,7.760481134822074,6.390562669052285,64 ret=pending
+set t=151213 param=0xba474cff prop=view.affine value=matrix:0.9999752073698699,0.000012487004190001166,0.007041625498442533,0,0.0000131522854903848,0.9999933712843415,-0.003641045783176541,0,-0.00704162428726328,0.0036410481255440253,0.9999685786543215,0,-0.26369920396288954,0.05825488400955239,15.998433712760612,1 ret=pending
+set t=151213 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151218 param=0xba474cff prop=transaction value=long:24 ret=pending
+set t=151218 param=0xba474cff prop=view.extents value=box:-7.731075469190599,-6.366347836778558,-64,7.731075469190599,6.366347836778558,64 ret=pending
+set t=151218 param=0xba474cff prop=view.affine value=matrix:0.9999637027134927,0.000018520511737556497,0.008520147446619598,0,0.0000199928919849441,0.9999897837933673,-0.004520166941552093,0,-0.008520144118837638,0.004520173214145153,0.9999534865074015,0,-0.30037840306677793,0.07231973291315946,15.997857951243518,1 ret=pending
+set t=151218 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151222 param=0xba474cff prop=transaction value=long:25 ret=pending
+set t=151223 param=0xba474cff prop=view.extents value=box:-7.701744935475446,-6.342194873764141,-64,7.701744935475446,6.342194873764141,64 ret=pending
+set t=151223 param=0xba474cff prop=view.affine value=matrix:0.99994999361536,0.000025863775556265604,0.01000047997380769,0,0.000028144247631426283,0.9999854175283941,-0.005400364660420691,0,-0.010000473815911926,0.005400376063693103,0.9999354111450537,0,-0.3370526228882118,0.08640143773687094,15.997195954383038,1 ret=pending
+set t=151223 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151228 param=0xba474cff prop=transaction value=long:26 ret=pending
+set t=151228 param=0xba474cff prop=view.extents value=box:-7.6706647631925975,-6.316601127025004,-64,7.6706647631925975,6.316601127025004,64 ret=pending
+set t=151228 param=0xba474cff prop=view.affine value=matrix:0.999927971224324,0.00003803661454979369,0.012002121330142187,0,0.00004311947353592384,0.9999771399978785,-0.006761480782728148,0,-0.012002104145461436,0.006761511286698684,0.9999051112286611,0,-0.3823328839431275,0.10571022164045132,15.996214301173048,1 ret=pending
+set t=151228 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151233 param=0xba474cff prop=transaction value=long:27 ret=pending
+set t=151233 param=0xba474cff prop=view.extents value=box:-7.639743347715051,-6.291138112555657,-64,7.639743347715051,6.291138112555657,64 ret=pending
+set t=151233 param=0xba474cff prop=view.affine value=matrix:0.9999019722837167,0.0000529165924595955,0.014001536450241549,0,0.00006079875314880659,0.9999670216129,-0.008121083064395716,0,-0.014001504442195344,0.008121138249127512,0.9998689939121492,0,-0.42750840903529913,0.12500665815753628,15.995094497513778,1 ret=pending
+set t=151233 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151238 param=0xba474cff prop=transaction value=long:28 ret=pending
+set t=151238 param=0xba474cff prop=view.extents value=box:-7.608984083424952,-6.265808625545143,-64,7.608984083424952,6.265808625545143,64 ret=pending
+set t=151238 param=0xba474cff prop=view.affine value=matrix:0.9998720143812424,0.00007049215774628834,0.01599843392497936,0,0.0000811701268312927,0.999955070228505,-0.009478973347217428,0,-0.015998383312283294,0.009479058769859196,0.9998270846382542,0,-0.4725729554444464,0.14428775802892338,15.993837464768577,1 ret=pending
+set t=151238 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151243 param=0xba474cff prop=transaction value=long:29 ret=pending
+set t=151243 param=0xba474cff prop=view.extents value=box:-7.575564767509528,-6.2382886523625425,-64,7.575564767509528,6.2382886523625425,64 ret=pending
+set t=151243 param=0xba474cff prop=view.affine value=matrix:0.9998351098835632,0.00009287715773862865,0.018158866097753776,0,0.00011124045827351722,0.9999368305988817,-0.011239325487996584,0,-0.018158762889663612,0.011239492234894646,0.9997719405667568,0,-0.5205270620121051,0.16483718746140325,15.99234239075664,1 ret=pending
+set t=151243 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151248 param=0xba474cff prop=transaction value=long:30 ret=pending
+set t=151248 param=0xba474cff prop=view.extents value=box:-7.542320108482416,-6.210912504771546,-64,7.542320108482416,6.210912504771546,64 ret=pending
+set t=151248 param=0xba474cff prop=view.affine value=matrix:0.9997935741139876,0.0001190425375791543,0.020317356847092558,0,0.00014508441866843927,0.9999155106597524,-0.012998095728198556,0,-0.02031718757331615,0.012998360316678437,0.9997090849433091,0,-0.5683782845740792,0.18540019913696643,15.990694186894448,1 ret=pending
+set t=151248 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151253 param=0xba474cff prop=transaction value=long:31 ret=pending
+set t=151253 param=0xba474cff prop=view.extents value=box:-7.509153277265271,-6.183600446441041,-64,7.509153277265271,6.183600446441041,64 ret=pending
+set t=151253 param=0xba474cff prop=view.affine value=matrix:0.9997472783488911,0.00014907096584365335,0.022480151508194945,0,0.00018280689393223847,0.9998910430515369,-0.014760372859467168,0,-0.022479902482523993,0.01476075212033949,0.9996383216850072,0,-0.6162653164371525,0.20603601463575136,15.988888003314875,1 ret=pending
+set t=151253 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151258 param=0xba474cff prop=transaction value=long:32 ret=pending
+set t=151258 param=0xba474cff prop=view.extents value=box:-7.469363109841107,-6.1508342359292705,-64,7.469363109841107,6.1508342359292705,64 ret=pending
+set t=151258 param=0xba474cff prop=view.affine value=matrix:0.9996905267438834,0.00018727373209270247,0.02487600585073227,0,0.00023861263885647523,0.9998534769980586,-0.017116296296295536,0,-0.02487556637636571,0.01711693498974833,0.9995440044010128,0,-0.6686804847236746,0.23022697014454085,15.986715285949481,1 ret=pending
+set t=151258 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151263 param=0xba474cff prop=transaction value=long:33 ret=pending
+set t=151263 param=0xba474cff prop=view.extents value=box:-7.429713429337941,-6.118183712893214,-64,7.429713429337941,6.118183712893214,64 ret=pending
+set t=151263 param=0xba474cff prop=view.affine value=matrix:0.9996279169558316,0.00023120684366788438,0.027275890195183956,0,0.00030017893044067103,0.9998102761050095,-0.019476182568339693,0,-0.02727521833375511,0.019477123458586508,0.9994381942504624,0,-0.7211083215637628,0.2545282400889158,15.984354237244283,1 ret=pending
+set t=151263 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151268 param=0xba474cff prop=transaction value=long:34 ret=pending
+set t=151268 param=0xba474cff prop=view.extents value=box:-7.390282084809873,-6.085712984087379,-64,7.390282084809873,6.085712984087379,64 ret=pending
+set t=151268 param=0xba474cff prop=view.affine value=matrix:0.9995595599634285,0.00028079627171402247,0.029675027197467854,0,0.00036739663963718044,0.9997615131674309,-0.021835333953918856,0,-0.029674081374591006,0.021836619303907148,0.9993210750064018,0,-0.7734447513335114,0.2788911386265233,15.981809147561956,1 ret=pending
+set t=151268 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151273 param=0xba474cff prop=transaction value=long:35 ret=pending
+set t=151273 param=0xba474cff prop=view.extents value=box:-7.3510709624212165,-6.053423602721034,-64,7.3510709624212165,6.053423602721034,64 ret=pending
+set t=151273 param=0xba474cff prop=view.affine value=matrix:0.9994854661537131,0.00033603341095196637,0.03207319798586967,0,0.00044025555252388555,0.9997071966471802,-0.02419353522918064,0,-0.032071936682129785,0.024195207239944387,0.9991926655175536,0,-0.8256855910678844,0.3033128526306767,15.979080409288189,1 ret=pending
+set t=151273 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151278 param=0xba474cff prop=transaction value=long:36 ret=pending
+set t=151278 param=0xba474cff prop=view.extents value=box:-7.30800787267432,-6.017962222302787,-64,7.30800787267432,6.017962222302787,64 ret=pending
+set t=151278 param=0xba474cff prop=view.affine value=matrix:0.9993960003021846,0.00040440773438906515,0.03474868392298713,0,0.0005297214040525124,0.9996388223237431,-0.02686902116629809,0,-0.03474699951404993,0.02687119940726973,0.999034826553702,0,-0.8816883428431493,0.3293667428636582,15.975933042506536,1 ret=pending
+set t=151278 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151283 param=0xba474cff prop=transaction value=long:37 ret=pending
+set t=151283 param=0xba474cff prop=view.extents value=box:-7.265125281362157,-5.982649477843932,-64,7.265125281362157,5.982649477843932,64 ret=pending
+set t=151283 param=0xba474cff prop=view.affine value=matrix:0.9992992031793029,0.0004800805137396636,0.037428225284005086,0,0.000626518526934311,0.9995631495443925,-0.02954856252731605,0,-0.03742606043581554,0.029551304465211453,0.9988623580877692,0,-0.9376987109998699,0.35555541076710195,15.972569569762282,1 ret=pending
+set t=151283 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151288 param=0xba474cff prop=transaction value=long:38 ret=pending
+set t=151288 param=0xba474cff prop=view.extents value=box:-7.222561420580973,-5.947599200028238,-64,7.222561420580973,5.947599200028238,64 ret=pending
+set t=151288 param=0xba474cff prop=view.affine value=matrix:0.9991953903784416,0.0005628052637705717,0.04010305595223938,0,0.000730331327795626,0.9994804247943617,-0.03222339319555035,0,-0.040100354894003244,0.03222675446144822,0.9986758221936969,0,-0.99353403293992,0.3817926099307983,15.969000792422566,1 ret=pending
+set t=151288 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151293 param=0xba474cff prop=transaction value=long:39 ret=pending
+set t=151293 param=0xba474cff prop=view.extents value=box:-7.177312505837109,-5.910337847239201,-64,7.177312505837109,5.910337847239201,64 ret=pending
+set t=151293 param=0xba474cff prop=view.affine value=matrix:0.9990628782693266,0.00002903220883500348,0.0432823800332082,0,0.0014870347403356553,0.9993863902187642,-0.03499473922163423,0,-0.04325683751604182,0.03502630729380419,0.9984498003432474,0,-1.0556727395900682,0.4088714334497992,15.964762248319246,1 ret=pending
+set t=151293 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=151298 param=0xba474cff prop=transaction value=long:40 ret=pending
+set t=151298 param=0xba474cff prop=view.extents value=box:-7.132438447344303,-5.873385179224041,-64,7.132438447344303,5.873385179224041,64 ret=pending
+set t=151298 param=0xba474cff prop=view.affine value=matrix:0.9989202029886696,-0.0004947618048958449,0.046456251159892895,0,0.0022509217678756944,0.9992843868102134,-0.03775774925140252,0,-0.04640432536164636,0.03782154793359601,0.9982064761859828,0,-1.1175928878366541,0.43604304349059875,15.960272161340033,1 ret=pending
+set t=151298 param=0xba474cff prop=transaction value=long:0 ret=pending
+set t=158298 param=0xba474cff prop=pivot.visible value=bool:0 ret=pending
+set t=158298 param=0xba474cff prop=motion value=bool:0 ret=pending
+get t=158298 param=0xba474cff prop=selection.empty value=bool:1 ret=0
+get t=158298 param=0xba474cff prop=model.extents value=box:-6.400000095367432,-6.400000095367432,-0.5856000185012817,6.400000095367432,6.400000095367432,0.5856000185012817 ret=0
+set t=158298 param=0xba474cff prop=hit.aperture value=double:1.2995196885444376 ret=pending
+setret t=158298 param=0xba474cff prop=hit.aperture ret=-2147221464
+set t=158298 param=0xba474cff prop=hit.direction value=vector:0.16796356439590454,-0.9179965257644653,0.35926398634910583 ret=pending
+set t=158298 param=0xba474cff prop=hit.lookfrom value=point:-1.1977898257802342,6.578061102487299,-2.562787878512517 ret=pending
+get t=158298 param=0xba474cff prop=hit.lookat value=point:-0.27341240644454956,1.5259222984313965,-0.5856000185012817 ret=0
+set t=158298 param=0xba474cff prop=pivot.position value=point:-0.27341240644454956,1.5259222984313965,-0.5856000185012817 ret=pending
+get t=159186 param=0xba474cff prop=selection.empty value=bool:1 ret=0
+get t=159186 param=0xba474cff prop=view.perspective value=bool:0 ret=0
+get t=159186 param=0xba474cff prop=view.target value=point:1,0,0 ret=-2147221384
+get t=159186 param=0xba474cff prop=model.extents value=box:-6.400000095367432,-6.400000095367432,-0.5856000185012817,6.400000095367432,6.400000095367432,0.5856000185012817 ret=0
+set t=159186 param=0xba474cff prop=motion value=bool:1 ret=pending
+set t=159186 param=0xba474cff prop=pivot.visible value=bool:0 ret=pending
+set t=159778 param=0xba474cff prop=pivot.visible value=bool:0 ret=pending
+set t=159778 param=0xba474cff prop=motion value=bool:0 ret=pending
+get t=159778 param=0xba474cff prop=selection.empty value=bool:1 ret=0
+get t=159778 param=0xba474cff prop=model.extents value=box:-6.400000095367432,-6.400000095367432,-0.5856000185012817,6.400000095367432,6.400000095367432,0.5856000185012817 ret=0
+set t=159778 param=0xba474cff prop=pivot.position value=point:0,0,0 ret=pending
+get t=160226 param=0xba474cff prop=view.perspective value=bool:0 ret=0
+get t=160226 param=0xba474cff prop=view.constructionPlane value=plane:7.3830647468566895,64,8.232518581767e-312,1.53e-322 ret=-2147221384
+get t=160226 param=0xba474cff prop=view.rotatable value=bool:1 ret=0
+get t=160226 param=0xba474cff prop=view.target value=point:6.95257175297436e-310,8e-323,0.9829578995704651 ret=-2147221384
+get t=160226 param=0xba474cff prop=selection.empty value=bool:1 ret=0
+set t=160226 param=0xba474cff prop=hit.selectionOnly value=bool:0 ret=pending
+setret t=160226 param=0xba474cff prop=hit.selectionOnly ret=-2147221464
+set t=160226 param=0xba474cff prop=motion value=bool:1 ret=pending
+set t=160226 param=0xba474cff prop=pivot.visible value=bool:0 ret=pending
+set t=160473 param=0xba474cff prop=pivot.visible value=bool:0 ret=pending
+set t=160818 param=0xba474cff prop=pivot.visible value=bool:0 ret=pending
+set t=160818 param=0xba474cff prop=motion value=bool:0 ret=pending
+get t=160818 param=0xba474cff prop=selection.empty value=bool:1 ret=0
+get t=160818 param=0xba474cff prop=model.extents value=box:-6.400000095367432,-6.400000095367432,-0.5856000185012817,6.400000095367432,6.400000095367432,0.5856000185012817 ret=0
+set t=160818 param=0xba474cff prop=pivot.position value=point:0,0,0 ret=pending
+get t=160875 param=0xba474cff prop=view.perspective value=bool:0 ret=0
+get t=160875 param=0xba474cff prop=view.constructionPlane value=plane:7.679999351501465,64,8.232518581767e-312,1.53e-322 ret=-2147221384
+get t=160875 param=0xba474cff prop=view.rotatable value=bool:1 ret=0
+get t=160875 param=0xba474cff prop=view.target value=point:6.95257175297436e-310,8e-323,1 ret=-2147221384
+get t=160875 param=0xba474cff prop=selection.empty value=bool:1 ret=0
+set t=160875 param=0xba474cff prop=hit.selectionOnly value=bool:0 ret=pending
+setret t=160875 param=0xba474cff prop=hit.selectionOnly ret=-2147221464
+set t=160875 param=0xba474cff prop=motion value=bool:1 ret=pending
+set t=160875 param=0xba474cff prop=pivot.visible value=bool:0 ret=pending
+set t=161402 param=0xba474cff prop=pivot.visible value=bool:0 ret=pending
+set t=161997 param=0xba474cff prop=pivot.visible value=bool:0 ret=pending
+set t=161997 param=0xba474cff prop=motion value=bool:0 ret=pending
+get t=161997 param=0xba474cff prop=selection.empty value=bool:1 ret=0
+get t=161997 param=0xba474cff prop=model.extents value=box:-6.400000095367432,-6.400000095367432,-0.5856000185012817,6.400000095367432,6.400000095367432,0.5856000185012817 ret=0
+set t=161997 param=0xba474cff prop=pivot.position value=point:0,0,0 ret=pending
+get t=162138 param=0xba474cff prop=view.perspective value=bool:0 ret=0
+get t=162138 param=0xba474cff prop=view.constructionPlane value=plane:6.324288368225098,64,8.232518581767e-312,1.53e-322 ret=-2147221384
+get t=162138 param=0xba474cff prop=view.rotatable value=bool:1 ret=0
+get t=162138 param=0xba474cff prop=view.target value=point:6.95257175297436e-310,8e-323,1 ret=-2147221384
+get t=162138 param=0xba474cff prop=selection.empty value=bool:1 ret=0
+set t=162138 param=0xba474cff prop=hit.selectionOnly value=bool:0 ret=pending
+setret t=162138 param=0xba474cff prop=hit.selectionOnly ret=-2147221464
+set t=162138 param=0xba474cff prop=motion value=bool:1 ret=pending
+set t=162138 param=0xba474cff prop=pivot.visible value=bool:0 ret=pending
+set t=162722 param=0xba474cff prop=pivot.visible value=bool:0 ret=pending
+set t=163318 param=0xba474cff prop=pivot.visible value=bool:0 ret=pending
+set t=163318 param=0xba474cff prop=motion value=bool:0 ret=pending
+get t=163318 param=0xba474cff prop=selection.empty value=bool:1 ret=0
+get t=163319 param=0xba474cff prop=model.extents value=box:-6.400000095367432,-6.400000095367432,-0.5856000185012817,6.400000095367432,6.400000095367432,0.5856000185012817 ret=0
+set t=163319 param=0xba474cff prop=pivot.position value=point:0,0,0 ret=pending
+set t=165044 param=0xba474cff prop=settings.changed value=long:4 ret=pending
+get t=165050 param=0xba474cff prop=view.perspective value=bool:0 ret=0
+get t=165050 param=0xba474cff prop=view.constructionPlane value=plane:6.324288368225098,64,8.232518581767e-312,1.53e-322 ret=-2147221384
+get t=165050 param=0xba474cff prop=view.rotatable value=bool:1 ret=0
+get t=165050 param=0xba474cff prop=view.target value=point:6.95257175297436e-310,8e-323,-0.9999998211860657 ret=-2147221384
+get t=165050 param=0xba474cff prop=selection.empty value=bool:1 ret=0
+set t=165050 param=0xba474cff prop=hit.selectionOnly value=bool:0 ret=pending
+setret t=165050 param=0xba474cff prop=hit.selectionOnly ret=-2147221464
+set t=165050 param=0xba474cff prop=motion value=bool:1 ret=pending
+set t=165050 param=0xba474cff prop=pivot.visible value=bool:1 ret=pending
+set t=165198 param=0xba474cff prop=pivot.visible value=bool:0 ret=pending
+set t=165198 param=0xba474cff prop=motion value=bool:0 ret=pending
+get t=165198 param=0xba474cff prop=selection.empty value=bool:1 ret=0
+get t=165198 param=0xba474cff prop=model.extents value=box:-6.400000095367432,-6.400000095367432,-0.5856000185012817,6.400000095367432,6.400000095367432,0.5856000185012817 ret=0
+set t=165198 param=0xba474cff prop=pivot.position value=point:0,0,0 ret=pending
+set t=165535 param=0xba474cff prop=settings.changed value=long:5 ret=pending
+get t=165626 param=0xba474cff prop=view.perspective value=bool:0 ret=0
+get t=165626 param=0xba474cff prop=view.constructionPlane value=plane:6.3177289962768555,64,8.232518581767e-312,1.53e-322 ret=-2147221384
+get t=165626 param=0xba474cff prop=view.rotatable value=bool:1 ret=0
+get t=165626 param=0xba474cff prop=view.target value=point:6.95257175297436e-310,8e-323,-0.9999998211860657 ret=-2147221384
+get t=165626 param=0xba474cff prop=selection.empty value=bool:1 ret=0
+set t=165626 param=0xba474cff prop=hit.selectionOnly value=bool:0 ret=pending
+setret t=165626 param=0xba474cff prop=hit.selectionOnly ret=-2147221464
+set t=165626 param=0xba474cff prop=motion value=bool:1 ret=pending
+set t=165627 param=0xba474cff prop=pivot.visible value=bool:1 ret=pending
+set t=166558 param=0xba474cff prop=pivot.visible value=bool:0 ret=pending
+set t=166558 param=0xba474cff prop=motion value=bool:0 ret=pending
+get t=166559 param=0xba474cff prop=selection.empty value=bool:1 ret=0
+get t=166559 param=0xba474cff prop=model.extents value=box:-6.400000095367432,-6.400000095367432,-0.5856000185012817,6.400000095367432,6.400000095367432,0.5856000185012817 ret=0
+set t=166559 param=0xba474cff prop=hit.aperture value=double:2.2595686099111503 ret=pending
+setret t=166559 param=0xba474cff prop=hit.aperture ret=-2147221464
+set t=166559 param=0xba474cff prop=hit.direction value=vector:0.060997772961854935,0.7562158703804016,0.6514731049537659 ret=pending
+set t=166559 param=0xba474cff prop=hit.lookfrom value=point:-0.49669674038887024,-6.035017013549805,-3.850656509399414 ret=pending
+get t=166559 param=0xba474cff prop=hit.lookat value=point:-0.19098776578903198,-2.2450101375579834,-0.5855998992919922 ret=0
+set t=166559 param=0xba474cff prop=pivot.position value=point:-0.19098776578903198,-2.2450101375579834,-0.5855998992919922 ret=pending
+get t=166870 param=0xba474cff prop=view.perspective value=bool:0 ret=0
+get t=166870 param=0xba474cff prop=view.constructionPlane value=plane:2.9420220851898193,64,8.232518581767e-312,1.53e-322 ret=-2147221384
+get t=166870 param=0xba474cff prop=view.rotatable value=bool:1 ret=0
+get t=166870 param=0xba474cff prop=view.target value=point:6.95257175297436e-310,8e-323,-0.997744083404541 ret=-2147221384
+get t=166870 param=0xba474cff prop=selection.empty value=bool:1 ret=0
+set t=166870 param=0xba474cff prop=motion value=bool:1 ret=pending
+set t=166870 param=0xba474cff prop=pivot.visible value=bool:1 ret=pending
+set t=166870 param=0xba474cff prop=settings.changed value=long:6 ret=pending
+set t=168919 param=0xba474cff prop=pivot.visible value=bool:0 ret=pending
+set t=168919 param=0xba474cff prop=motion value=bool:0 ret=pending
+get t=168919 param=0xba474cff prop=selection.empty value=bool:1 ret=0
+get t=168919 param=0xba474cff prop=model.extents value=box:-6.400000095367432,-6.400000095367432,-0.5856000185012817,6.400000095367432,6.400000095367432,0.5856000185012817 ret=0
+set t=168919 param=0xba474cff prop=hit.aperture value=double:1.7291417016808153 ret=pending
+setret t=168919 param=0xba474cff prop=hit.aperture ret=-2147221464
+set t=168919 param=0xba474cff prop=hit.direction value=vector:0.060997769236564636,0.7562159895896912,0.6514731049537659 ret=pending
+set t=168919 param=0xba474cff prop=hit.lookfrom value=point:-0.12344693208283385,-4.0415238120537795,-3.9109618595382023 ret=pending
+get t=168919 param=0xba474cff prop=hit.lookat value=point:0.18790841102600098,-0.18151545524597168,-0.5856001377105713 ret=0
+set t=168919 param=0xba474cff prop=pivot.position value=point:0.18790841102600098,-0.18151545524597168,-0.5856001377105713 ret=pending
+set t=169310 param=0xba474cff prop=settings.changed value=long:7 ret=pending
+get t=169370 param=0xba474cff prop=view.perspective value=bool:0 ret=0
+get t=169370 param=0xba474cff prop=view.constructionPlane value=plane:2.251391649246216,64,8.232518581767e-312,1.53e-322 ret=-2147221384
+get t=169370 param=0xba474cff prop=view.rotatable value=bool:1 ret=0
+get t=169370 param=0xba474cff prop=view.target value=point:6.95257175297436e-310,8e-323,-0.997744083404541 ret=-2147221384
+get t=169370 param=0xba474cff prop=selection.empty value=bool:1 ret=0
+set t=169370 param=0xba474cff prop=motion value=bool:1 ret=pending
+set t=169370 param=0xba474cff prop=pivot.visible value=bool:1 ret=pending
+set t=171954 param=0xba474cff prop=pivot.visible value=bool:0 ret=pending
+set t=171954 param=0xba474cff prop=motion value=bool:0 ret=pending
+get t=171954 param=0xba474cff prop=selection.empty value=bool:1 ret=0
+get t=171954 param=0xba474cff prop=model.extents value=box:-6.400000095367432,-6.400000095367432,-0.5856000185012817,6.400000095367432,6.400000095367432,0.5856000185012817 ret=0
+set t=171954 param=0xba474cff prop=hit.aperture value=double:2.5303421186760975 ret=pending
+setret t=171954 param=0xba474cff prop=hit.aperture ret=-2147221464
+set t=171954 param=0xba474cff prop=hit.direction value=vector:-0.5602236986160278,-0.681096076965332,0.47144269943237305 ret=pending
+set t=171954 param=0xba474cff prop=hit.lookfrom value=point:4.696857538792035,5.584151305762598,-3.7881578506924467 ret=pending
+get t=171954 param=0xba474cff prop=hit.lookat value=point:0.8912010192871094,0.9573965072631836,-0.5855998992919922 ret=0
+set t=171954 param=0xba474cff prop=pivot.position value=point:0.8912010192871094,0.9573965072631836,-0.5855998992919922 ret=pending
+get t=172035 param=0xba474cff prop=view.perspective value=bool:0 ret=0
+get t=172035 param=0xba474cff prop=view.constructionPlane value=plane:3.2945775985717773,64,8.232518581767e-312,1.53e-322 ret=-2147221384
+get t=172035 param=0xba474cff prop=view.rotatable value=bool:1 ret=0
+get t=172035 param=0xba474cff prop=view.target value=point:6.95257175297436e-310,8e-323,0.7589555978775024 ret=-2147221384
+get t=172035 param=0xba474cff prop=selection.empty value=bool:1 ret=0
+set t=172035 param=0xba474cff prop=motion value=bool:1 ret=pending
+set t=172035 param=0xba474cff prop=pivot.visible value=bool:1 ret=pending
+set t=172384 param=0xba474cff prop=pivot.visible value=bool:0 ret=pending
+set t=172384 param=0xba474cff prop=motion value=bool:0 ret=pending
+get t=172384 param=0xba474cff prop=selection.empty value=bool:1 ret=0
+get t=172384 param=0xba474cff prop=model.extents value=box:-6.400000095367432,-6.400000095367432,-0.5856000185012817,6.400000095367432,6.400000095367432,0.5856000185012817 ret=0
+set t=172384 param=0xba474cff prop=hit.aperture value=double:2.5254894634873013 ret=pending
+setret t=172384 param=0xba474cff prop=hit.aperture ret=-2147221464
+set t=172384 param=0xba474cff prop=hit.direction value=vector:-0.5559000372886658,-0.6771637201309204,0.4821048676967621 ret=pending
+set t=172384 param=0xba474cff prop=hit.lookfrom value=point:4.642348086520655,5.526816435922243,-3.8387864469051887 ret=pending
+get t=172384 param=0xba474cff prop=hit.lookat value=point:0.8912010192871094,0.9573960304260254,-0.5856001377105713 ret=0
+set t=172384 param=0xba474cff prop=pivot.position value=point:0.8912010192871094,0.9573960304260254,-0.5856001377105713 ret=pending
+write t=174022 nh=1664865712064 prop=focus value=bool:0 ret=0
+write t=174062 nh=1663869916304 prop=focus value=bool:1 ret=0
+close t=174114 nh=1664865712064 ret=0
+set t=174145 param=0xb22651f6 prop=settings.changed value=long:12 ret=pending
+write t=174832 nh=1663869916304 prop=focus value=bool:0 ret=0
+close t=174903 nh=1663869916304 ret=0
