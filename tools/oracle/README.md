@@ -19,6 +19,10 @@ Frida script for the legacy Magellan window-message transport (hooks in `UdTrans
 
 Frida script for NavLib clients, for example KiCad. It hooks the exports of the stock `TDxNavLib.dll` (`NlCreate`, `NlClose`, `NlReadValue`, `NlWriteValue`) in the app process, plus the property accessors the app registers. It logs every call with decoded `value_t` values (docs/spec/navlib.md). Apps load the DLL on demand, so spawn the app with the script loaded (REA `start_frida_session` with `mode: spawn`, `load_frida_script`, then `resume_frida_session`); the script waits for the DLL. Output is buffered. Run `s80trace.js` on 3DxService at the same time to see the library's SpaceWare side.
 
+## TDxInput
+
+No third-party TDxInput app is available, so the oracle is our own client, `cargo run -p rustmouse-tdxinput --example tdxclient -- 60`. It opens a small window; click it so it has focus, then use the device. It prints the API side to stdout. Run `s80trace.js` on 3DxService at the same time for the SpaceWare side.
+
 ## `nltrace.js`
 
 Frida script for the browser bridge. Attach it to the x86 `3DxNLServer.exe` (1.5.25282.21893), not to 3DxService. It hooks `SSL_read`, `SSL_read_ex`, `SSL_write`, `SSL_write_ex` and `SSL_free` in the bridge's `libssl-3.dll`, and logs the plaintext of every TLS connection as hex: HTTP, then raw WebSocket frames. Lines are buffered and written every 250 ms. An earlier version wrote and flushed on every call, which made Onshape lag badly. Decode the frames by reassembling each connection's byte stream per direction, splitting off the HTTP header, then unmasking the client frames. See docs/spec/nlproxy.md. To see the bridge's SpaceWare side at the same time, run `s80trace.js` on 3DxService.

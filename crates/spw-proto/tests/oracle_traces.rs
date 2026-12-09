@@ -407,3 +407,27 @@ fn trace_kicad() {
     f.dedup();
     assert_eq!(f, [2, 3, 5, 6, 9]);
 }
+
+#[test]
+fn trace_tdxinput() {
+    // The stock TDxInput COM server, driven by bins/tdxinput/examples/
+    // tdxclient.rs. Creating Device opens an unnamed connection; Connect
+    // after LoadPreferences(name) opens one named after the preferences.
+    let s = check("tdxinput", b"tdxclient.exe");
+    let names: Vec<_> = s.opens.iter().map(|o| o.app_name.as_str()).collect();
+    assert_eq!(names, ["", "RustMouse TDxInput client"]);
+    // No V3DCMD hints: buttons arrive as classic button events. Pressed
+    // bits, in the order pressed: Menu (31), R (5), T (3), Roll (9), F (6).
+    let pressed: Vec<u32> = s
+        .events
+        .iter()
+        .filter_map(|e| match e {
+            Event::Spw(b) if b.kind == kind::BUTTON && b.buttons[2] != 0 => {
+                Some(b.buttons[2].trailing_zeros())
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(pressed, [31, 5, 3, 9, 6]);
+    assert!(pressed_functions(&s).is_empty());
+}

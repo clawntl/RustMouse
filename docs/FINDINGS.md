@@ -136,7 +136,7 @@ Still [unknown]: the 0x2B V3DKey struct and SetTarget's four u32s, the C++ argum
   - RTTI value types: `navlib::matrix`, `point`, `vector`, `box`, `plane`, `frustum`, `cstr_t`, `string_t`, `imagearray_t`.
   - Internals: `CNavigationManagerImpl`, `CNavigationProperties`, `UpdateClientViewport`.
 - **spwini.dll**: 83 exports, including `UdInitGetHomeDirW` (imported by siappdll by ordinal: #2 and #49).
-- **TDxInput.dll**: COM in-proc.
+- **TDxInput.dll**: COM in-proc. Its type library, registration and behaviour are in [spec/tdxinput.md](spec/tdxinput.md).
   - CLSID `{82C5AB54-C92C-4D52-AAC5-27E25E22604C}` "3Dconnexion 3D Mouse"
   - CLSID `{1A960ECE-0E57-4A68-B694-8373114F1FF4}` "TDxInfo Object"
   - AppID `{7858B9E0-5793-4BE4-9B53-661D922790D2}`
@@ -251,6 +251,8 @@ Captured on 2026-12-09 on this machine (3DxWare 10.9.14, SpaceMouse Pro) with `t
 | `solidworks-buttons` | `SLDWORKS.exe` | Magellan (mwmtrans) | V3DCMDs and `APP_*` action IDs via `WM_COPYDATA` |
 | `nlserver-onshape` | `3DxNLServer.exe` (x86) serving Onshape | TDxNavLib → siappdll | OPEN "Onshape", 8-byte handles from an x86 client under WOW64, V3DCMDs, Onshape command IDs, re-posted zero-event seq |
 | `kicad` | `pcbnew.exe` (KiCad 10.0) | TDxNavLib → siappdll | three OPENs ("KiCAD PCB", "KiCAD 3D" ×2) held at once, V3DCMDs, KiCad command IDs |
+| `tdxinput` | `tdxclient.exe` (our test client) | TDxInput COM → SpaceWare | unnamed OPEN at Device creation, OPEN named by LoadPreferences, classic button events |
+| `tdxinput/tests/traces/stock.tdxclient` | `tdxclient.exe` | TDxInput COM API | type/keys/names, SensorInput state, KeyDown/KeyUp codes |
 | `nl-proto/…/kicad.navlib` | `pcbnew.exe` | NavLib C API | NlCreate/NlWriteValue/accessor calls, frames, errors (`tools/oracle/navlibtrace.js`) |
 | `nl-proto/…/onshape.wamp` | Onshape in Firefox | WSS/WAMP v1 to the bridge | discovery, setup, page↔server navlib calls, per-frame view writes (`tools/oracle/nltrace.js`) |
 
@@ -281,7 +283,12 @@ New facts (details in the spec):
 
 **Fusion uses SpaceWare.** Fusion (Autodesk webdeploy build; `NuBase10.dll` holds the siappdll and NavLib references) opens a SpaceWare connection named "Fusion 360" with V3DCMD hints. Fit, T, R, F and Roll arrive as V3DCMDs 2/3/5/6/9; keys 1–4 arrive as type-10 app events carrying Fusion command IDs (`Extrude`, `Revolve`, `FusionHoleCommand`, `PatternRectangular`). The golden test is `fusion.trace`, and the existing SpaceWare checker passes it unchanged.
 
-**Corpus coverage.** Captured: 3DxTest, 3DxViewer, the SDK samples, Cube3D, SolidWorks and Fusion. SolidWorks and Fusion are installed here; my earlier search missed them because it only looked for folder names under Program Files. Solid Edge, Photoshop, Unity, Unreal and `kmjtrans` were dropped from scope on 2026-12-09 (PLAN §1). No TDxInput app is installed; TDxInput will be tested with our own client.
+**Corpus coverage.** Captured: 3DxTest, 3DxViewer, the SDK samples, Cube3D, SolidWorks and Fusion. SolidWorks and Fusion are installed here; my earlier search missed them because it only looked for folder names under Program Files. Solid Edge, Photoshop, Unity, Unreal and `kmjtrans` were dropped from scope on 2026-12-09 (PLAN §1). No TDxInput app is installed, so TDxInput is captured with our own client, `bins/tdxinput/examples/tdxclient.rs` (spec/tdxinput.md). Key facts:
+- `Device.Type` is the USB product id.
+- Keys are siapp button numbers; `Keys` = 15 hides the SpaceMouse Pro's key 4.
+- Buttons come as classic events; Menu fires KeyDown 31 and 32.
+- `Translation` is in raw counts with `Length` as its norm; `Rotation` is a unit axis plus an angle.
+- Creating Device opens an unnamed SpaceWare connection, and `LoadPreferences(name)` names the one `Connect` opens.
 
 **KiCad uses NavLib.** KiCad 10.0 (`C:\Program Files\KiCad\10.0\bin`) builds 3Dconnexion's NavLib C++ wrapper (`TDx::SpaceMouse::Navigation3D::CNavlibImpl`; sources `3d-viewer/3d_navlib/*`, `pcbnew/navlib/nl_pcbnew_plugin_impl.cpp`) into `_pcbnew.dll`, `_eeschema.dll`, `_gerbview.dll`, `_cvpcb.dll` and `_pl_editor.dll` [observed strings]. TDxNavLib is not in their import tables: they load `TDxNavLib` at runtime and resolve `NlCreate`, `NlClose`, `NlGetType`, `NlReadValue` and `NlWriteValue`, and they read `Software\3Dconnexion\3DxSoftware`. So KiCad needs 3DxWare's TDxNavLib today and will run on our `tdxnavlib`.
 
