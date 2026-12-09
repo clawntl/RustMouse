@@ -53,7 +53,7 @@ The members are listed below as dispid, then name. `get`/`put` mark properties.
 
 ## 2. Registration [REG]
 
-The coclasses are registered under `HKCR\CLSID\{…}\InprocServer32` = `C:\Program Files\3Dconnexion\3DxWare\3DxWinCore\Win64\TDxInput.dll`, with ThreadingModel `Apartment`. The ProgIDs are `TDxInput.<Class>.1`, for example `TDxInput.TDxInfo.1` and `TDxInput.Keyboard.1`. A Win32 copy and the .NET interop assembly `TDx.TDxInput.dll` (version 1.3.26171.3006, public key token `3bbf7d14b78dc9f5`) sit next to it.
+The coclasses are registered under `HKCR\CLSID\{…}\InprocServer32` = `C:\Program Files\3Dconnexion\3DxWare\3DxWinCore\Win64\TDxInput.dll`, with ThreadingModel `Apartment`. All eight coclasses are registered. Their ProgIDs are `TDxInput.<Class>.1` (for example `TDxInput.Device.1`), except for two irregular ones: `TDxInput.IActionImage.1` and `TDxInput.IActionNode.1`. The registered names are `<Class> Object`, except Device, which is "3Dconnexion 3D Mouse". A Win32 copy and the .NET interop assembly `TDx.TDxInput.dll` (version 1.3.26171.3006, public key token `3bbf7d14b78dc9f5`) sit next to it.
 
 ## 3. Behaviour [trace]
 
