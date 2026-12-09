@@ -1,0 +1,15 @@
+[package]
+name = "rustmouse-nl-proto"
+description = "Browser bridge (3DxNLServer) wire protocol: nlproxy discovery, WAMP v1, the 3Dconnexion navlib RPC layer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+serde_json = "1"
+
+[lints]
+workspace = true

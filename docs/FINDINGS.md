@@ -157,6 +157,7 @@ Still [unknown]: the 0x2B V3DKey struct and SetTarget's four u32s, the C++ argum
 - **3DxNLServer**:
   - Boost.Beast HTTPS/WSS with WAMP (`wamp_session`, `wamp_2_json_session`, `http_upgrade_wamp_session`)
   - endpoint `/3dconnexion/nlproxy` replies `{ "port" : … }`
+  - the session is **WAMP v1** over WSS (subprotocol `wamp`), with a navlib RPC layer on top; decoded in [spec/nlproxy.md](spec/nlproxy.md) from an Onshape capture (§10)
   - ships OpenSSL 3.0.16, NSS 3.46.1 and `create_cert.dll` (it installs a local certificate)
 - **Mgl3DCtlrRPCService**:
   - "Magellan3DController RPC Service", using named pipes and MS-RPC (`I_RpcGetBuffer`, `RpcImpersonateClient`)
@@ -248,6 +249,8 @@ Captured on 2026-12-09 on this machine (3DxWare 10.9.14, SpaceMouse Pro) with `t
 | `cube3d-magellan` | `Cube3D.exe` | Magellan (mwmtrans) | registration, device port, motion, button messages, filter sets |
 | `solidworks-session` | `SLDWORKS.exe` | Magellan (mwmtrans) | registration, device type, FILTER gets, bank/info-line packets, motion |
 | `solidworks-buttons` | `SLDWORKS.exe` | Magellan (mwmtrans) | V3DCMDs and `APP_*` action IDs via `WM_COPYDATA` |
+| `nlserver-onshape` | `3DxNLServer.exe` (x86) serving Onshape | TDxNavLib → siappdll | OPEN "Onshape", 8-byte handles from an x86 client under WOW64, V3DCMDs, Onshape command IDs, re-posted zero-event seq |
+| `nl-proto/…/onshape.wamp` | Onshape in Firefox | WSS/WAMP v1 to the bridge | discovery, setup, page↔server navlib calls, per-frame view writes (`tools/oracle/nltrace.js`) |
 
 New facts (details in the spec):
 - `SI_ANY_DEVICE` on the wire is `0xFFFFFFFF`.
@@ -276,4 +279,14 @@ New facts (details in the spec):
 
 **Fusion uses SpaceWare.** Fusion (Autodesk webdeploy build; `NuBase10.dll` holds the siappdll and NavLib references) opens a SpaceWare connection named "Fusion 360" with V3DCMD hints. Fit, T, R, F and Roll arrive as V3DCMDs 2/3/5/6/9; keys 1–4 arrive as type-10 app events carrying Fusion command IDs (`Extrude`, `Revolve`, `FusionHoleCommand`, `PatternRectangular`). The golden test is `fusion.trace`, and the existing SpaceWare checker passes it unchanged.
 
-**Corpus coverage.** Captured: 3DxTest, 3DxViewer, the SDK samples, Cube3D, SolidWorks and Fusion. SolidWorks and Fusion are installed here; my earlier search missed them because it only looked for folder names under Program Files. Not installed: Solid Edge, Photoshop, Unity, Unreal and a TDxInput app. Onshape (browser bridge) is not captured yet.
+**Corpus coverage.** Captured: 3DxTest, 3DxViewer, the SDK samples, Cube3D, SolidWorks and Fusion. SolidWorks and Fusion are installed here; my earlier search missed them because it only looked for folder names under Program Files. Not installed: Solid Edge, Photoshop, Unity, Unreal and a TDxInput app.
+
+**Onshape uses the browser bridge.** Captured on 2026-12-09 with `nltrace.js` on 3DxNLServer and `s80trace.js` on 3DxService (spec/nlproxy.md):
+- Discovery is `GET https://127.51.68.120:8181/3dconnexion/nlproxy`, which returns `{ "port" : 8182, "version" : "1.5.0.21893" }`.
+- The session is WSS on 8182 with subprotocol `wamp`, and is WAMP **v1**, although the binary also carries WAMP v2 strings. The bridge declines `permessage-deflate`.
+- The page creates `3dconnexion:3dmouse` and then a `3dconnexion:3dcontroller` named "Onshape" (column-major matrices), subscribes to its topic, and pushes `focus`, `frame`, `commands` and `images` with `3dx_rpc:update`.
+- The server calls back into the page as CALLs wrapped in EVENTs (`self:read` / `self:update` of NavLib properties such as `view.affine`, `motion`, `transaction`, `hit.*` and `commands.activeCommand`).
+- Every animation frame while moving is one `frame` update followed by a `transaction`-bracketed set of view writes.
+- The stock bridge calls into the page before the page has subscribed; that first call is lost.
+- On the SpaceWare side the bridge is an ordinary x86 siappdll client named after the controller. Its handles are 8 bytes, which confirms spec/spaceware-ipc.md §3 for WOW64. Keys bound to Onshape commands arrive as type-10 app events, which the bridge forwards as `commands.activeCommand`.
+- The recorder slowed the bridge enough that Onshape lagged, so trace timings are not representative.

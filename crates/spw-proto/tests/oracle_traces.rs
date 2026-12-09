@@ -12,8 +12,6 @@ use rustmouse_spw_proto::ring::{Notification, NotifyKind};
 use rustmouse_spw_proto::sync::{Opcode, SyncPacket, SyncReply, item, server_hash_code};
 use rustmouse_spw_proto::{Command, HandleWidth, OpenTarget};
 
-const W: HandleWidth = HandleWidth::Eight;
-
 #[derive(Debug)]
 struct Rec {
     kind: String,
@@ -76,9 +74,19 @@ struct Seen {
     opens: Vec<OpenRequest>,
     events: Vec<Event>,
     sync_gets: usize,
+    /// Seq of the last notification posted.
+    last_seq: Option<u16>,
+    /// Zero events whose notification repeated the previous seq.
+    reposted_zero: usize,
 }
 
 fn check(name: &str, exe: &[u8]) -> Seen {
+    check_w(name, exe, HandleWidth::Eight)
+}
+
+/// [`check`] for a client of the given bitness (x86 clients send 4-byte
+/// handles).
+fn check_w(name: &str, exe: &[u8], w: HandleWidth) -> Seen {
     let recs = load(name);
     let mut seen = Seen::default();
     let mut i = 0;
@@ -103,7 +111,7 @@ fn check(name: &str, exe: &[u8]) -> Seen {
                 } else {
                     None
                 };
-                check_request(name, cmd, &r.data, reply, &mut seen);
+                check_request(name, cmd, &r.data, reply, &mut seen, w);
             }
             "evt" => {
                 assert_eq!(r.num("len") as usize, r.data.len());
@@ -131,7 +139,15 @@ fn check(name: &str, exe: &[u8]) -> Seen {
                     post.num("lparam") as isize,
                 );
                 assert_eq!(i64::from(n.map_num), r.num("map"));
-                assert_eq!(i64::from(n.seq), r.num("seq") & 0xFFFF);
+                if i64::from(n.seq) != r.num("seq") & 0xFFFF {
+                    // Repeated zero events while the client lags (seen only
+                    // with the bridge slowed by the recorder): the server
+                    // re-posts the previous notification's seq.
+                    assert_eq!(ty, kind::ZERO, "{name}: seq mismatch at record {i}");
+                    assert_eq!(Some(n.seq), seen.last_seq, "{name}: re-posted seq");
+                    seen.reposted_zero += 1;
+                }
+                seen.last_seq = Some(n.seq);
                 assert_eq!(n.meaning(), NotifyKind::Ring(n.seq));
                 assert_eq!(u32::from(n.kind), ty, "lParam high word is the event type");
                 seen.events.push(ev);
@@ -146,7 +162,14 @@ fn check(name: &str, exe: &[u8]) -> Seen {
     seen
 }
 
-fn check_request(name: &str, cmd: Command, data: &[u8], reply: Option<&[u8]>, seen: &mut Seen) {
+fn check_request(
+    name: &str,
+    cmd: Command,
+    data: &[u8],
+    reply: Option<&[u8]>,
+    seen: &mut Seen,
+    w: HandleWidth,
+) {
     match cmd {
         Command::Handshake => {
             assert!(data.is_empty());
@@ -180,17 +203,17 @@ fn check_request(name: &str, cmd: Command, data: &[u8], reply: Option<&[u8]>, se
             assert!(r[4..].starts_with(b"SpaceMouse Pro\0"));
         }
         Command::Open => {
-            let req = OpenRequest::decode(cmd, data, W).unwrap();
-            assert_eq!(req.encode(W), data, "{name}: OPEN re-encode");
+            let req = OpenRequest::decode(cmd, data, w).unwrap();
+            assert_eq!(req.encode(w), data, "{name}: OPEN re-encode");
             assert_eq!(req.target, OpenTarget::Device(ANY_DEVICE));
-            let rep = OpenReply::decode(reply.unwrap(), W).unwrap();
+            let rep = OpenReply::decode(reply.unwrap(), w).unwrap();
             assert_eq!(rep.status, 0);
             assert_eq!(rep.dev_id, ANY_DEVICE);
-            assert_eq!(rep.encode(W), reply.unwrap());
+            assert_eq!(rep.encode(w), reply.unwrap());
             seen.opens.push(req);
         }
         Command::SyncGet => {
-            let (_, body) = split_handle(data, W).unwrap();
+            let (_, body) = split_handle(data, w).unwrap();
             let p = SyncPacket::decode(body).unwrap();
             assert_eq!(p.opcode, Opcode::Get);
             // siappdll pads get requests up to its reply-buffer size.
@@ -209,7 +232,7 @@ fn check_request(name: &str, cmd: Command, data: &[u8], reply: Option<&[u8]>, se
             seen.sync_gets += 1;
         }
         Command::SyncSet => {
-            let (_, body) = split_handle(data, W).unwrap();
+            let (_, body) = split_handle(data, w).unwrap();
             let p = SyncPacket::decode(body).unwrap();
             assert_eq!(p.encode(), body);
         }
@@ -338,4 +361,21 @@ fn trace_fusion() {
             "PatternRectangular"
         ]
     );
+}
+
+#[test]
+fn trace_nlserver_onshape() {
+    // The x86 browser bridge serving Onshape: one SpaceWare connection per
+    // web page, named after the page's controller ("Onshape").
+    // x86 process: under WOW64 its siappdll still sends 8-byte H (spec §3).
+    let s = check_w("nlserver-onshape", b"3dxnlserver.exe", HandleWidth::Eight);
+    assert_eq!(s.opens.len(), 1);
+    assert_eq!(s.opens[0].app_name, "Onshape");
+    // Fit, T, R, F, Roll as V3DCMDs; keys 1–3 as Onshape command IDs, which
+    // the bridge forwards to the page as commands.activeCommand.
+    // (V3DCMD 5 was pressed three times in this session.)
+    assert_eq!(pressed_functions(&s), [2, 3, 5, 5, 5, 6, 9]);
+    assert_eq!(pressed_actions(&s), ["newSketch", "extrude", "cPlane"]);
+    // One burst of zero events re-posted the previous notification's seq.
+    assert_eq!(s.reposted_zero, 21);
 }

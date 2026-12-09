@@ -15,4 +15,10 @@ Frida script that logs every SpaceWare IPC request, reply, ring event and notifi
 
 Frida script for the legacy Magellan window-message transport (hooks in `UdTrans\mwmtrans.dll` 2.8.26171.3006; see docs/spec/magellan.md). It logs the session's registered message ids, every message the hidden "Magellan 3D Controller" window receives (`in`), and every message mwmtrans posts or sends to an app (`out`), with `WM_COPYDATA` payloads. Use it the same way as `s80trace.js`, then start a Magellan app such as `Cube3D.exe`.
 
+## `nltrace.js`
+
+Frida script for the browser bridge. Attach it to the x86 `3DxNLServer.exe` (1.5.25282.21893), not to 3DxService. It hooks `SSL_read`, `SSL_read_ex`, `SSL_write`, `SSL_write_ex` and `SSL_free` in the bridge's `libssl-3.dll`, and logs the plaintext of every TLS connection as hex: HTTP, then raw WebSocket frames. Lines are buffered and written every 250 ms. An earlier version wrote and flushed on every call, which made Onshape lag badly. Decode the frames by reassembling each connection's byte stream per direction, splitting off the HTTP header, then unmasking the client frames. See docs/spec/nlproxy.md. To see the bridge's SpaceWare side at the same time, run `s80trace.js` on 3DxService.
+
+Scrub web traces before committing: document URLs (the WAMP `self` PREFIX), session cookies if any, and large base64 images.
+
 Before committing a trace to `crates/spw-proto/tests/traces/`, check it for personal data (paths, user names) and trim long motion runs.
