@@ -75,6 +75,7 @@ Every client API ends up in `siappdll.dll`, which talks to `3DxService.exe` over
 | Unreal plugin | `siappdll` (`SiOpenEx`, `SiOpenWinAddHint*`, `SiAppCmd*`, `SiAppCfg*`) and `NlCreate` | strings |
 | Unity plugin (.NET `TDx.SpaceMouse.Navigation3D.dll`) | `TDxNavLib` via `NativeNavlibWrapper` | managed strings |
 | `3DxNLServer.exe` | `TDxNavLib` | strings |
+| OrcaSlicer (and the other RawInput-transport apps) | **no driver API**: raw input (`WM_INPUT`) on the HID collection; under stock, `3dxhid.sys` rewrites those reports per app profile (§4.2) | imports, strings, Frida |
 | SolidCraft | **no driver API**: `hidapi 2.6.7` (hidapi-rs) plus its own report-descriptor parsing; also a `spacenavd` path. It does read its 3DxWare app profile XML (§4.1) | binary strings, THIRD-PARTY-LICENSES.txt, disassembly |
 
 ### 4.1 SolidCraft and the stock stack [static + observed, 2026-12-09]
@@ -95,6 +96,23 @@ SolidCraft 0.59.0 (`solidcraft.exe`, SHA-256 `b8f9a1af…d7ff1`) must stay unaff
 - **Consequence for RustMouse.**
   - Leave the user's existing `Cfg\*.xml` in place (never delete it on install or uninstall).
   - If our settings UI offers axis settings for SolidCraft, write them to this file with these fields. Otherwise SolidCraft keeps reading the last values 3DxWare saved.
+
+### 4.2 OrcaSlicer and the RawInput transport [observed, 2026-12-10]
+
+OrcaSlicer (`C:\Program Files\OrcaSlicer`; `OrcaSlicer.dll` 155,810,112 bytes, no version resource; `orca-slicer.exe` SHA-256 `ea986e5415d872974fe1befaea46570f8be1f153b8e4d29c30eef525b509884d`) must keep working. The owner confirmed it works under stock 3DxWare.
+
+- **No driver API.** OrcaSlicer loads no 3DxWare DLL, and no 3DxWare module is injected into it. It uses its own `Mouse3DController` (the PrusaSlicer code: `Mouse3DController::connect_device`, hidapi enumeration, "3Dconnexion settings" dialog). On Windows it reads the device through **raw input**: `RegisterRawInputDevices`, then `GetRawInputData` on `WM_INPUT`. Its config has `use_legacy_3DConnexion: true`.
+- **Stock profile.** `3DxWinCore\Cfg\OrcaSlicer.xml` (stock, matches `orca-slicer\.exe`) sets `<Transport>RawInput</Transport>`. It also has `ResponseCurve` 1.7, `ScaleX` 30, `ScaleY` 4, `ScaleZ` 30, `ScaleRx/Ry/Rz` 2.6, and buttons mapped to keystroke macros. 20 stock profiles use this transport (counts: S80 95, KMJ 33, MWM 22, RawInput 20, HID 1). Besides OrcaSlicer they include prusa-slicer, BambuStudio, Blender, FreeCAD, CrealityPrint, AnycubicSlicer(Next), LycheeSlicer and the CHITUBOX apps.
+- **3DxWare rewrites the reports raw-input apps get.** Recorded at the same time while the owner used OrcaSlicer: `GetRawInputData` inside OrcaSlicer (Frida), and `hidmon --raw` (a shared-mode `ReadFile` on the same collection).
+  - Both saw 1,694 reports, all from the same collection, `\\?\HID#VID_046D&PID_C62B#a&3a637d53&0&0000` (usage page 1, usage 8). The two report sequences did not align exactly.
+  - **Motion** keeps its sign but is scaled non-linearly per axis. Device values (±350) became up to 14,364: TX and TZ about ×30 at full deflection (for example 326 → 14,344), TY about ×6 (−329 → −2,106), rotations about ×4 (−350 → −1,388). This matches the profile's scales and response curve.
+  - **Buttons** are zeroed in report 3, except bit 8 (Roll), which passed through. The other buttons acted through 3DxWare's keystroke macros.
+  - `hidmon` saw the true, unscaled reports. So the rewrite is applied only to the raw-input path.
+- **Where.** The collection's function driver is `3dxhid` (`\Driver\3dxhid` over `\Driver\HidUsb`, `oem59.inf`). `3dxhid.sys` 1.6.7.695 lives in `DriverStore\FileRepository\3dxhid.inf_amd64_0987c9a3a40724b7\`, SHA-256 `a2683f6e196df49c32265084e1751c05b73962dd1cf1e3e09d68e8e636504755`. User32's raw-input entry points in OrcaSlicer are unpatched. So the driver rewrites the reports win32k reads for raw input, using the focused app's profile [inferred: the control path from 3DxService to the driver is not decoded].
+- **Consequence for RustMouse.** RustMouse ships no kernel driver (PLAN §2), so without 3DxWare raw-input apps get the device's true reports.
+  - OrcaSlicer's own code expects exactly those: PrusaSlicer's `Mouse3DController` divides by 350. It applies its own speed and deadzone settings, so motion will feel different from stock.
+  - The keystroke macros 3DxWare ran for its buttons must come from RustMouse's per-app button actions (`SendInput`).
+  - OrcaSlicer will now also see the button bits that 3DxWare used to zero. What it does with them is [unknown]. Check that the two don't double up.
 
 ## 5. SpaceWare IPC (client side, `siappdll` x64) [observed]
 

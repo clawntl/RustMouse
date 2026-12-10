@@ -46,7 +46,7 @@ TDxNavLib.dll (rust) ───────────────────�
 | `UdDev`/`UdTrans` plug-ins, `SiFocusHook.dll`, `memory_mapped_file.dll` | folded into `rmservice` | Internals, no external ABI (verify) |
 | `Win64\DLLs\*` legacy-app helpers | `crates/rustmouse-legacyapps` | Scroll/zoom/pan emulation for apps with no native support |
 | Pie menus, numpad, virtual LCD, SmartUI, Home (settings), Diag, Test | `bins/ui` (egui) | Launched on demand |
-| `3dxhid.sys` | none | Devices are standard HID; confirm the filter adds nothing user-visible |
+| `3dxhid.sys` | none | Devices are standard HID. The driver does add something user-visible: for RawInput-transport apps (OrcaSlicer, PrusaSlicer, Bambu Studio, Blender, …) it rewrites raw-input reports with the app profile's scales and curve and zeroes buttons (FINDINGS §4.2). Without it those apps get the true reports, which their own handlers expect; their button macros come from rmservice `SendInput` actions |
 | `3dxkmj.sys` / `3dxshim.sys` | none | Keyboard/mouse/joystick emulation is out of scope (§1). Button-to-keystroke actions use `SendInput` in rmservice. |
 | `3DxPair.exe` | `bins/pair` | Optional, low priority: receiver pairing protocol to be reverse-engineered. Only wireless devices need it. |
 | `3DxDFU.exe`, `libdfu.dll`, WinUSB DFU inf | `bins/dfu` + our own WinUSB inf | Optional, low priority; last; brick risk. Users can update firmware with 3DxWare on another machine. |
@@ -83,6 +83,7 @@ Use Frida via REA to log IPC requests and replies, posted events, COM calls, WAM
 - SolidWorks, Fusion, KiCad, Onshape in a browser, the Cube3D Magellan sample
 - our own TDxInput test client (no TDxInput app is available)
 - SolidCraft and Blender, which must stay unaffected (SolidCraft checked, FINDINGS §4.1; Blender is not installed here, so it is unchecked)
+- OrcaSlicer, which must keep working (raw input; captured, FINDINGS §4.2). Retest it with RustMouse once 3DxWare is removed
 
 ### 3.3 Differential testing
 | Clients | Server | Proves |
@@ -122,4 +123,4 @@ Phases 1 and 2 are the critical path.
 - **SolidWorks add-in parity** is the largest single item. Its spec comes from RE of `TDxSW64.dll` behaviour plus the oracle.
 - **DFU brick risk.**
 - **Legal.** Reference and source usage per [REFERENCE-POLICY.md](REFERENCE-POLICY.md). Interoperability RE is permitted (EU Software Directive art. 6; US DMCA §1201(f)). Trademarks are used only descriptively. Check SDK licenses (Photoshop) before depending on any headers.
-- **Open questions**: listed in FINDINGS §5.4. Also: which clients read the `HKLM\SOFTWARE\3Dconnexion` keys; what `3dxhid.sys` adds; the callers of Mgl RPC and ProfileServer.
+- **Open questions**: listed in FINDINGS §5.4. Also: which clients read the `HKLM\SOFTWARE\3Dconnexion` keys; how 3DxService tells `3dxhid.sys` which profile to apply (what it adds is in FINDINGS §4.2); the callers of Mgl RPC and ProfileServer.
