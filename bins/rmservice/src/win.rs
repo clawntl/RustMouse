@@ -866,6 +866,7 @@ impl Service {
                     Input::Removed(path) => self.server.device_removed(&path, now, p),
                     Input::Motion(axes) => self.server.motion(axes, now, p),
                     Input::Button(key, pressed) => self.server.button(key, pressed, now, p),
+                    Input::Event(event) => self.server.event(&event, p),
                 }
             }
             self.server.tick(now, p);

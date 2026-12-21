@@ -1,0 +1,7 @@
+# TDxNavLib.dll 0.9.26171.3006: x64 5f8361f7…5c40, x86 2fa79721…c49d.
+# ordinal name x86-argument-bytes|cdecl|data
+1 NlClose cdecl
+2 NlCreate cdecl
+3 NlGetType cdecl
+4 NlReadValue cdecl
+5 NlWriteValue cdecl

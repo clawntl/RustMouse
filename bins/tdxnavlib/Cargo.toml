@@ -14,3 +14,32 @@ crate-type = ["cdylib", "rlib"]
 
 [lints]
 workspace = true
+
+[build-dependencies]
+rustmouse-dllexports = { path = "../../crates/dllexports" }
+
+[dependencies]
+rustmouse-capi = { path = "../../crates/capi" }
+rustmouse-navlib = { path = "../../crates/navlib" }
+rustmouse-nl-proto = { path = "../../crates/nl-proto" }
+rustmouse-spw-proto = { path = "../../crates/spw-proto" }
+
+[target."cfg(windows)".dependencies]
+windows-sys = { version = "0.101.0", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Media",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target."cfg(windows)".dev-dependencies]
+rmservice = { path = "../rmservice" }
+rustmouse-dllexports = { path = "../../crates/dllexports" }
+rustmouse-hid = { path = "../../crates/hid" }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
+windows-sys = { version = "0.101.0", features = [
+    "Win32_Foundation",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_WindowsAndMessaging",
+] }

@@ -97,6 +97,10 @@ name = "rustmouse-legacyapps"
 version = "0.0.0"
 
 [[package]]
+name = "rustmouse-navlib"
+version = "0.0.0"
+
+[[package]]
 name = "rustmouse-nl-proto"
 version = "0.0.0"
 dependencies = [
@@ -155,6 +159,17 @@ dependencies = [
 [[package]]
 name = "rustmouse-tdxnavlib"
 version = "0.0.0"
+dependencies = [
+ "rmservice",
+ "rustmouse-capi",
+ "rustmouse-dllexports",
+ "rustmouse-hid",
+ "rustmouse-navlib",
+ "rustmouse-nl-proto",
+ "rustmouse-spw-proto",
+ "tracing-subscriber",
+ "windows-sys",
+]
 
 [[package]]
 name = "rustmouse-ui"

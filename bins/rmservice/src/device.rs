@@ -33,6 +33,8 @@ pub enum Input {
     Motion(Axes),
     /// A key changed.
     Button(VirtualKey, bool),
+    /// An event for the client that has the device, made by an action.
+    Event(rustmouse_spw_proto::event::Event),
 }
 
 /// Running device threads; stops them on drop.

@@ -652,6 +652,13 @@ impl Server {
         self.key_event(key, pressed, now, p);
     }
 
+    /// Sends an event to the client that has the device.
+    pub fn event(&mut self, event: &Event, p: &mut impl Platform) {
+        if let Some(h) = self.focused {
+            self.emit(h, event, p);
+        }
+    }
+
     fn key_event(&mut self, key: VirtualKey, pressed: bool, now: u64, p: &mut impl Platform) {
         let Some(c) = self.focused.and_then(|h| self.conn(h)) else {
             return;

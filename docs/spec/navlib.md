@@ -87,3 +87,17 @@ How KiCad's accessors refuse calls (RustMouse must tolerate all of these):
 The stock library opens one SpaceWare connection per instance, named by `appname`. So pcbnew holds several connections at once, and a SiSync query's hashCode belongs to whichever connection it was sent to. Buttons arrive as:
 - V3DCMDs 2, 3, 5, 6 and 9;
 - type-10 app events carrying the KiCad command ids, which the library turns into `commands.activeCommand`.
+
+## 5. Engine laws (stock defaults)
+
+Measured with `bins/tdxnavlib/examples/navprobe.rs`, which runs a NavLib DLL privately on our siappdll and rmservice. Implemented in `crates/navlib`; the code comments give the stock addresses.
+
+- **Cap motion:** 0.008 per count per second on every axis, linear. The first frame is 1/120 s; later steps are the `frame.time` difference, at most 64 ms. The scene turns about the pivot; pan scales with the view size, zoom with the distance (perspective) or as `exp` of the extents (orthographic).
+- **2D:** with `view.rotatable` false, or a construction plane seen face on, an orthographic view does not rotate.
+- **Pivot:** the app's (`pivot.position` written, `pivot.user` true); else the hit point if the model does not fit in the view; else the previous pivot if inside the model; else the model's centre.
+- **View commands:** 600 ms, accelerating for 100 ms and decelerating for 500 ms, about the model's centre. Fit uses the selection if there is one, with a 1.2 margin in orthographic views only.
+- **Saved views:** V3DCMD 0x70–0x72 save, 0x4C–0x4E recall.
+- **Threads:** callbacks run in the thread that called `NlCreate`, through its message loop, or in a library thread with `bMultiThreaded`. Writing `frame.time` runs the frame inside the call.
+- **Frames:** the library's own timer ticks about every 5 ms. A motion ends about 100 ms after the cap rests.
+
+**Open:** in 2 of 24 random scenes, cap motion differs from stock from an early frame on (view commands all match). Object mode, the other motion models and the toggles 0xA6–0xAE are not implemented.

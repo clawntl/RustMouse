@@ -1,0 +1,381 @@
+//! A navigation instance: what `NlCreate` returns a handle to.
+//!
+//! Everything that happens to an instance (device events, frames, the app's
+//! writes) is a [`Work`] item. Whichever thread brings one does it at once,
+//! unless the instance is busy, in this thread (an app writing a property
+//! from inside a callback) or in another one; then whoever keeps it busy
+//! does it afterwards. So the library never waits for one of the app's
+//! threads while it is inside another one's callback.
+
+use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, RwLock, TryLockError};
+use std::thread::ThreadId;
+use std::time::{Duration, Instant};
+
+use rustmouse_capi::wide;
+use rustmouse_navlib::{App, Engine, Value};
+use rustmouse_nl_proto::property::Property;
+use windows_sys::Win32::UI::WindowsAndMessaging::RegisterWindowMessageW;
+
+use crate::ffi::Accessor;
+use crate::siapp::{Connection, Event};
+use crate::window::Window;
+
+/// The frame times come from the app (`frame.time`) instead of a timer.
+const APP_TIMING: i32 = 1;
+
+type Registry = RwLock<BTreeMap<u32, Arc<Instance>>>;
+static INSTANCES: LazyLock<Registry> = LazyLock::new(Default::default);
+
+/// The instance behind a handle.
+pub fn get(handle: u64) -> Option<Arc<Instance>> {
+    let id = u32::try_from(handle).ok()?;
+    let all = INSTANCES.read().unwrap_or_else(|e| e.into_inner());
+    all.get(&id).cloned()
+}
+
+/// What `NlCreate` was given.
+pub struct Setup {
+    pub name: String,
+    pub accessors: Vec<Accessor>,
+    /// Callbacks may come from a thread of the library's own.
+    pub multithreaded: bool,
+    /// Matrices have the translation in the last column.
+    pub row_major: bool,
+    /// Frames may interrupt a wait for sent messages.
+    pub nonqueued: bool,
+}
+
+enum Work {
+    Written(&'static Property, Value),
+    Device(Event),
+    Tick,
+}
+
+pub struct Instance {
+    pub id: u32,
+    name: String,
+    accessors: HashMap<&'static str, Accessor>,
+    row_major: bool,
+    pub nonqueued: bool,
+    /// Whether the timer should run.
+    pub ticking: AtomicBool,
+    /// A timer message is on its way.
+    pub tick_pending: AtomicBool,
+    closed: AtomicBool,
+    /// `focus`, or `active` for apps that never write `focus`.
+    focused: AtomicBool,
+    created: Instant,
+    work: Mutex<VecDeque<Work>>,
+    engine: Mutex<Core>,
+    /// The thread that has `engine`.
+    busy: Mutex<Option<ThreadId>>,
+    /// Last known property values, by whoever set them.
+    values: Mutex<HashMap<&'static str, Value>>,
+    window: Mutex<Option<Window>>,
+    device: Mutex<Option<Connection>>,
+}
+
+#[derive(Default)]
+struct Core {
+    engine: Engine,
+    settings_changed: i32,
+}
+
+/// Locks a mutex, whatever happened to its last owner.
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The message all servers announce themselves with.
+fn announcement() -> u32 {
+    static ID: LazyLock<u32> = LazyLock::new(|| {
+        // SAFETY: a NUL-terminated name.
+        unsafe { RegisterWindowMessageW(wide("SpaceWareMessage00").as_ptr()) }
+    });
+    *ID
+}
+
+impl Instance {
+    /// Creates and registers an instance and connects it to the device.
+    /// Without a device server it still works: the server may come later.
+    pub fn create(setup: Setup) -> Option<u64> {
+        static NEXT: AtomicU32 = AtomicU32::new(1);
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        let instance = Arc::new(Self {
+            id,
+            name: setup.name,
+            accessors: setup
+                .accessors
+                .into_iter()
+                .map(|a| (a.property.name, a))
+                .collect(),
+            row_major: setup.row_major,
+            nonqueued: setup.nonqueued,
+            ticking: AtomicBool::new(false),
+            tick_pending: AtomicBool::new(false),
+            closed: AtomicBool::new(false),
+            focused: AtomicBool::new(false),
+            created: Instant::now(),
+            work: Mutex::default(),
+            engine: Mutex::default(),
+            busy: Mutex::default(),
+            values: Mutex::default(),
+            window: Mutex::default(),
+            device: Mutex::default(),
+        });
+        registry().insert(id, instance.clone());
+        let Some(window) = Window::new(&instance, setup.multithreaded) else {
+            registry().remove(&id);
+            return None;
+        };
+        *lock(&instance.window) = Some(window);
+        instance.connect();
+        // Seen inside the stock NlCreate [kicad.navlib].
+        Host(&instance).set("hit.selectionOnly", Value::Bool(false));
+        Some(id.into())
+    }
+
+    /// Ends an instance. No callback runs after this returns, unless the
+    /// app closes it from inside one, or that one takes very long.
+    pub fn close(&self) {
+        const PATIENCE: Duration = Duration::from_secs(1);
+        registry().remove(&self.id);
+        self.closed.store(true, Ordering::SeqCst);
+        self.ticking.store(false, Ordering::Release);
+        let device = lock(&self.device).take();
+        drop(device);
+        let window = lock(&self.window).take();
+        drop(window);
+        let end = Instant::now() + PATIENCE;
+        let here = Some(std::thread::current().id());
+        loop {
+            let busy = *lock(&self.busy);
+            if busy.is_none() || busy == here || Instant::now() > end {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    fn connect(&self) {
+        let mut device = lock(&self.device);
+        if device.is_some() {
+            return;
+        }
+        let Some(hwnd) = lock(&self.window).as_ref().map(Window::hwnd) else {
+            return;
+        };
+        *device = Connection::open(&self.name, hwnd);
+        if let Some(d) = &*device {
+            if self.focused.load(Ordering::Relaxed) {
+                d.grab(true);
+            }
+        }
+    }
+
+    /// How the app wants matrices.
+    pub fn row_major(&self) -> bool {
+        self.row_major
+    }
+
+    /// A timer message arrived.
+    pub fn tick(&self) {
+        self.submit(Work::Tick);
+        self.tick_pending.store(false, Ordering::Release);
+    }
+
+    /// Any other message arrived at the window.
+    pub fn message(&self, message: u32, wparam: usize, lparam: isize) {
+        // Everything of interest is a registered message.
+        if message < 0xC000 {
+            return;
+        }
+        if message == announcement() && lock(&self.device).is_none() {
+            self.connect();
+            return;
+        }
+        let event = lock(&self.device)
+            .as_ref()
+            .and_then(|d| d.event(message, wparam, lparam));
+        match event {
+            Some(Event::Reconnected) => {
+                if self.focused.load(Ordering::Relaxed) {
+                    if let Some(d) = &*lock(&self.device) {
+                        d.grab(true);
+                    }
+                }
+            }
+            Some(e) => self.submit(Work::Device(e)),
+            None => {}
+        }
+    }
+
+    /// `NlWriteValue` with a value of the right type.
+    pub fn written(&self, property: &'static Property, value: Value) {
+        {
+            let mut values = lock(&self.values);
+            if property.name == "pivot.position" {
+                // The app's own pivot; stays until `pivot.user` is false.
+                values.insert("pivot.user", Value::Bool(true));
+            }
+            values.insert(property.name, value.clone());
+        }
+        match (property.name, &value) {
+            ("focus", Value::Bool(on)) => self.focus(*on),
+            ("active", Value::Bool(on)) if !lock(&self.values).contains_key("focus") => {
+                self.focus(*on);
+            }
+            _ => {}
+        }
+        self.submit(Work::Written(property, value));
+    }
+
+    fn focus(&self, on: bool) {
+        self.focused.store(on, Ordering::Relaxed);
+        if on {
+            self.connect();
+        }
+        if let Some(d) = &*lock(&self.device) {
+            d.grab(on);
+        }
+    }
+
+    /// `NlReadValue`: what the library last knew, or what the app says.
+    pub fn value(&self, property: &'static Property) -> Option<Value> {
+        if property.name == "device.present" {
+            return Some(Value::Bool(lock(&self.device).is_some()));
+        }
+        if let Some(v) = lock(&self.values).get(property.name) {
+            return Some(v.clone());
+        }
+        Host(self).get(property.name)
+    }
+
+    fn submit(&self, work: Work) {
+        lock(&self.work).push_back(work);
+        loop {
+            {
+                let mut core = match self.engine.try_lock() {
+                    Ok(c) => c,
+                    Err(TryLockError::Poisoned(e)) => e.into_inner(),
+                    // Whoever has it sees the new work before or after
+                    // letting go of it.
+                    Err(TryLockError::WouldBlock) => return,
+                };
+                *lock(&self.busy) = Some(std::thread::current().id());
+                while let Some(w) = self.next() {
+                    self.process(&mut core, w);
+                }
+                *lock(&self.busy) = None;
+            }
+            if lock(&self.work).is_empty() {
+                return;
+            }
+        }
+    }
+
+    fn next(&self) -> Option<Work> {
+        lock(&self.work).pop_front()
+    }
+
+    fn process(&self, core: &mut Core, work: Work) {
+        if self.closed.load(Ordering::SeqCst) {
+            return;
+        }
+        let mut app = Host(self);
+        let now = Instant::now();
+        let engine = &mut core.engine;
+        match work {
+            Work::Tick => {
+                if self.ticking.load(Ordering::Acquire) {
+                    engine.frame(&mut app, (now - self.created).as_secs_f64(), now);
+                }
+            }
+            Work::Written(p, value) => match (p.name, &value) {
+                ("frame.time", Value::Double(ms)) => {
+                    if self.app_timing() {
+                        engine.frame(&mut app, ms / 1000.0, now);
+                    }
+                }
+                ("focus" | "active", Value::Bool(_)) => {
+                    if self.focused.load(Ordering::Relaxed) {
+                        core.settings_changed += 1;
+                        app.set("settings.changed", Value::Long(core.settings_changed));
+                    } else {
+                        engine.stop(&mut app);
+                    }
+                }
+                ("motion", Value::Bool(false)) => engine.stop(&mut app),
+                (name, value) => engine.notify(&mut app, name, value),
+            },
+            Work::Device(Event::Motion(m)) => {
+                // Another view of the app may have the device now.
+                if self.focused.load(Ordering::Relaxed) || m == [0; 6] {
+                    engine.motion(&mut app, m, now);
+                }
+            }
+            Work::Device(Event::Command(function, pressed)) => {
+                engine.command(&mut app, function, pressed, now);
+            }
+            Work::Device(Event::App(id, pressed)) => {
+                let id = if pressed { id } else { String::new() };
+                app.set("commands.activeCommand", Value::Str(id));
+            }
+            Work::Device(Event::Reconnected) => {}
+        }
+        let tick = engine.moving() && !self.app_timing();
+        if tick != self.ticking.swap(tick, Ordering::AcqRel) && tick {
+            if let Some(w) = &*lock(&self.window) {
+                w.wake();
+            }
+        }
+    }
+
+    /// Whether the app times the frames.
+    fn app_timing(&self) -> bool {
+        const NAME: &str = "frame.timingSource";
+        let known = lock(&self.values).get(NAME).cloned();
+        let value = known.or_else(|| Host(self).get(NAME));
+        // An app that has no such property does not want to time frames.
+        if value.is_none() {
+            lock(&self.values).insert(NAME, Value::Long(0));
+        }
+        value == Some(Value::Long(APP_TIMING))
+    }
+}
+
+fn registry() -> std::sync::RwLockWriteGuard<'static, BTreeMap<u32, Arc<Instance>>> {
+    INSTANCES.write().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The app as the engine sees it.
+struct Host<'a>(&'a Instance);
+
+impl App for Host<'_> {
+    fn get(&mut self, name: &'static str) -> Option<Value> {
+        let i = self.0;
+        if i.closed.load(Ordering::SeqCst) {
+            return None;
+        }
+        let Some(accessor) = i.accessors.get(name).filter(|a| a.readable()) else {
+            // Apps may push values instead (`NlWriteValue`).
+            return lock(&i.values).get(name).cloned();
+        };
+        let value = accessor.read(i.row_major)?;
+        lock(&i.values).insert(name, value.clone());
+        Some(value)
+    }
+
+    fn set(&mut self, name: &'static str, value: Value) {
+        let i = self.0;
+        if i.closed.load(Ordering::SeqCst) {
+            return;
+        }
+        lock(&i.values).insert(name, value.clone());
+        if let Some(a) = i.accessors.get(name) {
+            a.write(&value, i.row_major);
+        }
+    }
+}
