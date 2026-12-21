@@ -776,9 +776,3 @@ fn readable(p: Ptr<u8>, max: usize) -> Vec<u8> {
     }
     p.get_n(end.min(start + max) - start)
 }
-
-/// Phase 6. Null: no such class.
-#[unsafe(no_mangle)]
-pub extern "C" fn GetFactory(_class: Ptr<u8>) -> *mut u8 {
-    null_mut()
-}

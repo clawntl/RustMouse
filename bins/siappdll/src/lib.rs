@@ -4,8 +4,6 @@
 //! (`exports.txt`). Provenance for behaviour is siappdll x64 4.3.26171.3006
 //! (SHA-256 `f15edf12…d362`), 3DxWare 10.9.14; addresses in the comments
 //! refer to it. `docs/spec/siappdll.md` describes the client side.
-//!
-//! `GetFactory` (the `IAppext` interface) is not there yet and returns null.
 
 #![cfg(windows)]
 // The exports keep their stock names.
@@ -15,6 +13,7 @@ mod appext;
 mod client;
 mod events;
 mod exports;
+mod factory;
 mod hints;
 mod ipc;
 mod poll;
@@ -26,6 +25,7 @@ use rustmouse_capi::wide;
 
 pub use appext::*;
 pub use exports::*;
+pub use factory::GetFactory;
 pub use sync::exports::*;
 pub use types::{Handler, Handlers, OpenData, Ptr, SiGetEventData, SiSpwEvent};
 

@@ -312,7 +312,7 @@ The scale values are IEEE `f32` (overall scale read back as `0x3F800000` = 1.0 [
 | 7 | `S64:0x18004468c` | `S64:0x18003d4e0` | `(this, handler*)` | registers a value-changed handler (boost signals2), like `SiAppCfgAddValueChangedHandler` |
 | 8 | `S64:0x18004461c` | `S64:0x18003d220` | `(this, p, size)` | images store (`0x180029c00`), like `SiAppCmdWriteActionImages` |
 
-The thunks adjust `this` by the offset stored just before the vtable pointer (`this - *(int*)(this-4)`), i.e. IAppext is a virtual base. The slot argument types are pointers to the same C++ structures the `SiAppCmd*` / `SiAppCfg*` exports take; their member layouts come from the SDK headers in Phase 6.
+The thunks adjust `this` by the offset stored just before the vtable pointer (`this - *(int*)(this-4)`), i.e. IAppext is a virtual base. The slot argument types are pointers to the same C++ structures the `SiAppCmd*` / `SiAppCfg*` exports take; see §8.2 and §8.3.
 
 AddRef/Release: `S64:0x18003c2a0` / `S64:0x18003c340`.
 
@@ -331,6 +331,28 @@ Measured with `bins/siappdll/examples/appprobe.rs` on siappdll x64 4.3.26171.300
 
 **Different on purpose:** null arguments return 4 (stock throws through the app); numeric resource ids are written (stock loses them); actions directly in a set are matched by id (stock overwrites one with the next); one bad image does not discard the others; `SiAppCleanUp` deletes the files of processes that are gone (stock goes by the logon time); `SiMessageBox` is a plain message box.
 
+## 8.3 The C++ interface [inferred: decompiled, not run against the stock DLL]
+
+Implemented in `bins/siappdll/src/factory.rs`. Used by TDxSW64.dll, CATIA.dll, WinApps.dll and by SolidWorks itself (`CATVisFoundation.dll`, SOLIDWORKS 3DEXPERIENCE R2027x, SHA-256 `32d7cc63…` in `spiop` and `da524239…` in `surfacing`).
+
+- The caller loads siappdll, calls `GetFactory("CID_SIAPPDLL_Factory")`, then slot 0 of the `IFactory` with `"CID_SIAPPDLL_Appext"`, which returns an `IObject*`. It turns that into an `IAppext*` with `dynamic_cast` (`CATIA.dll` x64 `0x1800126f0`), so the object needs MSVC run time type information. Objects come with one reference.
+- Layout of an interface: method table, virtual base table, and the virtual base `IInterface` {AddRef, Release} at the displacement in entry 1 of the base table. `IObject` has no method table of its own.
+- `IAppext` has no connection and sends nothing to the server: the caller names sync id and transport (null: `MWM`), and only the Ext files are written. The special `3Dx…` keys of `SiAppCfg*` do not exist here.
+
+| Slot | Method (bool unless noted; `thiscall` on x86) |
+|---|---|
+| 0 | `(size_t syncId, const char* transport)` start; false for id 0 or if already started |
+| 1 | same arguments: go on under another id, or start |
+| 2 | `void ()` reset: withdraw everything |
+| 3 | `(const SiActionNodeEx_t*)`; false if it is not a tree |
+| 4 | `(const char* id)` activate an action set |
+| 5 | `(const char* key, char* value, size_t* size)`; false with size 0 if unknown, with the needed size if there is no room |
+| 6 | `(const char* key, const char* value)` |
+| 7 | `ISlot* (boost::function<void()>)`, by value (40 bytes on x64, 32 on x86); `ISlot` slot 0 disconnects |
+| 8 | `(const SiImage_t*, size_t)` |
+
+Corrections to the table above: slot 5 takes the key first, slot 2 takes no arguments.
+
 ## 8.1 Observed session flow [trace]
 
 1. Connect, handshake (2), init (3), device count (0x65); NavLib also reads driver info (0x68) and device info (0x7A).
@@ -347,7 +369,6 @@ The Magellan sample `Cube3D.exe` does not use this protocol at all: it registers
 ## 9. Open items [unknown]
 
 - The 0x1F4-byte V3DKey assignment struct (0x2B) and the four u32s of SetTarget (0x2D).
-- The C++ argument structures of the IAppext slots.
 - Server-only commands (0x69–0x71, 0x73, 0x74, 0x7B, 0x82, 0xCA).
 
 All of these get confirmed or corrected by oracle traces (PLAN §3.2), which become golden tests in `rustmouse-spw-proto`.

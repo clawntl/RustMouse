@@ -346,7 +346,7 @@ mod probe {
         id: *const c_char,
         file: *const c_char,
         index: usize,
-        rest: [u64; 32 / 8 - 2 * size_of::<usize>() / 8],
+        rest: [u8; 32 - 2 * size_of::<usize>()],
     }
 
     fn images() -> Value {
@@ -356,11 +356,16 @@ mod probe {
             id: id.as_ptr(),
             file: c"icons.dll".as_ptr(),
             index,
-            rest: Default::default(),
+            rest: [0; 32 - 2 * size_of::<usize>()],
         });
         let mut data = [0; 16];
         data[0] = Box::leak(Box::new(list)).as_ptr() as u64;
-        data[1] = 2;
+        // `{pointer, size_t}`: on x86 both are in the first 8 bytes.
+        if size_of::<usize>() == 8 {
+            data[1] = 2;
+        } else {
+            data[0] |= 2 << 32;
+        }
         Value { kind: 14, data }
     }
 

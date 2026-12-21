@@ -83,7 +83,89 @@ struct Watcher {
     thread: JoinHandle<()>,
 }
 
+/// What a look at a changed settings file came to.
+pub(crate) enum Seen {
+    /// Nobody is interested any more.
+    Gone,
+    /// It cannot be read yet: another change will follow.
+    HalfWritten,
+    Told,
+}
+
 impl App {
+    /// An app's files; none is written yet.
+    pub(crate) fn new(sync_id: u32, transport: &str) -> Result<Self, i32> {
+        let dir = directory().ok_or(err::FAILED)?;
+        std::fs::create_dir_all(&dir).map_err(|_| err::FAILED)?;
+        let exe = std::env::current_exe().unwrap_or_default();
+        let exe = exe.file_name().unwrap_or_default().to_string_lossy();
+        Ok(Self {
+            info: AppInfo {
+                executable: exe.into_owned(),
+                sync_id,
+                transport: transport.into(),
+                process_id: std::process::id(),
+            },
+            dir,
+            commands: Commands::default(),
+            images: Images::default(),
+            settings: Settings::default(),
+            axes: PAN_ZOOM | ROTATION,
+            dominant: 0,
+            active: String::new(),
+            handlers: Vec::new(),
+            watcher: None,
+        })
+    }
+
+    /// Has `changed` called, on a thread of its own, when the settings file
+    /// has changed.
+    pub(crate) fn watch(
+        &mut self,
+        changed: impl FnMut() -> Seen + Send + 'static,
+    ) -> Result<(), i32> {
+        self.watcher = Some(watch(&self.dir, self.path(Kind::Settings), changed)?);
+        Ok(())
+    }
+
+    /// The same data under another sync id, not watched yet. The state must
+    /// not be locked, like for [`App::finish`].
+    pub(crate) fn renamed(mut self, sync_id: u32, transport: &str) -> Result<Self, i32> {
+        self.load_settings();
+        let mut new = Self::new(sync_id, transport)?;
+        new.commands = std::mem::take(&mut self.commands);
+        new.images = std::mem::take(&mut self.images);
+        new.settings = std::mem::take(&mut self.settings);
+        let had = |kind| self.path(kind).exists();
+        let (commands, images, settings) =
+            (had(Kind::Commands), had(Kind::Images), had(Kind::Settings));
+        self.finish();
+        if commands {
+            new.write(Kind::Commands, &new.commands.document(&new.info))?;
+        }
+        if images {
+            new.write(Kind::Images, &new.images.document(&new.info))?;
+        }
+        if settings {
+            new.write(Kind::Settings, &new.settings.document(&new.info))?;
+        }
+        Ok(new)
+    }
+
+    pub(crate) fn write_commands(&mut self, sets: &[Node]) -> Result<(), i32> {
+        self.commands.merge(sets);
+        self.write(Kind::Commands, &self.commands.document(&self.info))
+    }
+
+    pub(crate) fn write_images(&mut self, list: Vec<Image>) -> Result<(), i32> {
+        self.images.merge(list);
+        self.write(Kind::Images, &self.images.document(&self.info))
+    }
+
+    pub(crate) fn get(&self, key: &str) -> Option<&str> {
+        self.settings.get(key)
+    }
+
     fn path(&self, kind: Kind) -> PathBuf {
         self.dir.join(self.info.file_name(kind))
     }
@@ -93,7 +175,7 @@ impl App {
     }
 
     /// Takes over what the file says now, if it can be read.
-    fn load_settings(&mut self) -> bool {
+    pub(crate) fn load_settings(&mut self) -> bool {
         let file = std::fs::read_to_string(self.path(Kind::Settings)).ok();
         let Some(s) = file.as_deref().and_then(Settings::parse) else {
             return false;
@@ -102,7 +184,7 @@ impl App {
         true
     }
 
-    fn set(&mut self, key: &str, value: &str) -> Result<(), i32> {
+    pub(crate) fn set(&mut self, key: &str, value: &str) -> Result<(), i32> {
         // The server may have changed something the watcher has not seen yet.
         self.load_settings();
         self.settings.set(key, value);
@@ -162,29 +244,9 @@ impl State {
             // the app has set, and the files keep it if the app sets one
             // later.
             let sync_id = self.conns[i].server as u32;
-            let dir = directory().ok_or(err::FAILED)?;
-            std::fs::create_dir_all(&dir).map_err(|_| err::FAILED)?;
-            let exe = std::env::current_exe().unwrap_or_default();
-            let exe = exe.file_name().unwrap_or_default().to_string_lossy();
-            let mut app = App {
-                info: AppInfo {
-                    executable: exe.into_owned(),
-                    sync_id,
-                    transport: "S80".into(),
-                    process_id: std::process::id(),
-                },
-                dir,
-                commands: Commands::default(),
-                images: Images::default(),
-                settings: Settings::default(),
-                axes: PAN_ZOOM | ROTATION,
-                dominant: 0,
-                active: String::new(),
-                handlers: Vec::new(),
-                watcher: None,
-            };
+            let mut app = App::new(sync_id, "S80")?;
             self.set_sync_id(id, sync_id)?;
-            app.watcher = Some(watch(id, &app.dir, app.path(Kind::Settings))?);
+            app.watch(move || changed(id))?;
             self.apps.insert(id, app);
             self.refresh(id);
         }
@@ -344,8 +406,34 @@ impl Drop for Changes {
     }
 }
 
-/// Starts the thread that watches a connection's settings file.
-fn watch(id: usize, dir: &Path, file: PathBuf) -> Result<Watcher, i32> {
+/// The settings file of a connection has changed.
+fn changed(id: usize) -> Seen {
+    let handlers = {
+        let mut s = lock();
+        let Some(app) = s.apps.get_mut(&id) else {
+            return Seen::Gone;
+        };
+        if !app.load_settings() {
+            return Seen::HalfWritten;
+        }
+        let handlers = app.handlers.clone();
+        s.settings_changed(id);
+        handlers
+    };
+    for (func, data) in handlers {
+        // SAFETY: the app's handler, registered for exactly this call; the
+        // state is not locked.
+        unsafe { func(id, data) };
+    }
+    Seen::Told
+}
+
+/// Starts the thread that watches a settings file.
+fn watch(
+    dir: &Path,
+    file: PathBuf,
+    mut changed: impl FnMut() -> Seen + Send + 'static,
+) -> Result<Watcher, i32> {
     let wide: Vec<u16> = dir.as_os_str().encode_wide().chain([0]).collect();
     // SAFETY: default arguments; the handle is checked and has one owner.
     let stop = unsafe {
@@ -372,14 +460,21 @@ fn watch(id: usize, dir: &Path, file: PathBuf) -> Result<Watcher, i32> {
         .name("siappdll settings".into())
         .spawn(move || {
             // The app must survive whatever goes wrong here.
-            let run = std::panic::AssertUnwindSafe(|| run_watcher(id, &file, &stopped, &changes));
+            let run = std::panic::AssertUnwindSafe(|| {
+                run_watcher(&file, &stopped, &changes, &mut changed);
+            });
             let _ = std::panic::catch_unwind(run);
         })
         .map_err(|_| err::FAILED)?;
     Ok(Watcher { stop, thread })
 }
 
-fn run_watcher(id: usize, file: &Path, stop: &OwnedHandle, changes: &Changes) {
+fn run_watcher(
+    file: &Path,
+    stop: &OwnedHandle,
+    changes: &Changes,
+    changed: &mut dyn FnMut() -> Seen,
+) {
     let mut last: Option<SystemTime> = None;
     let mut timeout = INFINITE;
     let handles = [stop.as_raw_handle(), changes.0];
@@ -401,36 +496,22 @@ fn run_watcher(id: usize, file: &Path, stop: &OwnedHandle, changes: &Changes) {
         if now.is_none() || now == last {
             continue;
         }
-        let handlers = {
-            let mut s = lock();
-            let Some(app) = s.apps.get_mut(&id) else {
-                return;
-            };
-            if !app.load_settings() {
-                // Half written: another change will follow.
-                continue;
-            }
-            let handlers = app.handlers.clone();
-            s.settings_changed(id);
-            handlers
-        };
-        last = now;
-        for (func, data) in handlers {
-            // SAFETY: the app's handler, registered for exactly this call;
-            // the state is not locked.
-            unsafe { func(id, data) };
+        match changed() {
+            Seen::Gone => return,
+            Seen::HalfWritten => {}
+            Seen::Told => last = now,
         }
     }
 }
 
-fn text(p: Ptr<u8>) -> Option<String> {
+pub(crate) fn text(p: Ptr<u8>) -> Option<String> {
     p.string().map(|s| String::from_utf8_lossy(&s).into_owned())
 }
 
 const PTR: usize = size_of::<usize>();
 
 /// Where the fields of the two node types are.
-struct Layout {
+pub(crate) struct Layout {
     /// The first field, if it must hold the node's size.
     size: Option<u32>,
     kind: usize,
@@ -442,7 +523,7 @@ struct Layout {
 }
 
 /// `SiActionNodeEx`: size, type, next, children, id, label, description.
-const NODE_EX: Layout = Layout {
+pub(crate) const NODE_EX: Layout = Layout {
     size: Some(8 + 5 * PTR as u32),
     kind: 4,
     next: 8,
@@ -473,7 +554,7 @@ fn follow<T>(p: Ptr<u8>, at: usize) -> Ptr<T> {
 
 /// Reads a chain of nodes and what is below them. `None` if it is not a
 /// tree the stock DLL accepts.
-fn nodes(first: Ptr<u8>, layout: &Layout, top: bool) -> Option<Vec<Node>> {
+pub(crate) fn nodes(first: Ptr<u8>, layout: &Layout, top: bool) -> Option<Vec<Node>> {
     let mut out = Vec::new();
     let mut p = first;
     while !p.is_null() {
@@ -516,9 +597,7 @@ fn write_commands(h: usize, tree: Ptr<u8>, layout: &Layout) -> Result<(), i32> {
     let Some(sets) = nodes(tree, layout, true) else {
         return Ok(());
     };
-    let app = s.app(h)?;
-    app.commands.merge(&sets);
-    app.write(Kind::Commands, &app.commands.document(&app.info))
+    s.app(h)?.write_commands(&sets)
 }
 
 /// Size of an `SiImage`; its union has 32 bytes on x86 and x64.
@@ -569,6 +648,17 @@ fn image(p: Ptr<u8>) -> Option<Image> {
         id: text(follow(p, 8))?,
         source,
     })
+}
+
+/// The images of an array that make sense. One bad image makes the stock DLL
+/// write none at all.
+pub(crate) fn image_list(images: Ptr<u8>, count: usize) -> Vec<Image> {
+    if images.is_null() {
+        return Vec::new();
+    }
+    (0..count)
+        .filter_map(|i| image(images.at(i * IMAGE_SIZE)))
+        .collect()
 }
 
 /// Whether no process has this id any more.
@@ -639,17 +729,11 @@ export! {
         if images.is_null() && count != 0 {
             return done(Err(err::BAD_VALUE));
         }
-        // One bad image makes the stock DLL write none at all.
-        let list: Vec<Image> = (0..count as usize)
-            .filter_map(|i| image(images.at(i * IMAGE_SIZE)))
-            .collect();
+        let list = image_list(images, count as usize);
         if list.is_empty() {
             return err::OK;
         }
-        done(s.app(h).and_then(|app| {
-            app.images.merge(list);
-            app.write(Kind::Images, &app.images.document(&app.info))
-        }))
+        done(s.app(h).and_then(|app| app.write_images(list)))
     }
 
     /// `len` is the buffer's size going in and the value's, with its NUL,
