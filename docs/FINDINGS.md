@@ -270,7 +270,7 @@ Notes [inferred]:
   | twist clockwise, seen from above | RZ | + |
 
   Tilts also produce translation in the same direction (forward tilt peaked RX −344 with TY −260; right tilt peaked RY −350 with TX +257). That is mechanical coupling; filtering it out is the server's job (dominant-axis mode).
-- **HID → SiApp frame.** `mData = [X, −Z, −Y, Rx, −Rz, −Ry]` of the frame above, so SiApp has X right, Y up, Z away from the user. s80trans does the swap in `0x18000d390` [observed]; that the profile engine passes raw HID values on under the default profile is [inferred]. Details in `docs/spec/spaceware-ipc.md` §6.4.
+- **HID → SiApp frame.** `mData = [X, −Z, −Y, Rx, −Rz, −Ry]` of the frame above, so SiApp has X right, Y up, Z away from the user. s80trans does the swap in `0x18000d390` [observed]; that the profile engine passes raw HID values on under the default profile is [inferred], and the live test of 2026-12-21 (stock 3DxTest and KiCad on rmservice) agrees. Details in `docs/spec/spaceware-ipc.md` §6.4.
 - `V3DK_*` values (1 Menu … 31 Minus) come from the SDK header `virtualkeys.hpp`. The values used by the SpaceMouse Pro buttons agree with the device; the rest are transcribed from memory and still unverified.
 - Still [unknown]: LED/LCD output reports, wireless-receiver reports (battery, pairing), and the button reports of the Enterprise and other large devices.
 

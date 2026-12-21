@@ -236,7 +236,7 @@ s80trans builds motion events by copying the profile engine's `HIDMultiAxis_X/Y/
 
 `mData = [X, −Z, −Y, Rx, −Rz, −Ry]`
 
-With the HID frame of FINDINGS §9.1 (X right, Y towards the user, Z down) this gives X right, Y up, Z away from the user. That `HIDMultiAxis_*` equals the raw HID value under the default profile is [inferred] from `Cfg\Base.xml` and `AppDefCfg.xml` (same-named mapping, not reversed, scale 1.0).
+With the HID frame of FINDINGS §9.1 (X right, Y towards the user, Z down) this gives X right, Y up, Z away from the user. `HIDMultiAxis_*` equals the raw HID value under the default profile: inferred from `Cfg\Base.xml` and `AppDefCfg.xml` (same-named mapping, not reversed, scale 1.0), and consistent with the live test of 2026-12-21, where the owner found the directions in stock 3DxTest and KiCad on RustMouse as expected.
 
 ### 6.5 Routing [trace, observed]
 
