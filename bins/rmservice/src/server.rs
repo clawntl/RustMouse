@@ -53,8 +53,12 @@ const CMD_QUIT: i32 = 4;
 const GRAB_APP_SOFT: u32 = 3;
 const GRAB_TYPES: u32 = 8;
 /// Grab types that take the device away from the foreground application.
-/// Listeners and filters are recorded but not served yet.
 const GRABBING: u8 = 1 << 1 | 1 << 2 | 1 << 3 | 1 << 7;
+/// Grab types that get a copy of what the focus gets: PostFilterListener,
+/// Filter and Listener. 3DxService holds each event at a Filter until its
+/// SiGrabFilterResponse (0x8B) and passes the answer on (`0x1400517f0`);
+/// here a filter only listens, and its responses are ignored.
+const LISTENING: u8 = 1 << 4 | 1 << 5 | 1 << 6;
 
 /// HID output report 4 switches the LED; any non-zero SiSetLEDs mask turns
 /// it on (HIDDev.dll 10.8.26171.3006 `UdDevSetLEDs` and `0x180033ab0`,
@@ -126,10 +130,28 @@ enum ButtonStyle {
     V3dCmd,
 }
 
+/// What a SiGrabAttach_ProcessID handle is attached to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Attached {
+    /// The grabber itself (pid −1).
+    Grabber(u64),
+    /// Every connection of this process.
+    Process(u32),
+}
+
 #[derive(Debug)]
 struct Conn {
     handle: u64,
     map_num: u32,
+    hwnd: u64,
+    dev_id: u32,
+    /// Set for handles made by SiGrabAttach_ProcessID: their grabs count
+    /// only while what they are attached to has the focus.
+    attached: Option<Attached>,
+    /// A listener: whether it was sent motion and no zero event since, and
+    /// when its next motion event is due.
+    heard: bool,
+    next_heard: u64,
     pid: u32,
     app: String,
     hash: u32,
@@ -273,6 +295,8 @@ pub struct Server {
     next_handle: u64,
     foreground: u32,
     focused: Option<u64>,
+    /// The focus before attached handles are considered.
+    base: Option<u64>,
     /// Counter for `Conn::grab_seq`.
     grab_seq: u64,
     /// LED state last written to the device.
@@ -308,6 +332,7 @@ impl Server {
             next_handle: 0x0001_0000,
             foreground: 0,
             focused: None,
+            base: None,
             grab_seq: 0,
             led_on: true,
             led_owner: None,
@@ -493,9 +518,15 @@ impl Server {
                 let seq = map.map_or(0, |m| p.resync(m));
                 Some(seq.to_le_bytes().to_vec())
             }
-            Command::GrabAttachProcessId => Some(open_reply(SPW_ERROR, 0, u32::MAX, u32::MAX, 0)),
+            Command::GrabAttachProcessId => {
+                let pid = args.u32()?;
+                Some(match known {
+                    Some(h) => self.attach(h, pid, p),
+                    None => attach_reply(BAD_HANDLE, 0, u32::MAX, 0),
+                })
+            }
             // Accepted and ignored: LCD images (no device with a display to
-            // test), grab filter responses (filters are not served yet) and
+            // test), grab filter responses (filters only listen here) and
             // UI modes (Phase 10).
             _ => {
                 tracing::debug!(?cmd, "ignored");
@@ -543,24 +574,21 @@ impl Server {
             ?hints,
             "open"
         );
-        self.conns.push(Conn {
+        let dev_id = match req.target {
+            OpenTarget::Device(id) => id,
+            OpenTarget::Port(_) => 0,
+        };
+        let hash = server_hash_code(link.exe.as_bytes(), req.hwnd as u32);
+        self.conns.push(Conn::new(
             handle,
             map_num,
-            pid: link.pid,
-            app: req.app_name,
-            hash: server_hash_code(link.exe.as_bytes(), req.hwnd as u32),
+            req.hwnd,
+            dev_id,
+            link.pid,
+            req.app_name,
+            hash,
             style,
-            button_mask: 0,
-            last_event: 0,
-            axes_mask: TRANSLATION | ROTATION,
-            dominant: false,
-            scales: [1.0; 7],
-            grabs: 0,
-            grab_seq: 0,
-            banks: Vec::new(),
-            bank: String::new(),
-            bank_group: String::new(),
-        });
+        ));
         self.refocus(now, p);
         // OPEN re-queries whoever has the focus (`kicad` trace), or the new
         // client if nobody has it. Never before the client can listen.
@@ -614,13 +642,70 @@ impl Server {
 
     // ----- grabs and LEDs -----
 
+    /// SiGrabAttach_ProcessID: a new handle on the grabber's window whose
+    /// grabs apply while `pid`'s connections (or, for −1, the grabber) have
+    /// the focus (3DxService `0x14007a0a0`, "AddAttachedAppHdls").
+    fn attach(&mut self, grabber: u64, pid: u32, p: &mut impl Platform) -> Vec<u8> {
+        let Some(g) = self.conns.iter().find(|c| c.handle == grabber) else {
+            return attach_reply(BAD_HANDLE, 0, u32::MAX, 0);
+        };
+        let (hwnd, dev_id, app, hash, style) = (g.hwnd, g.dev_id, g.app.clone(), g.hash, g.style);
+        let Some(link) = p.open_link(hwnd) else {
+            return attach_reply(SPW_ERROR, 0, u32::MAX, 0);
+        };
+        self.next_handle += 0x10;
+        let handle = self.next_handle;
+        let attached = match pid {
+            u32::MAX => Attached::Grabber(grabber),
+            pid => Attached::Process(pid),
+        };
+        tracing::info!(grabber, ?attached, map_num = link.map_num, "attach");
+        self.conns.push(Conn {
+            attached: Some(attached),
+            ..Conn::new(
+                handle,
+                link.map_num,
+                hwnd,
+                dev_id,
+                link.pid,
+                app,
+                hash,
+                style,
+            )
+        });
+        attach_reply(0, handle, link.map_num, self.message)
+    }
+
     /// The connection that grabbed the device last and still has it.
+    /// Attached handles only grab through [`Server::refocus`].
     fn grabbed(&self) -> Option<u64> {
         self.conns
             .iter()
-            .filter(|c| c.grabs & GRABBING != 0)
+            .filter(|c| c.grabs & GRABBING != 0 && c.attached.is_none())
             .max_by_key(|c| c.grab_seq)
             .map(|c| c.handle)
+    }
+
+    /// Whether an attached handle applies while `base` has the focus.
+    fn applies(&self, c: &Conn) -> bool {
+        match c.attached {
+            None => true,
+            Some(Attached::Grabber(g)) => self.base == Some(g),
+            Some(Attached::Process(pid)) => self
+                .base
+                .and_then(|b| self.conns.iter().find(|c| c.handle == b))
+                .is_some_and(|b| b.pid == pid),
+        }
+    }
+
+    /// Connections that get a copy of the focus's motion and buttons.
+    fn listeners(&self) -> Vec<u64> {
+        self.conns
+            .iter()
+            .filter(|c| c.grabs & LISTENING != 0 && Some(c.handle) != self.focused)
+            .filter(|c| self.applies(c))
+            .map(|c| c.handle)
+            .collect()
     }
 
     fn grab_set(&mut self, handle: u64, kind: u32, now: u64, p: &mut impl Platform) {
@@ -629,10 +714,6 @@ impl Server {
         let Some(c) = self.conn(handle) else { return };
         c.grabs |= 1 << kind;
         if GRABBING & 1 << kind == 0 {
-            tracing::debug!(
-                kind,
-                "grab type recorded; listeners and filters are not served"
-            );
             return;
         }
         c.grab_seq = seq;
@@ -641,14 +722,21 @@ impl Server {
     }
 
     fn grab_remove(&mut self, handle: u64, kind: u32, now: u64, p: &mut impl Platform) {
-        let had = self.grabbed() == Some(handle);
+        let had = self.focused == Some(handle);
         let Some(c) = self.conn(handle) else { return };
+        let was_grabbing = c.grabs & GRABBING != 0;
         c.grabs &= !(1 << kind);
-        if had && self.grabbed() != Some(handle) {
+        let (grabbing, stop_heard) = (c.grabs & GRABBING != 0, c.grabs & LISTENING == 0 && c.heard);
+        // A listener that stops listening while moving gets its zero.
+        if stop_heard {
+            c.heard = false;
+            self.emit_zero(handle, now, p);
+        }
+        if was_grabbing && !grabbing {
             self.refocus(now, p);
             // The stock server sends a zero event and queries again even if
             // the focus stays here (`kicad` trace).
-            if self.focused == Some(handle) {
+            if had && self.focused == Some(handle) {
                 self.zero(Some(handle), now, p);
                 self.query(Some(handle), now);
             }
@@ -680,13 +768,22 @@ impl Server {
     /// like the browser bridge), else the newest one of the foreground
     /// process.
     fn refocus(&mut self, now: u64, p: &mut impl Platform) {
-        let target = self.grabbed().or_else(|| {
+        self.base = self.grabbed().or_else(|| {
             self.conns
                 .iter()
                 .rev()
-                .find(|c| c.pid == self.foreground)
+                .find(|c| c.pid == self.foreground && c.attached.is_none())
                 .map(|c| c.handle)
         });
+        // An attached handle with a grab takes over from what it is attached
+        // to.
+        let target = self
+            .conns
+            .iter()
+            .filter(|c| c.attached.is_some() && c.grabs & GRABBING != 0 && self.applies(c))
+            .max_by_key(|c| c.grab_seq)
+            .map(|c| c.handle)
+            .or(self.base);
         if target == self.focused {
             return;
         }
@@ -742,16 +839,23 @@ impl Server {
     fn zero(&mut self, handle: Option<u64>, now: u64, p: &mut impl Platform) {
         self.moving = None;
         if let Some(h) = handle {
-            let zero = SpwEvent {
-                kind: kind::ZERO,
-                ..SpwEvent::default()
-            };
-            self.emit_spaceball(h, zero, now, p);
+            self.emit_zero(h, now, p);
         }
+    }
+
+    fn emit_zero(&mut self, handle: u64, now: u64, p: &mut impl Platform) {
+        let zero = SpwEvent {
+            kind: kind::ZERO,
+            ..SpwEvent::default()
+        };
+        self.emit_spaceball(handle, zero, now, p);
     }
 
     fn pump_motion(&mut self, now: u64, p: &mut impl Platform) {
         let axes = self.axes;
+        for l in self.listeners() {
+            self.pump_listener(l, now, p);
+        }
         let Some((h, out)) = self
             .focused
             .and_then(|h| self.conn(h))
@@ -767,6 +871,23 @@ impl Server {
             self.moving = Some(h);
             self.next_motion = now + MOTION_INTERVAL;
             self.emit_spaceball(h, SpwEvent::motion(out), now, p);
+        }
+    }
+
+    /// Motion for a listener, paced like the focus's.
+    fn pump_listener(&mut self, handle: u64, now: u64, p: &mut impl Platform) {
+        let axes = self.axes;
+        let Some(c) = self.conn(handle) else { return };
+        let out = c.filter(axes);
+        if out == [0; 6] {
+            if c.heard {
+                c.heard = false;
+                self.emit_zero(handle, now, p);
+            }
+        } else if !c.heard || now + MOTION_SLACK >= c.next_heard {
+            c.heard = true;
+            c.next_heard = now + MOTION_INTERVAL;
+            self.emit_spaceball(handle, SpwEvent::motion(out), now, p);
         }
     }
 
@@ -798,16 +919,24 @@ impl Server {
     }
 
     fn key_event(&mut self, key: VirtualKey, pressed: bool, now: u64, p: &mut impl Platform) {
-        let Some(c) = self.focused.and_then(|h| self.conn(h)) else {
-            return;
-        };
-        let handle = c.handle;
+        for l in self.listeners() {
+            if key != VirtualKey::Rotate {
+                self.key_to(l, key, pressed, p);
+            }
+        }
+        let Some(handle) = self.focused else { return };
         if key == VirtualKey::Rotate {
             if pressed {
                 self.toggle_rotation(handle, now, p);
             }
             return;
         }
+        self.key_to(handle, key, pressed, p);
+    }
+
+    /// A key event in the form this connection asked for.
+    fn key_to(&mut self, handle: u64, key: VirtualKey, pressed: bool, p: &mut impl Platform) {
+        let Some(c) = self.conn(handle) else { return };
         let event = match c.style {
             ButtonStyle::V3dCmd => v3dcmd(key).map(|function| Event::Cmd {
                 pressed: pressed.into(),
@@ -877,7 +1006,13 @@ impl Server {
     /// When [`Server::tick`] next has something to do.
     pub fn deadline(&self) -> Option<u64> {
         let motion = self.moving.map(|_| self.next_motion);
-        self.queries.iter().map(|q| q.0).chain(motion).min()
+        let heard = self.conns.iter().filter(|c| c.heard).map(|c| c.next_heard);
+        self.queries
+            .iter()
+            .map(|q| q.0)
+            .chain(motion)
+            .chain(heard)
+            .min()
     }
 
     /// Does the work that is due.
@@ -897,13 +1032,50 @@ impl Server {
                 self.emit(handle, &query, p);
             }
         }
-        if self.moving.is_some() && now >= self.next_motion {
+        let heard_due = self.conns.iter().any(|c| c.heard && now >= c.next_heard);
+        if (self.moving.is_some() && now >= self.next_motion) || heard_due {
             self.pump_motion(now, p);
         }
     }
 }
 
 impl Conn {
+    #[allow(clippy::too_many_arguments)]
+    fn new(
+        handle: u64,
+        map_num: u32,
+        hwnd: u64,
+        dev_id: u32,
+        pid: u32,
+        app: String,
+        hash: u32,
+        style: ButtonStyle,
+    ) -> Self {
+        Self {
+            handle,
+            map_num,
+            hwnd,
+            dev_id,
+            attached: None,
+            heard: false,
+            next_heard: 0,
+            pid,
+            app,
+            hash,
+            style,
+            button_mask: 0,
+            last_event: 0,
+            axes_mask: TRANSLATION | ROTATION,
+            dominant: false,
+            scales: [1.0; 7],
+            grabs: 0,
+            grab_seq: 0,
+            banks: Vec::new(),
+            bank: String::new(),
+            bank_group: String::new(),
+        }
+    }
+
     /// Value of SiSync filter 1 (translation), 2 (rotation) or 3 (dominant).
     fn filter_state(&self, filter: u32) -> u32 {
         u32::from(match filter {
@@ -1088,6 +1260,17 @@ fn dev_port(d: &Device) -> DevPort {
         dev_name: d.name.clone(),
         port_name: d.path.clone(),
     }
+}
+
+/// Reply to [`Command::GrabAttachProcessId`]: like OPEN's without the device
+/// id (spec §4).
+fn attach_reply(status: i32, handle: u64, map_num: u32, message: u32) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.i32(status)
+        .handle(HandleWidth::Eight, handle)
+        .u32(map_num)
+        .u32(message);
+    w.into_bytes()
 }
 
 fn open_reply(status: i32, handle: u64, dev_id: u32, map_num: u32, message: u32) -> Vec<u8> {

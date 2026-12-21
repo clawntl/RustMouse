@@ -255,8 +255,14 @@ s80trans only parses these requests and hands them to the core through a callbac
 - **Banks.** `UdSyncHandleSyncCommand` (`0x140123080`) logs and handles more items than siappdll sends: 0x17 inject button event, 0x21/0x22 create/delete axis bank, 0x24/0x25 previous/next axis bank, 0x26/0x27 create/delete application bank, 0x29/0x2A previous/next application bank. Create button bank (0x1A) adds the bank to every device's bank chain of the application's profile (`0x14012ff00`). Next (0x1E, `0x14006f1e0`) and previous step through that chain per device. A current bank that is not in the chain falls back to the profile's default ("CButtonBankChain: … didn't find ButtonBank %s. Using Default").
 - **LED/LCD intensity (0x2F/0x30)** are device settings (`LEDIntensity` and `LCDIntensity` in the device's config, written as integers); the SiSync value is `f32`.
 
+- **Dispatch** (`0x1400517f0`): each device keeps a list of grabbers per type and hands an event to every grabber, from type 7 down to 0. At a Filter (5) it saves where it stopped, delivers to the filter and stops; the filter's 0x8B resumes from there with the event it hands back, so Listeners (6) see the raw event and PostFilterListeners (4) the filtered one. Who is in the lists depends on the focus: an attached handle's grabs join those of the application it is attached to ("AddAttachedAppHdls").
+- **0x88 reply** is `i32 status, H handle, u32 mapNum, u32 msg` (0x14 bytes with 8-byte handles): OPEN's reply without the device id.
+- **LCD** (SetImage/MoveImage/SlideImage, 0x8C–0x8E) goes to WinUSB on devices with a display (`CWinUSBLCDMgr`, `WINUSBLCD.cpp`); not decoded.
+
 What rmservice does (`bins/rmservice/src/server.rs`):
-- grab types 1, 2, 3 and 7 take the device; the newest such grab wins, and the foreground rule applies when none is left. Types 4, 5 and 6 are recorded only (listeners and filters are not served yet), and 0x8B is ignored. 0x88 fails with status 1.
+- grab types 1, 2, 3 and 7 take the device; the newest such grab wins, and the foreground rule applies when none is left.
+- types 4, 5 and 6 get a copy of the focus's motion (paced like the focus's, each with its own filters and scales) and buttons. A filter only listens: events are not held for it, and 0x8B is ignored.
+- 0x88 opens a second event map on the grabber's window. The new handle's grabs apply only while the grabber (pid −1) or a connection of that process is the focus, and then they beat the focus's own.
 - SiSetLEDs writes report `{4, mask != 0}` when the state changes, and `{4, 1}` again when that client closes. PID 0xC63C gets nothing.
 - banks: the chain is the banks the client created, in order (profiles come in Phase 7). Next and previous wrap around; from a bank outside the chain they go to the first or last. Deleting the current bank empties it. 0x2E stores the group and sets the bank.
 - LED and LCD intensity are kept per server, starting at 1.0 [inferred default].

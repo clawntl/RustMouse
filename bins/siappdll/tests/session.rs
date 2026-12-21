@@ -324,6 +324,10 @@ fn banks(h: usize) {
     assert_eq!(SiSetLEDs(h, 0), 0);
     assert_eq!(SiGrabSet_GrabType(h, 6), 0);
     assert_eq!(SiGrabRemove_GrabType(h, 6), 0);
+    let attached = SiGrabAttach_ProcessID(h, std::process::id());
+    assert_ne!(attached, 0, "error {}", SpwErrorVal.load(Ordering::Relaxed));
+    assert_ne!(attached, h);
+    assert_eq!(SiClose(attached), 0);
     assert_eq!(SiSyncSetCurrentButtonBank(h, ptr(&mut wide("Bank")[0])), 0);
 }
 

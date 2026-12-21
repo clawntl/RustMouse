@@ -182,7 +182,7 @@ Still [unknown]: the 0x2B V3DKey struct and SetTarget's four u32s, and the serve
 
 ## 7. 3DxService internals [observed strings; grabs and banks decompiled]
 
-- Grab types, LED handling and bank commands are decoded in `docs/spec/spaceware-ipc.md` §6.6 (3DxService 17.9.26171.3006, HIDDev.dll 10.8.26171.3006).
+- Grab types, grab dispatch (listeners, filters, attach), LED handling and bank commands are decoded in `docs/spec/spaceware-ipc.md` §6.6 (3DxService 17.9.26171.3006, HIDDev.dll 10.8.26171.3006).
 
 - Device input:
   - Raw Input (`RegisterRawInputDevices`, `GetRawInputData`, `WM_INPUT`)

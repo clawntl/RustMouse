@@ -395,10 +395,12 @@ fn grab_types() {
     let b = open(&mut s, &mut p, 1001);
     s.tick(1100, &mut p);
     p.sent.clear();
-    // A listener (6) does not take the device.
+    // A listener (6) does not take the device: it only gets a copy.
     call(&mut s, &mut p, Command::GrabSetType, a, &[6], 1200);
     s.motion([10, 0, 0, 0, 0, 0], 1210, &mut p);
-    assert_eq!(kinds(&mut p), []);
+    assert_eq!(kinds(&mut p), [(0, kind::MOTION)]);
+    call(&mut s, &mut p, Command::GrabRemoveType, a, &[6], 1215);
+    assert_eq!(kinds(&mut p), [(0, kind::ZERO)]);
     // Hard (7) does; then the newer grab of `b` wins until it ends.
     call(&mut s, &mut p, Command::GrabSetType, a, &[7], 1220);
     s.motion([15, 0, 0, 0, 0, 0], 1230, &mut p);
@@ -422,6 +424,69 @@ fn grab_types() {
     call(&mut s, &mut p, Command::GrabSetType, a, &[8], 1700);
     s.motion([60, 0, 0, 0, 0, 0], 1720, &mut p);
     assert_eq!(kinds(&mut p), []);
+}
+
+#[test]
+fn listeners_get_copies() {
+    let (mut s, mut p) = (server(), Fake::new("a.exe"));
+    s.set_foreground(PID, 0, &mut p);
+    let a = open(&mut s, &mut p, 1000);
+    let _b = open(&mut s, &mut p, 1001);
+    s.tick(1100, &mut p);
+    p.sent.clear();
+    // `b` has the focus (newest of the foreground process); `a` listens.
+    call(&mut s, &mut p, Command::GrabSetType, a, &[6], 1200);
+    s.motion([10, 0, 0, 0, 0, 0], 1210, &mut p);
+    s.button(VirtualKey::Fit, true, 1211, &mut p);
+    let k = kinds(&mut p);
+    assert!(k.contains(&(0, kind::MOTION)) && k.contains(&(1, kind::MOTION)));
+    assert!(k.contains(&(0, kind::CMD)) && k.contains(&(1, kind::CMD)));
+    // Rest reaches both; a listener that stops while moving gets its zero.
+    s.motion([0; 6], 1220, &mut p);
+    assert!(kinds(&mut p).contains(&(0, kind::ZERO)));
+    s.motion([10, 0, 0, 0, 0, 0], 1300, &mut p);
+    p.sent.clear();
+    call(&mut s, &mut p, Command::GrabRemoveType, a, &[6], 1310);
+    assert_eq!(kinds(&mut p), [(0, kind::ZERO)]);
+}
+
+#[test]
+fn attach() {
+    let (mut s, mut p) = (server(), Fake::new("a.exe"));
+    s.set_foreground(PID, 0, &mut p);
+    let a = open(&mut s, &mut p, 1000);
+    s.tick(1100, &mut p);
+    let payload = rustmouse_spw_proto::command::handle_args(HandleWidth::Eight, a, &[PID]);
+    let Some(Reply::Data(d)) =
+        s.request(Command::GrabAttachProcessId as i32, &payload, 1200, &mut p)
+    else {
+        panic!("no reply");
+    };
+    // status, handle, mapNum, message
+    assert_eq!(d.len(), 0x14);
+    let handle = u64::from_le_bytes(d[4..12].try_into().unwrap());
+    assert_eq!((d[0], d[12]), (0, 1));
+    p.sent.clear();
+    // Without a grab the attached handle gets nothing.
+    s.motion([10, 0, 0, 0, 0, 0], 1210, &mut p);
+    assert!(kinds(&mut p).iter().all(|k| k.0 == 0));
+    // With one it takes over while the process is in front...
+    call(&mut s, &mut p, Command::GrabSetType, handle, &[3], 1300);
+    s.motion([20, 0, 0, 0, 0, 0], 1310, &mut p);
+    assert!(kinds(&mut p).contains(&(1, kind::MOTION)));
+    // ...and not when another process is.
+    s.set_foreground(1, 1400, &mut p);
+    p.sent.clear();
+    s.motion([30, 0, 0, 0, 0, 0], 1410, &mut p);
+    assert_eq!(kinds(&mut p), []);
+    // An unknown grabber is refused.
+    let payload = rustmouse_spw_proto::command::handle_args(HandleWidth::Eight, 9, &[PID]);
+    let Some(Reply::Data(d)) =
+        s.request(Command::GrabAttachProcessId as i32, &payload, 1500, &mut p)
+    else {
+        panic!("no reply");
+    };
+    assert_eq!(d[..4], [2, 0, 0, 0]);
 }
 
 #[test]
