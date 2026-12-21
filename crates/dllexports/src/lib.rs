@@ -80,9 +80,10 @@ pub fn link() {
         let x86 = var("CARGO_CFG_TARGET_ARCH") == "x86";
         for e in list {
             let symbol = match e.kind {
-                _ if !x86 => e.name.clone(),
-                Kind::Stdcall(n) => format!("_{}@{n}", e.name),
-                Kind::Cdecl | Kind::Data => format!("_{}", e.name),
+                Kind::Stdcall(n) if x86 => format!("_{}@{n}", e.name),
+                // The linker adds the x86 underscore itself to names
+                // without an `@`.
+                _ => e.name.clone(),
             };
             let data = if e.kind == Kind::Data { ",DATA" } else { "" };
             println!(
