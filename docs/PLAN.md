@@ -123,4 +123,4 @@ Phases 1 and 2 are the critical path.
 - **SolidWorks add-in parity** is the largest single item. Its spec comes from RE of `TDxSW64.dll` behaviour plus the oracle.
 - **DFU brick risk.**
 - **Legal.** Reference and source usage per [REFERENCE-POLICY.md](REFERENCE-POLICY.md). Interoperability RE is permitted (EU Software Directive art. 6; US DMCA §1201(f)). Trademarks are used only descriptively. Check SDK licenses (Photoshop) before depending on any headers.
-- **Open questions**: listed in FINDINGS §5.4. Also: which clients read the `HKLM\SOFTWARE\3Dconnexion` keys; how 3DxService tells `3dxhid.sys` which profile to apply (what it adds is in FINDINGS §4.2); the callers of Mgl RPC and ProfileServer.
+- **Open questions**: listed in FINDINGS §5.4. Also: which clients read the `HKLM\SOFTWARE\3Dconnexion` keys; how 3DxService tells `3dxhid.sys` which profile to apply (what it adds is in FINDINGS §4.2); the callers of Mgl RPC. (ProfileServer's callers are only 3DxWare's own UI programs: FINDINGS §6.)

@@ -178,6 +178,11 @@ Still [unknown]: the 0x2B V3DKey struct and SetTarget's four u32s, and the serve
   - CLSID `{82C5AB54-C92C-4D52-AAC5-27E25E22604C}` "3Dconnexion 3D Mouse"
   - CLSID `{1A960ECE-0E57-4A68-B694-8373114F1FF4}` "TDxInfo Object"
   - AppID `{7858B9E0-5793-4BE4-9B53-661D922790D2}`
+- **3DxProfileServer.exe**: a COM `LocalServer32` (`-Embedding`) with type library "TDxProfileServerLib" (LIBID `{55D9E744-A279-4DF8-BA39-F67E9E846736}`, about 70 types).
+  - Coclasses include Manager, Profiles, Devices, RunningApps, Appcfgs, Translator and DeviceProfile, with collections and events (`ProfileChanged`).
+  - A scan of every file under 3DxWare 10.9.14 for its GUIDs and names (2026-12-21) finds these users only: 3DxSmartUi.exe (the settings UI), 3dxpiemenus.exe, 3DxVirtualLCD.exe, 3DxControls.dll (a .NET UI assembly, 1.0.26171.3006, SHA-256 `490d3107…6d79`, which uses Translator), 3DxService.exe (it only starts the server) and 3DxDiag.
+  - The SolidWorks, Viewer and other add-in folders and the client DLLs (siappdll, TDxNavLib, TDxInput, spwini) do not refer to it.
+  - So it is internal to 3DxWare's own UI, not a client API: no third-party app is known to use it.
 - SolidWorks add-in: CLSID `{7B9E5423-5CD9-401A-94A8-D87AF12415CE}` "TDxSW Class", AppID `{E1CFFED9-B7CA-440E-A89E-053765366479}`.
 
 ## 7. 3DxService internals [observed strings; grabs and banks decompiled]
