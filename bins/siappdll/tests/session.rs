@@ -33,6 +33,7 @@ impl Server {
             stock_message: false,
             idle_exit: None,
             hid: false,
+            foreground: None,
         };
         let (tx, rx) = std::sync::mpsc::channel();
         let thread = std::thread::spawn(move || {

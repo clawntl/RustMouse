@@ -194,6 +194,7 @@ fn start(prefix: &str, idle: Duration) -> (InputSender, std::thread::JoinHandle<
         stock_message: false,
         idle_exit: Some(idle),
         hid: false,
+        foreground: None,
     };
     let (tx, rx) = std::sync::mpsc::channel();
     let thread = std::thread::spawn(move || {

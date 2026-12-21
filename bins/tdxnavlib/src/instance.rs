@@ -21,7 +21,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::RegisterWindowMessageW;
 
 use crate::config;
 use crate::ffi::Accessor;
-use crate::siapp::{Connection, Event};
+use crate::siapp::{self, Connection, Event};
 use crate::window::Window;
 
 const ACTIVE_SET: &str = "commands.activeSet";
@@ -173,13 +173,13 @@ impl Instance {
             let Some(hwnd) = lock(&self.window).as_ref().map(Window::hwnd) else {
                 return;
             };
-            *device = Connection::open(&self.name, hwnd);
+            *device = siapp::open(&self.name, hwnd);
             let Some(d) = &*device else { return };
             if self.focused.load(Ordering::Relaxed) {
                 d.grab(true);
             }
             let settings = config::load(&self.name);
-            d.publish(settings);
+            siapp::publish(d, settings);
             // The app may have been here first.
             if let Some(Value::Str(set)) = lock(&self.values).get(ACTIVE_SET) {
                 d.activate_set(set);
@@ -247,11 +247,14 @@ impl Instance {
             Some(Event::Settings) => {
                 let settings = lock(&self.device)
                     .as_ref()
-                    .map(|d| d.settings(Settings::default()));
+                    .map(|d| siapp::settings(d, Settings::default()));
                 if let Some(s) = settings {
                     self.submit(Work::Settings(s));
                 }
             }
+            // A zero event is motion at rest; classic buttons are not used.
+            Some(Event::Zero(period)) => self.submit(Work::Device(Event::Motion([0; 6], period))),
+            Some(Event::Buttons { .. } | Event::DeviceChange) => {}
             Some(e) => self.submit(Work::Device(e)),
             None => {}
         }
@@ -360,7 +363,7 @@ impl Instance {
                 ("motion", Value::Bool(false)) => engine.stop(&mut app),
                 (name, value) => engine.notify(&mut app, name, value),
             },
-            Work::Device(Event::Motion(m)) => {
+            Work::Device(Event::Motion(m, _)) => {
                 // Another view of the app may have the device now.
                 if self.focused.load(Ordering::Relaxed) || m == [0; 6] {
                     engine.motion(&mut app, m, now);
@@ -371,7 +374,7 @@ impl Instance {
                     // It takes effect when siappdll reports it.
                     Some((name, value)) if pressed => {
                         if let Some(d) = &*lock(&self.device) {
-                            d.set_setting(name, &value);
+                            d.set_value(name, &value);
                         }
                     }
                     Some(_) => {}
@@ -392,7 +395,13 @@ impl Instance {
                 let id = if pressed { id } else { String::new() };
                 app.set("commands.activeCommand", Value::Str(id));
             }
-            Work::Device(Event::Reconnected | Event::Settings) => {}
+            Work::Device(
+                Event::Reconnected
+                | Event::Settings
+                | Event::Zero(_)
+                | Event::Buttons { .. }
+                | Event::DeviceChange,
+            ) => {}
         }
         let tick = engine.moving() && !self.app_timing();
         if tick != self.ticking.swap(tick, Ordering::AcqRel) && tick {

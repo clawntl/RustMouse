@@ -1,0 +1,7 @@
+# TDxInput.dll exports: ordinal name (x86 __stdcall argument bytes).
+# From the stock 3DxWinCore\Win64 and \Win32 TDxInput.dll 1.3.26171.3006
+# (SHA-256 d46e2f94…dce4bb and 8b6b70f2…b37e88).
+1 DllCanUnloadNow 0
+2 DllGetClassObject 12
+3 DllRegisterServer 0
+4 DllUnregisterServer 0

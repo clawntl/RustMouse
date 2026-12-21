@@ -66,6 +66,10 @@ pub struct Options {
     pub idle_exit: Option<Duration>,
     /// Read real devices.
     pub hid: bool,
+    /// Take this process as the one owning the foreground window, instead
+    /// of asking Windows: tests use it so that their clients get events
+    /// without taking the focus from the user.
+    pub foreground: Option<u32>,
 }
 
 impl Default for Options {
@@ -75,6 +79,7 @@ impl Default for Options {
             stock_message: false,
             idle_exit: Some(Duration::from_secs(60)),
             hid: true,
+            foreground: None,
         }
     }
 }
@@ -872,7 +877,10 @@ impl Service {
                 break;
             }
             // SAFETY: trivially safe.
-            let foreground = window_pid(unsafe { GetForegroundWindow() });
+            let foreground = self
+                .options
+                .foreground
+                .unwrap_or_else(|| window_pid(unsafe { GetForegroundWindow() }));
             self.server.set_foreground(foreground, now, p);
             if woken == WAIT_OBJECT_0 {
                 let server = &mut self.server;

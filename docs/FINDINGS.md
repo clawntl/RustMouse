@@ -174,7 +174,7 @@ Still [unknown]: the 0x2B V3DKey struct and SetTarget's four u32s, and the serve
   - RTTI value types: `navlib::matrix`, `point`, `vector`, `box`, `plane`, `frustum`, `cstr_t`, `string_t`, `imagearray_t`.
   - Internals: `CNavigationManagerImpl`, `CNavigationProperties`, `UpdateClientViewport`.
 - **spwini.dll**: 83 exports, including `UdInitGetHomeDirW` (imported by siappdll by ordinal: #2 and #49). All decoded in [spec/spwini.md](spec/spwini.md).
-- **TDxInput.dll**: COM in-proc. Its type library, registration and behaviour are in [spec/tdxinput.md](spec/tdxinput.md).
+- **TDxInput.dll**: COM in-proc. Its type library, registration and behaviour are in [spec/tdxinput.md](spec/tdxinput.md). Its internals are decoded there too (§4): the sensor and keyboard rules, `WriteActions`/`WriteImages` and when `ActionExecute` fires. So is the list of interfaces each object answers. All eight coclasses are creatable (flags `0x402` = `FCANCREATE | FAGGREGATABLE`). `IsConnected` is 1, not -1.
   - CLSID `{82C5AB54-C92C-4D52-AAC5-27E25E22604C}` "3Dconnexion 3D Mouse"
   - CLSID `{1A960ECE-0E57-4A68-B694-8373114F1FF4}` "TDxInfo Object"
   - AppID `{7858B9E0-5793-4BE4-9B53-661D922790D2}`

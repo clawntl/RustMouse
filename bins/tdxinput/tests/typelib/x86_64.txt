@@ -1,0 +1,219 @@
+library guid=7858B9E0-5793-4BE4-9B53-661D922790D2 lcid=0 syskind=3 version=1.0 flags=0x8 name=TDxInput doc="3Dconnexion TDxInput 1.0 Type Library" helpctx=0
+type ActionImage kind=5 guid=80215DFA-2B8E-4E4E-AAD5-AC2BE751B61B flags=0x402 version=1.0 align=8 size=8 vtbl=0 funcs=0 vars=0 impls=1 doc="ActionImage Class"
+ActionImage impl IActionImage flags=0x1
+type IActionImage kind=4 guid=E1A1F616-B5CB-4FD9-B9AF-33E5F7CCDB8D flags=0x1040 version=0.0 align=8 size=8 vtbl=56 funcs=18 vars=0 impls=1 doc="IActionImage Interface"
+IActionImage impl IDispatch flags=0x0
+IActionImage func memid=1610612736 name=QueryInterface invkind=1 funckind=4 callconv=4 vtbl=0 flags=0x1 ret=vt24 opt=0 doc="" params=[GUID* riid flags=0x1, vt24** ppvObj flags=0x2]
+IActionImage func memid=1610612737 name=AddRef invkind=1 funckind=4 callconv=4 vtbl=4 flags=0x1 ret=vt19 opt=0 doc="" params=[]
+IActionImage func memid=1610612738 name=Release invkind=1 funckind=4 callconv=4 vtbl=8 flags=0x1 ret=vt19 opt=0 doc="" params=[]
+IActionImage func memid=1610678272 name=GetTypeInfoCount invkind=1 funckind=4 callconv=4 vtbl=12 flags=0x1 ret=vt24 opt=0 doc="" params=[vt23* pctinfo flags=0x2]
+IActionImage func memid=1610678273 name=GetTypeInfo invkind=1 funckind=4 callconv=4 vtbl=16 flags=0x1 ret=vt24 opt=0 doc="" params=[vt23 itinfo flags=0x1, vt19 lcid flags=0x1, vt24** pptinfo flags=0x2]
+IActionImage func memid=1610678274 name=GetIDsOfNames invkind=1 funckind=4 callconv=4 vtbl=20 flags=0x1 ret=vt24 opt=0 doc="" params=[GUID* riid flags=0x1, vt16** rgszNames flags=0x1, vt23 cNames flags=0x1, vt19 lcid flags=0x1, vt3* rgdispid flags=0x2]
+IActionImage func memid=1610678275 name=Invoke invkind=1 funckind=4 callconv=4 vtbl=24 flags=0x1 ret=vt24 opt=0 doc="" params=[vt3 dispidMember flags=0x1, GUID* riid flags=0x1, vt19 lcid flags=0x1, vt18 wFlags flags=0x1, DISPPARAMS* pdispparams flags=0x1, vt12* pvarResult flags=0x2, EXCEPINFO* pexcepinfo flags=0x2, vt23* puArgErr flags=0x2]
+IActionImage func memid=1 name=Id invkind=2 funckind=4 callconv=4 vtbl=56 flags=0x0 ret=vt8 opt=0 doc="String identifier for the action image. Matches the corresponding action identifier." params=[]
+IActionImage func memid=1 name=Id invkind=4 funckind=4 callconv=4 vtbl=64 flags=0x0 ret=vt24 opt=0 doc="String identifier for the action image. Matches the corresponding action identifier." params=[vt8  flags=0x1]
+IActionImage func memid=2 name=Type invkind=2 funckind=4 callconv=4 vtbl=72 flags=0x0 ret=vt3 opt=0 doc="Type of action image: 1 file, 2 resource, 3 data." params=[]
+IActionImage func memid=3 name=FilePath invkind=2 funckind=4 callconv=4 vtbl=80 flags=0x0 ret=vt8 opt=0 doc="Full path to file with image." params=[]
+IActionImage func memid=4 name=Index invkind=2 funckind=4 callconv=4 vtbl=88 flags=0x0 ret=vt3 opt=0 doc="Index in a multi-image bitmap." params=[]
+IActionImage func memid=5 name=ResourceId invkind=2 funckind=4 callconv=4 vtbl=96 flags=0x0 ret=vt8 opt=0 doc="Resource identifier in a unmanaged assembly file." params=[]
+IActionImage func memid=6 name=ResourceType invkind=2 funckind=4 callconv=4 vtbl=104 flags=0x0 ret=vt8 opt=0 doc="Resource type in a  unmanaged assembly file." params=[]
+IActionImage func memid=7 name=ImageArray invkind=2 funckind=4 callconv=4 vtbl=112 flags=0x0 ret=vt12 opt=0 doc="Byte array with raw image data." params=[]
+IActionImage func memid=8 name=SetImageFile invkind=1 funckind=4 callconv=4 vtbl=120 flags=0x0 ret=vt24 opt=0 doc="Reference action image in image file." params=[vt8 fileName flags=0x1, vt3 Index flags=0x1]
+IActionImage func memid=9 name=SetImageResource invkind=1 funckind=4 callconv=4 vtbl=128 flags=0x0 ret=vt24 opt=0 doc="Reference action image in a unmanaged assembly file." params=[vt8 fileName flags=0x1, vt8 resId flags=0x1, vt8 resType flags=0x1, vt3 Index flags=0x1]
+IActionImage func memid=10 name=SetImageData invkind=1 funckind=4 callconv=4 vtbl=136 flags=0x0 ret=vt24 opt=0 doc="Export action image in a byte array." params=[vt12 ImageArray flags=0x1, vt3 Index flags=0x1]
+IActionImage vtable kind=3 vtbl=144 funcs=11
+IActionImage(vtable) func memid=1 name=Id invkind=2 funckind=1 callconv=4 vtbl=56 flags=0x0 ret=vt25 opt=0 doc="String identifier for the action image. Matches the corresponding action identifier." params=[vt8* pVal flags=0xa]
+IActionImage(vtable) func memid=1 name=Id invkind=4 funckind=1 callconv=4 vtbl=64 flags=0x0 ret=vt25 opt=0 doc="String identifier for the action image. Matches the corresponding action identifier." params=[vt8 pVal flags=0x1]
+IActionImage(vtable) func memid=2 name=Type invkind=2 funckind=1 callconv=4 vtbl=72 flags=0x0 ret=vt25 opt=0 doc="Type of action image: 1 file, 2 resource, 3 data." params=[vt3* pVal flags=0xa]
+IActionImage(vtable) func memid=3 name=FilePath invkind=2 funckind=1 callconv=4 vtbl=80 flags=0x0 ret=vt25 opt=0 doc="Full path to file with image." params=[vt8* pVal flags=0xa]
+IActionImage(vtable) func memid=4 name=Index invkind=2 funckind=1 callconv=4 vtbl=88 flags=0x0 ret=vt25 opt=0 doc="Index in a multi-image bitmap." params=[vt3* pVal flags=0xa]
+IActionImage(vtable) func memid=5 name=ResourceId invkind=2 funckind=1 callconv=4 vtbl=96 flags=0x0 ret=vt25 opt=0 doc="Resource identifier in a unmanaged assembly file." params=[vt8* pVal flags=0xa]
+IActionImage(vtable) func memid=6 name=ResourceType invkind=2 funckind=1 callconv=4 vtbl=104 flags=0x0 ret=vt25 opt=0 doc="Resource type in a  unmanaged assembly file." params=[vt8* pVal flags=0xa]
+IActionImage(vtable) func memid=7 name=ImageArray invkind=2 funckind=1 callconv=4 vtbl=112 flags=0x0 ret=vt25 opt=0 doc="Byte array with raw image data." params=[vt12* pVal flags=0xa]
+IActionImage(vtable) func memid=8 name=SetImageFile invkind=1 funckind=1 callconv=4 vtbl=120 flags=0x0 ret=vt25 opt=0 doc="Reference action image in image file." params=[vt8 fileName flags=0x1, vt3 Index flags=0x1]
+IActionImage(vtable) func memid=9 name=SetImageResource invkind=1 funckind=1 callconv=4 vtbl=128 flags=0x0 ret=vt25 opt=0 doc="Reference action image in a unmanaged assembly file." params=[vt8 fileName flags=0x1, vt8 resId flags=0x1, vt8 resType flags=0x1, vt3 Index flags=0x1]
+IActionImage(vtable) func memid=10 name=SetImageData invkind=1 funckind=1 callconv=4 vtbl=136 flags=0x0 ret=vt25 opt=0 doc="Export action image in a byte array." params=[vt12 ImageArray flags=0x1, vt3 Index flags=0x1]
+type ActionNode kind=5 guid=82361188-13A6-4A86-B5A5-E69C44234B28 flags=0x402 version=1.0 align=8 size=8 vtbl=0 funcs=0 vars=0 impls=1 doc="ActionNode Class"
+ActionNode impl IActionNode flags=0x1
+type IActionNode kind=4 guid=D4C8448B-8C99-4512-B8E9-CD0C3A5967BC flags=0x1040 version=0.0 align=8 size=8 vtbl=56 funcs=13 vars=0 impls=1 doc="IActionNode Interface"
+IActionNode impl IDispatch flags=0x0
+IActionNode func memid=1610612736 name=QueryInterface invkind=1 funckind=4 callconv=4 vtbl=0 flags=0x1 ret=vt24 opt=0 doc="" params=[GUID* riid flags=0x1, vt24** ppvObj flags=0x2]
+IActionNode func memid=1610612737 name=AddRef invkind=1 funckind=4 callconv=4 vtbl=4 flags=0x1 ret=vt19 opt=0 doc="" params=[]
+IActionNode func memid=1610612738 name=Release invkind=1 funckind=4 callconv=4 vtbl=8 flags=0x1 ret=vt19 opt=0 doc="" params=[]
+IActionNode func memid=1610678272 name=GetTypeInfoCount invkind=1 funckind=4 callconv=4 vtbl=12 flags=0x1 ret=vt24 opt=0 doc="" params=[vt23* pctinfo flags=0x2]
+IActionNode func memid=1610678273 name=GetTypeInfo invkind=1 funckind=4 callconv=4 vtbl=16 flags=0x1 ret=vt24 opt=0 doc="" params=[vt23 itinfo flags=0x1, vt19 lcid flags=0x1, vt24** pptinfo flags=0x2]
+IActionNode func memid=1610678274 name=GetIDsOfNames invkind=1 funckind=4 callconv=4 vtbl=20 flags=0x1 ret=vt24 opt=0 doc="" params=[GUID* riid flags=0x1, vt16** rgszNames flags=0x1, vt23 cNames flags=0x1, vt19 lcid flags=0x1, vt3* rgdispid flags=0x2]
+IActionNode func memid=1610678275 name=Invoke invkind=1 funckind=4 callconv=4 vtbl=24 flags=0x1 ret=vt24 opt=0 doc="" params=[vt3 dispidMember flags=0x1, GUID* riid flags=0x1, vt19 lcid flags=0x1, vt18 wFlags flags=0x1, DISPPARAMS* pdispparams flags=0x1, vt12* pvarResult flags=0x2, EXCEPINFO* pexcepinfo flags=0x2, vt23* puArgErr flags=0x2]
+IActionNode func memid=1 name=Id invkind=2 funckind=4 callconv=4 vtbl=56 flags=0x0 ret=vt8 opt=0 doc="Action string identifier" params=[]
+IActionNode func memid=1 name=Id invkind=4 funckind=4 callconv=4 vtbl=64 flags=0x0 ret=vt24 opt=0 doc="Action string identifier" params=[vt8  flags=0x1]
+IActionNode func memid=2 name=Label invkind=2 funckind=4 callconv=4 vtbl=72 flags=0x0 ret=vt8 opt=0 doc="Name of action" params=[]
+IActionNode func memid=2 name=Label invkind=4 funckind=4 callconv=4 vtbl=80 flags=0x0 ret=vt24 opt=0 doc="Name of action" params=[vt8  flags=0x1]
+IActionNode func memid=3 name=Description invkind=2 funckind=4 callconv=4 vtbl=88 flags=0x0 ret=vt8 opt=0 doc="Description of action" params=[]
+IActionNode func memid=3 name=Description invkind=4 funckind=4 callconv=4 vtbl=96 flags=0x0 ret=vt24 opt=0 doc="Description of action" params=[vt8  flags=0x1]
+IActionNode vtable kind=3 vtbl=104 funcs=6
+IActionNode(vtable) func memid=1 name=Id invkind=2 funckind=1 callconv=4 vtbl=56 flags=0x0 ret=vt25 opt=0 doc="Action string identifier" params=[vt8* pVal flags=0xa]
+IActionNode(vtable) func memid=1 name=Id invkind=4 funckind=1 callconv=4 vtbl=64 flags=0x0 ret=vt25 opt=0 doc="Action string identifier" params=[vt8 pVal flags=0x1]
+IActionNode(vtable) func memid=2 name=Label invkind=2 funckind=1 callconv=4 vtbl=72 flags=0x0 ret=vt25 opt=0 doc="Name of action" params=[vt8* pVal flags=0xa]
+IActionNode(vtable) func memid=2 name=Label invkind=4 funckind=1 callconv=4 vtbl=80 flags=0x0 ret=vt25 opt=0 doc="Name of action" params=[vt8 pVal flags=0x1]
+IActionNode(vtable) func memid=3 name=Description invkind=2 funckind=1 callconv=4 vtbl=88 flags=0x0 ret=vt25 opt=0 doc="Description of action" params=[vt8* pVal flags=0xa]
+IActionNode(vtable) func memid=3 name=Description invkind=4 funckind=1 callconv=4 vtbl=96 flags=0x0 ret=vt25 opt=0 doc="Description of action" params=[vt8 pVal flags=0x1]
+type AngleAxis kind=5 guid=512A6C3E-3010-401B-8623-E413E2ACC138 flags=0x402 version=1.0 align=8 size=8 vtbl=0 funcs=0 vars=0 impls=1 doc="AngleAxis Class"
+AngleAxis impl IAngleAxis flags=0x1
+type IAngleAxis kind=4 guid=1EF2BAFF-54E9-4706-9F61-078F7134FD35 flags=0x1040 version=0.0 align=8 size=8 vtbl=56 funcs=15 vars=0 impls=1 doc="IAngleAxis Interface"
+IAngleAxis impl IDispatch flags=0x0
+IAngleAxis func memid=1610612736 name=QueryInterface invkind=1 funckind=4 callconv=4 vtbl=0 flags=0x1 ret=vt24 opt=0 doc="" params=[GUID* riid flags=0x1, vt24** ppvObj flags=0x2]
+IAngleAxis func memid=1610612737 name=AddRef invkind=1 funckind=4 callconv=4 vtbl=4 flags=0x1 ret=vt19 opt=0 doc="" params=[]
+IAngleAxis func memid=1610612738 name=Release invkind=1 funckind=4 callconv=4 vtbl=8 flags=0x1 ret=vt19 opt=0 doc="" params=[]
+IAngleAxis func memid=1610678272 name=GetTypeInfoCount invkind=1 funckind=4 callconv=4 vtbl=12 flags=0x1 ret=vt24 opt=0 doc="" params=[vt23* pctinfo flags=0x2]
+IAngleAxis func memid=1610678273 name=GetTypeInfo invkind=1 funckind=4 callconv=4 vtbl=16 flags=0x1 ret=vt24 opt=0 doc="" params=[vt23 itinfo flags=0x1, vt19 lcid flags=0x1, vt24** pptinfo flags=0x2]
+IAngleAxis func memid=1610678274 name=GetIDsOfNames invkind=1 funckind=4 callconv=4 vtbl=20 flags=0x1 ret=vt24 opt=0 doc="" params=[GUID* riid flags=0x1, vt16** rgszNames flags=0x1, vt23 cNames flags=0x1, vt19 lcid flags=0x1, vt3* rgdispid flags=0x2]
+IAngleAxis func memid=1610678275 name=Invoke invkind=1 funckind=4 callconv=4 vtbl=24 flags=0x1 ret=vt24 opt=0 doc="" params=[vt3 dispidMember flags=0x1, GUID* riid flags=0x1, vt19 lcid flags=0x1, vt18 wFlags flags=0x1, DISPPARAMS* pdispparams flags=0x1, vt12* pvarResult flags=0x2, EXCEPINFO* pexcepinfo flags=0x2, vt23* puArgErr flags=0x2]
+IAngleAxis func memid=1 name=X invkind=2 funckind=4 callconv=4 vtbl=56 flags=0x0 ret=vt5 opt=0 doc=" x axis" params=[]
+IAngleAxis func memid=1 name=X invkind=4 funckind=4 callconv=4 vtbl=64 flags=0x0 ret=vt24 opt=0 doc=" x axis" params=[vt5  flags=0x1]
+IAngleAxis func memid=2 name=Y invkind=2 funckind=4 callconv=4 vtbl=72 flags=0x0 ret=vt5 opt=0 doc=" y axis" params=[]
+IAngleAxis func memid=2 name=Y invkind=4 funckind=4 callconv=4 vtbl=80 flags=0x0 ret=vt24 opt=0 doc=" y axis" params=[vt5  flags=0x1]
+IAngleAxis func memid=3 name=Z invkind=2 funckind=4 callconv=4 vtbl=88 flags=0x0 ret=vt5 opt=0 doc=" z axis" params=[]
+IAngleAxis func memid=3 name=Z invkind=4 funckind=4 callconv=4 vtbl=96 flags=0x0 ret=vt24 opt=0 doc=" z axis" params=[vt5  flags=0x1]
+IAngleAxis func memid=4 name=Angle invkind=2 funckind=4 callconv=4 vtbl=104 flags=0x0 ret=vt5 opt=0 doc=" rotation angle around the unit vector [X,Y,Z]" params=[]
+IAngleAxis func memid=4 name=Angle invkind=4 funckind=4 callconv=4 vtbl=112 flags=0x0 ret=vt24 opt=0 doc=" rotation angle around the unit vector [X,Y,Z]" params=[vt5  flags=0x1]
+IAngleAxis vtable kind=3 vtbl=120 funcs=8
+IAngleAxis(vtable) func memid=1 name=X invkind=2 funckind=1 callconv=4 vtbl=56 flags=0x0 ret=vt25 opt=0 doc=" x axis" params=[vt5* pVal flags=0xa]
+IAngleAxis(vtable) func memid=1 name=X invkind=4 funckind=1 callconv=4 vtbl=64 flags=0x0 ret=vt25 opt=0 doc=" x axis" params=[vt5 pVal flags=0x1]
+IAngleAxis(vtable) func memid=2 name=Y invkind=2 funckind=1 callconv=4 vtbl=72 flags=0x0 ret=vt25 opt=0 doc=" y axis" params=[vt5* pVal flags=0xa]
+IAngleAxis(vtable) func memid=2 name=Y invkind=4 funckind=1 callconv=4 vtbl=80 flags=0x0 ret=vt25 opt=0 doc=" y axis" params=[vt5 pVal flags=0x1]
+IAngleAxis(vtable) func memid=3 name=Z invkind=2 funckind=1 callconv=4 vtbl=88 flags=0x0 ret=vt25 opt=0 doc=" z axis" params=[vt5* pVal flags=0xa]
+IAngleAxis(vtable) func memid=3 name=Z invkind=4 funckind=1 callconv=4 vtbl=96 flags=0x0 ret=vt25 opt=0 doc=" z axis" params=[vt5 pVal flags=0x1]
+IAngleAxis(vtable) func memid=4 name=Angle invkind=2 funckind=1 callconv=4 vtbl=104 flags=0x0 ret=vt25 opt=0 doc=" rotation angle around the unit vector [X,Y,Z]" params=[vt5* pVal flags=0xa]
+IAngleAxis(vtable) func memid=4 name=Angle invkind=4 funckind=1 callconv=4 vtbl=112 flags=0x0 ret=vt25 opt=0 doc=" rotation angle around the unit vector [X,Y,Z]" params=[vt5 pVal flags=0x1]
+type Vector3D kind=5 guid=740A7479-C7C1-44DA-8A84-B5DE63C78B32 flags=0x402 version=1.0 align=8 size=8 vtbl=0 funcs=0 vars=0 impls=1 doc="Vector3D Class"
+Vector3D impl IVector3D flags=0x1
+type IVector3D kind=4 guid=8C2AA71D-2B23-43F5-A6ED-4DF57E9CD8D5 flags=0x1040 version=0.0 align=8 size=8 vtbl=56 funcs=15 vars=0 impls=1 doc="IVector3D Interface"
+IVector3D impl IDispatch flags=0x0
+IVector3D func memid=1610612736 name=QueryInterface invkind=1 funckind=4 callconv=4 vtbl=0 flags=0x1 ret=vt24 opt=0 doc="" params=[GUID* riid flags=0x1, vt24** ppvObj flags=0x2]
+IVector3D func memid=1610612737 name=AddRef invkind=1 funckind=4 callconv=4 vtbl=4 flags=0x1 ret=vt19 opt=0 doc="" params=[]
+IVector3D func memid=1610612738 name=Release invkind=1 funckind=4 callconv=4 vtbl=8 flags=0x1 ret=vt19 opt=0 doc="" params=[]
+IVector3D func memid=1610678272 name=GetTypeInfoCount invkind=1 funckind=4 callconv=4 vtbl=12 flags=0x1 ret=vt24 opt=0 doc="" params=[vt23* pctinfo flags=0x2]
+IVector3D func memid=1610678273 name=GetTypeInfo invkind=1 funckind=4 callconv=4 vtbl=16 flags=0x1 ret=vt24 opt=0 doc="" params=[vt23 itinfo flags=0x1, vt19 lcid flags=0x1, vt24** pptinfo flags=0x2]
+IVector3D func memid=1610678274 name=GetIDsOfNames invkind=1 funckind=4 callconv=4 vtbl=20 flags=0x1 ret=vt24 opt=0 doc="" params=[GUID* riid flags=0x1, vt16** rgszNames flags=0x1, vt23 cNames flags=0x1, vt19 lcid flags=0x1, vt3* rgdispid flags=0x2]
+IVector3D func memid=1610678275 name=Invoke invkind=1 funckind=4 callconv=4 vtbl=24 flags=0x1 ret=vt24 opt=0 doc="" params=[vt3 dispidMember flags=0x1, GUID* riid flags=0x1, vt19 lcid flags=0x1, vt18 wFlags flags=0x1, DISPPARAMS* pdispparams flags=0x1, vt12* pvarResult flags=0x2, EXCEPINFO* pexcepinfo flags=0x2, vt23* puArgErr flags=0x2]
+IVector3D func memid=1 name=X invkind=2 funckind=4 callconv=4 vtbl=56 flags=0x0 ret=vt5 opt=0 doc=" x value" params=[]
+IVector3D func memid=1 name=X invkind=4 funckind=4 callconv=4 vtbl=64 flags=0x0 ret=vt24 opt=0 doc=" x value" params=[vt5  flags=0x1]
+IVector3D func memid=2 name=Y invkind=2 funckind=4 callconv=4 vtbl=72 flags=0x0 ret=vt5 opt=0 doc=" y value" params=[]
+IVector3D func memid=2 name=Y invkind=4 funckind=4 callconv=4 vtbl=80 flags=0x0 ret=vt24 opt=0 doc=" y value" params=[vt5  flags=0x1]
+IVector3D func memid=3 name=Z invkind=2 funckind=4 callconv=4 vtbl=88 flags=0x0 ret=vt5 opt=0 doc=" z value" params=[]
+IVector3D func memid=3 name=Z invkind=4 funckind=4 callconv=4 vtbl=96 flags=0x0 ret=vt24 opt=0 doc=" z value" params=[vt5  flags=0x1]
+IVector3D func memid=4 name=Length invkind=2 funckind=4 callconv=4 vtbl=104 flags=0x0 ret=vt5 opt=0 doc="property Length" params=[]
+IVector3D func memid=4 name=Length invkind=4 funckind=4 callconv=4 vtbl=112 flags=0x0 ret=vt24 opt=0 doc="property Length" params=[vt5  flags=0x1]
+IVector3D vtable kind=3 vtbl=120 funcs=8
+IVector3D(vtable) func memid=1 name=X invkind=2 funckind=1 callconv=4 vtbl=56 flags=0x0 ret=vt25 opt=0 doc=" x value" params=[vt5* pVal flags=0xa]
+IVector3D(vtable) func memid=1 name=X invkind=4 funckind=1 callconv=4 vtbl=64 flags=0x0 ret=vt25 opt=0 doc=" x value" params=[vt5 pVal flags=0x1]
+IVector3D(vtable) func memid=2 name=Y invkind=2 funckind=1 callconv=4 vtbl=72 flags=0x0 ret=vt25 opt=0 doc=" y value" params=[vt5* pVal flags=0xa]
+IVector3D(vtable) func memid=2 name=Y invkind=4 funckind=1 callconv=4 vtbl=80 flags=0x0 ret=vt25 opt=0 doc=" y value" params=[vt5 pVal flags=0x1]
+IVector3D(vtable) func memid=3 name=Z invkind=2 funckind=1 callconv=4 vtbl=88 flags=0x0 ret=vt25 opt=0 doc=" z value" params=[vt5* pVal flags=0xa]
+IVector3D(vtable) func memid=3 name=Z invkind=4 funckind=1 callconv=4 vtbl=96 flags=0x0 ret=vt25 opt=0 doc=" z value" params=[vt5 pVal flags=0x1]
+IVector3D(vtable) func memid=4 name=Length invkind=2 funckind=1 callconv=4 vtbl=104 flags=0x0 ret=vt25 opt=0 doc="property Length" params=[vt5* pVal flags=0xa]
+IVector3D(vtable) func memid=4 name=Length invkind=4 funckind=1 callconv=4 vtbl=112 flags=0x0 ret=vt25 opt=0 doc="property Length" params=[vt5 pVal flags=0x1]
+type _ISensorEvents kind=4 guid=E6929A4A-6F41-46C6-9252-A8CC53472CB1 flags=0x1000 version=0.0 align=4 size=8 vtbl=56 funcs=1 vars=0 impls=1 doc="_ISensorEvents Interface"
+_ISensorEvents impl IDispatch flags=0x0
+_ISensorEvents func memid=1 name=SensorInput invkind=1 funckind=4 callconv=4 vtbl=0 flags=0x0 ret=vt25 opt=0 doc="method SensorInput is fired when new input data is available" params=[]
+type Sensor kind=5 guid=85004B00-1AA7-4777-B1CE-8427301B942D flags=0x402 version=1.0 align=8 size=8 vtbl=0 funcs=0 vars=0 impls=2 doc="Sensor Class"
+Sensor impl ISensor flags=0x1
+Sensor impl _ISensorEvents flags=0x3
+type ISensor kind=4 guid=F3A6775E-6FA1-4829-BF32-5B045C29078F flags=0x1040 version=0.0 align=8 size=8 vtbl=56 funcs=11 vars=0 impls=1 doc="ISensor Interface"
+ISensor impl IDispatch flags=0x0
+ISensor func memid=1610612736 name=QueryInterface invkind=1 funckind=4 callconv=4 vtbl=0 flags=0x1 ret=vt24 opt=0 doc="" params=[GUID* riid flags=0x1, vt24** ppvObj flags=0x2]
+ISensor func memid=1610612737 name=AddRef invkind=1 funckind=4 callconv=4 vtbl=4 flags=0x1 ret=vt19 opt=0 doc="" params=[]
+ISensor func memid=1610612738 name=Release invkind=1 funckind=4 callconv=4 vtbl=8 flags=0x1 ret=vt19 opt=0 doc="" params=[]
+ISensor func memid=1610678272 name=GetTypeInfoCount invkind=1 funckind=4 callconv=4 vtbl=12 flags=0x1 ret=vt24 opt=0 doc="" params=[vt23* pctinfo flags=0x2]
+ISensor func memid=1610678273 name=GetTypeInfo invkind=1 funckind=4 callconv=4 vtbl=16 flags=0x1 ret=vt24 opt=0 doc="" params=[vt23 itinfo flags=0x1, vt19 lcid flags=0x1, vt24** pptinfo flags=0x2]
+ISensor func memid=1610678274 name=GetIDsOfNames invkind=1 funckind=4 callconv=4 vtbl=20 flags=0x1 ret=vt24 opt=0 doc="" params=[GUID* riid flags=0x1, vt16** rgszNames flags=0x1, vt23 cNames flags=0x1, vt19 lcid flags=0x1, vt3* rgdispid flags=0x2]
+ISensor func memid=1610678275 name=Invoke invkind=1 funckind=4 callconv=4 vtbl=24 flags=0x1 ret=vt24 opt=0 doc="" params=[vt3 dispidMember flags=0x1, GUID* riid flags=0x1, vt19 lcid flags=0x1, vt18 wFlags flags=0x1, DISPPARAMS* pdispparams flags=0x1, vt12* pvarResult flags=0x2, EXCEPINFO* pexcepinfo flags=0x2, vt23* puArgErr flags=0x2]
+ISensor func memid=1 name=Translation invkind=2 funckind=4 callconv=4 vtbl=56 flags=0x0 ret=IVector3D* opt=0 doc="translation vector" params=[]
+ISensor func memid=2 name=Rotation invkind=2 funckind=4 callconv=4 vtbl=64 flags=0x0 ret=IAngleAxis* opt=0 doc="rotation angle axis" params=[]
+ISensor func memid=3 name=Device invkind=2 funckind=4 callconv=4 vtbl=72 flags=0x0 ret=vt9 opt=0 doc="the parent device" params=[]
+ISensor func memid=4 name=Period invkind=2 funckind=4 callconv=4 vtbl=80 flags=0x0 ret=vt5 opt=0 doc="normalized event period in ms" params=[]
+ISensor vtable kind=3 vtbl=88 funcs=4
+ISensor(vtable) func memid=1 name=Translation invkind=2 funckind=1 callconv=4 vtbl=56 flags=0x0 ret=vt25 opt=0 doc="translation vector" params=[IVector3D** pVal flags=0xa]
+ISensor(vtable) func memid=2 name=Rotation invkind=2 funckind=1 callconv=4 vtbl=64 flags=0x0 ret=vt25 opt=0 doc="rotation angle axis" params=[IAngleAxis** pVal flags=0xa]
+ISensor(vtable) func memid=3 name=Device invkind=2 funckind=1 callconv=4 vtbl=72 flags=0x0 ret=vt25 opt=0 doc="the parent device" params=[vt9* pVal flags=0xa]
+ISensor(vtable) func memid=4 name=Period invkind=2 funckind=1 callconv=4 vtbl=80 flags=0x0 ret=vt25 opt=0 doc="normalized event period in ms" params=[vt5* pVal flags=0xa]
+type _IKeyboardEvents kind=4 guid=6B6BB0A8-4491-40CF-B1A9-C15A801FE151 flags=0x1000 version=0.0 align=4 size=8 vtbl=56 funcs=2 vars=0 impls=1 doc="_IKeyboardEvents Interface"
+_IKeyboardEvents impl IDispatch flags=0x0
+_IKeyboardEvents func memid=1 name=KeyDown invkind=1 funckind=4 callconv=4 vtbl=0 flags=0x0 ret=vt25 opt=0 doc="method KeyDown is fired when a button is pressed" params=[vt22 keyCode flags=0x1]
+_IKeyboardEvents func memid=2 name=KeyUp invkind=1 funckind=4 callconv=4 vtbl=0 flags=0x0 ret=vt25 opt=0 doc="method KeyUp is fired when a button is released" params=[vt22 keyCode flags=0x1]
+type Keyboard kind=5 guid=25BBE090-583A-4903-A61B-D0EC629AC4EC flags=0x402 version=1.0 align=8 size=8 vtbl=0 funcs=0 vars=0 impls=2 doc="Keyboard Class"
+Keyboard impl IKeyboard flags=0x1
+Keyboard impl _IKeyboardEvents flags=0x3
+type IKeyboard kind=4 guid=D6F968E7-2993-48D7-AF24-8B602D925B2C flags=0x1040 version=0.0 align=8 size=8 vtbl=56 funcs=14 vars=0 impls=1 doc="IKeyboard Interface"
+IKeyboard impl IDispatch flags=0x0
+IKeyboard func memid=1610612736 name=QueryInterface invkind=1 funckind=4 callconv=4 vtbl=0 flags=0x1 ret=vt24 opt=0 doc="" params=[GUID* riid flags=0x1, vt24** ppvObj flags=0x2]
+IKeyboard func memid=1610612737 name=AddRef invkind=1 funckind=4 callconv=4 vtbl=4 flags=0x1 ret=vt19 opt=0 doc="" params=[]
+IKeyboard func memid=1610612738 name=Release invkind=1 funckind=4 callconv=4 vtbl=8 flags=0x1 ret=vt19 opt=0 doc="" params=[]
+IKeyboard func memid=1610678272 name=GetTypeInfoCount invkind=1 funckind=4 callconv=4 vtbl=12 flags=0x1 ret=vt24 opt=0 doc="" params=[vt23* pctinfo flags=0x2]
+IKeyboard func memid=1610678273 name=GetTypeInfo invkind=1 funckind=4 callconv=4 vtbl=16 flags=0x1 ret=vt24 opt=0 doc="" params=[vt23 itinfo flags=0x1, vt19 lcid flags=0x1, vt24** pptinfo flags=0x2]
+IKeyboard func memid=1610678274 name=GetIDsOfNames invkind=1 funckind=4 callconv=4 vtbl=20 flags=0x1 ret=vt24 opt=0 doc="" params=[GUID* riid flags=0x1, vt16** rgszNames flags=0x1, vt23 cNames flags=0x1, vt19 lcid flags=0x1, vt3* rgdispid flags=0x2]
+IKeyboard func memid=1610678275 name=Invoke invkind=1 funckind=4 callconv=4 vtbl=24 flags=0x1 ret=vt24 opt=0 doc="" params=[vt3 dispidMember flags=0x1, GUID* riid flags=0x1, vt19 lcid flags=0x1, vt18 wFlags flags=0x1, DISPPARAMS* pdispparams flags=0x1, vt12* pvarResult flags=0x2, EXCEPINFO* pexcepinfo flags=0x2, vt23* puArgErr flags=0x2]
+IKeyboard func memid=1 name=Keys invkind=2 funckind=4 callconv=4 vtbl=56 flags=0x0 ret=vt3 opt=0 doc="the number of keys on the keyboard" params=[]
+IKeyboard func memid=2 name=ProgrammableKeys invkind=2 funckind=4 callconv=4 vtbl=64 flags=0x0 ret=vt3 opt=0 doc="the number of keys that can be reprogrammed" params=[]
+IKeyboard func memid=3 name=GetKeyLabel invkind=1 funckind=4 callconv=4 vtbl=72 flags=0x0 ret=vt8 opt=0 doc="the key label" params=[vt3 key flags=0x1]
+IKeyboard func memid=4 name=GetKeyName invkind=1 funckind=4 callconv=4 vtbl=80 flags=0x0 ret=vt8 opt=0 doc="the key name" params=[vt3 key flags=0x1]
+IKeyboard func memid=5 name=Device invkind=2 funckind=4 callconv=4 vtbl=88 flags=0x0 ret=vt9 opt=0 doc="the parent device" params=[]
+IKeyboard func memid=6 name=IsKeyDown invkind=1 funckind=4 callconv=4 vtbl=96 flags=0x0 ret=vt11 opt=0 doc="returns whether the key is pressed" params=[vt3 key flags=0x1]
+IKeyboard func memid=7 name=IsKeyUp invkind=1 funckind=4 callconv=4 vtbl=104 flags=0x0 ret=vt11 opt=0 doc="returns up state of the key" params=[vt3 key flags=0x1]
+IKeyboard vtable kind=3 vtbl=112 funcs=7
+IKeyboard(vtable) func memid=1 name=Keys invkind=2 funckind=1 callconv=4 vtbl=56 flags=0x0 ret=vt25 opt=0 doc="the number of keys on the keyboard" params=[vt3* pVal flags=0xa]
+IKeyboard(vtable) func memid=2 name=ProgrammableKeys invkind=2 funckind=1 callconv=4 vtbl=64 flags=0x0 ret=vt25 opt=0 doc="the number of keys that can be reprogrammed" params=[vt3* pVal flags=0xa]
+IKeyboard(vtable) func memid=3 name=GetKeyLabel invkind=1 funckind=1 callconv=4 vtbl=72 flags=0x0 ret=vt25 opt=0 doc="the key label" params=[vt3 key flags=0x1, vt8* Label flags=0xa]
+IKeyboard(vtable) func memid=4 name=GetKeyName invkind=1 funckind=1 callconv=4 vtbl=80 flags=0x0 ret=vt25 opt=0 doc="the key name" params=[vt3 key flags=0x1, vt8* name flags=0xa]
+IKeyboard(vtable) func memid=5 name=Device invkind=2 funckind=1 callconv=4 vtbl=88 flags=0x0 ret=vt25 opt=0 doc="the parent device" params=[vt9* pVal flags=0xa]
+IKeyboard(vtable) func memid=6 name=IsKeyDown invkind=1 funckind=1 callconv=4 vtbl=96 flags=0x0 ret=vt25 opt=0 doc="returns whether the key is pressed" params=[vt3 key flags=0x1, vt11* isDown flags=0xa]
+IKeyboard(vtable) func memid=7 name=IsKeyUp invkind=1 funckind=1 callconv=4 vtbl=104 flags=0x0 ret=vt25 opt=0 doc="returns up state of the key" params=[vt3 key flags=0x1, vt11* isUp flags=0xa]
+type _ISimpleDeviceEvents kind=4 guid=8FE3A216-E235-49A6-9136-F9D81FDADEF5 flags=0x1000 version=0.0 align=4 size=8 vtbl=56 funcs=2 vars=0 impls=1 doc="_ISimpleDeviceEvents Interface"
+_ISimpleDeviceEvents impl IDispatch flags=0x0
+_ISimpleDeviceEvents func memid=1 name=DeviceChange invkind=1 funckind=4 callconv=4 vtbl=0 flags=0x0 ret=vt25 opt=0 doc="method DeviceChange is fired when the input device has changed" params=[vt3 reserved flags=0x1]
+_ISimpleDeviceEvents func memid=2 name=ActionExecute invkind=1 funckind=4 callconv=4 vtbl=0 flags=0x0 ret=vt25 opt=0 doc="method ActionExecute is fired when the an application action is to be executed" params=[vt8 Id flags=0x1, vt11 pressed flags=0x1]
+type Device kind=5 guid=82C5AB54-C92C-4D52-AAC5-27E25E22604C flags=0x2 version=1.0 align=8 size=8 vtbl=0 funcs=0 vars=0 impls=2 doc="Device Class"
+Device impl ISimpleDevice flags=0x1
+Device impl _ISimpleDeviceEvents flags=0x3
+type ISimpleDevice kind=4 guid=CB3BF65E-0816-482A-BB11-64AF1E837812 flags=0x1040 version=0.0 align=8 size=8 vtbl=56 funcs=16 vars=0 impls=1 doc="ISimpleDevice Interface"
+ISimpleDevice impl IDispatch flags=0x0
+ISimpleDevice func memid=1610612736 name=QueryInterface invkind=1 funckind=4 callconv=4 vtbl=0 flags=0x1 ret=vt24 opt=0 doc="" params=[GUID* riid flags=0x1, vt24** ppvObj flags=0x2]
+ISimpleDevice func memid=1610612737 name=AddRef invkind=1 funckind=4 callconv=4 vtbl=4 flags=0x1 ret=vt19 opt=0 doc="" params=[]
+ISimpleDevice func memid=1610612738 name=Release invkind=1 funckind=4 callconv=4 vtbl=8 flags=0x1 ret=vt19 opt=0 doc="" params=[]
+ISimpleDevice func memid=1610678272 name=GetTypeInfoCount invkind=1 funckind=4 callconv=4 vtbl=12 flags=0x1 ret=vt24 opt=0 doc="" params=[vt23* pctinfo flags=0x2]
+ISimpleDevice func memid=1610678273 name=GetTypeInfo invkind=1 funckind=4 callconv=4 vtbl=16 flags=0x1 ret=vt24 opt=0 doc="" params=[vt23 itinfo flags=0x1, vt19 lcid flags=0x1, vt24** pptinfo flags=0x2]
+ISimpleDevice func memid=1610678274 name=GetIDsOfNames invkind=1 funckind=4 callconv=4 vtbl=20 flags=0x1 ret=vt24 opt=0 doc="" params=[GUID* riid flags=0x1, vt16** rgszNames flags=0x1, vt23 cNames flags=0x1, vt19 lcid flags=0x1, vt3* rgdispid flags=0x2]
+ISimpleDevice func memid=1610678275 name=Invoke invkind=1 funckind=4 callconv=4 vtbl=24 flags=0x1 ret=vt24 opt=0 doc="" params=[vt3 dispidMember flags=0x1, GUID* riid flags=0x1, vt19 lcid flags=0x1, vt18 wFlags flags=0x1, DISPPARAMS* pdispparams flags=0x1, vt12* pvarResult flags=0x2, EXCEPINFO* pexcepinfo flags=0x2, vt23* puArgErr flags=0x2]
+ISimpleDevice func memid=1 name=Connect invkind=1 funckind=4 callconv=4 vtbl=56 flags=0x0 ret=vt24 opt=0 doc="method Connect creates a connection to the 3Dconnexion device" params=[]
+ISimpleDevice func memid=2 name=Disconnect invkind=1 funckind=4 callconv=4 vtbl=64 flags=0x0 ret=vt24 opt=0 doc="method Disconnect disconnects from the 3dconnexion device" params=[]
+ISimpleDevice func memid=3 name=Sensor invkind=2 funckind=4 callconv=4 vtbl=72 flags=0x0 ret=ISensor* opt=0 doc="property this device's Sensor" params=[]
+ISimpleDevice func memid=4 name=Keyboard invkind=2 funckind=4 callconv=4 vtbl=80 flags=0x0 ret=IKeyboard* opt=0 doc="property this device's Keyboard" params=[]
+ISimpleDevice func memid=5 name=Type invkind=2 funckind=4 callconv=4 vtbl=88 flags=0x0 ret=vt3 opt=0 doc="property 3Dconnexion device type" params=[]
+ISimpleDevice func memid=6 name=IsConnected invkind=2 funckind=4 callconv=4 vtbl=96 flags=0x0 ret=vt11 opt=0 doc="property 3Dconnexion device connected" params=[]
+ISimpleDevice func memid=7 name=LoadPreferences invkind=1 funckind=4 callconv=4 vtbl=104 flags=0x0 ret=vt24 opt=0 doc="method LoadPreferences associates a configuration with this device" params=[vt8 PreferencesName flags=0x1]
+ISimpleDevice func memid=8 name=WriteActions invkind=1 funckind=4 callconv=4 vtbl=112 flags=0x0 ret=vt24 opt=0 doc="Export array of application actions" params=[vt12 varActions flags=0x1]
+ISimpleDevice func memid=9 name=WriteImages invkind=1 funckind=4 callconv=4 vtbl=120 flags=0x0 ret=vt24 opt=0 doc="Export array of application action images" params=[vt12 varImages flags=0x1]
+ISimpleDevice vtable kind=3 vtbl=128 funcs=9
+ISimpleDevice(vtable) func memid=1 name=Connect invkind=1 funckind=1 callconv=4 vtbl=56 flags=0x0 ret=vt25 opt=0 doc="method Connect creates a connection to the 3Dconnexion device" params=[]
+ISimpleDevice(vtable) func memid=2 name=Disconnect invkind=1 funckind=1 callconv=4 vtbl=64 flags=0x0 ret=vt25 opt=0 doc="method Disconnect disconnects from the 3dconnexion device" params=[]
+ISimpleDevice(vtable) func memid=3 name=Sensor invkind=2 funckind=1 callconv=4 vtbl=72 flags=0x0 ret=vt25 opt=0 doc="property this device's Sensor" params=[ISensor** pVal flags=0xa]
+ISimpleDevice(vtable) func memid=4 name=Keyboard invkind=2 funckind=1 callconv=4 vtbl=80 flags=0x0 ret=vt25 opt=0 doc="property this device's Keyboard" params=[IKeyboard** pVal flags=0xa]
+ISimpleDevice(vtable) func memid=5 name=Type invkind=2 funckind=1 callconv=4 vtbl=88 flags=0x0 ret=vt25 opt=0 doc="property 3Dconnexion device type" params=[vt3* pVal flags=0xa]
+ISimpleDevice(vtable) func memid=6 name=IsConnected invkind=2 funckind=1 callconv=4 vtbl=96 flags=0x0 ret=vt25 opt=0 doc="property 3Dconnexion device connected" params=[vt11* pVal flags=0xa]
+ISimpleDevice(vtable) func memid=7 name=LoadPreferences invkind=1 funckind=1 callconv=4 vtbl=104 flags=0x0 ret=vt25 opt=0 doc="method LoadPreferences associates a configuration with this device" params=[vt8 PreferencesName flags=0x1]
+ISimpleDevice(vtable) func memid=8 name=WriteActions invkind=1 funckind=1 callconv=4 vtbl=112 flags=0x0 ret=vt25 opt=0 doc="Export array of application actions" params=[vt12 varActions flags=0x1]
+ISimpleDevice(vtable) func memid=9 name=WriteImages invkind=1 funckind=1 callconv=4 vtbl=120 flags=0x0 ret=vt25 opt=0 doc="Export array of application action images" params=[vt12 varImages flags=0x1]
+type TDxInfo kind=5 guid=1A960ECE-0E57-4A68-B694-8373114F1FF4 flags=0x2 version=1.0 align=8 size=8 vtbl=0 funcs=0 vars=0 impls=1 doc="TDxInfo Class"
+TDxInfo impl ITDxInfo flags=0x1
+type ITDxInfo kind=4 guid=00612962-8FB6-47B2-BF98-4E8C0FF5F559 flags=0x1040 version=0.0 align=8 size=8 vtbl=56 funcs=8 vars=0 impls=1 doc="ITDxInfo Interface"
+ITDxInfo impl IDispatch flags=0x0
+ITDxInfo func memid=1610612736 name=QueryInterface invkind=1 funckind=4 callconv=4 vtbl=0 flags=0x1 ret=vt24 opt=0 doc="" params=[GUID* riid flags=0x1, vt24** ppvObj flags=0x2]
+ITDxInfo func memid=1610612737 name=AddRef invkind=1 funckind=4 callconv=4 vtbl=4 flags=0x1 ret=vt19 opt=0 doc="" params=[]
+ITDxInfo func memid=1610612738 name=Release invkind=1 funckind=4 callconv=4 vtbl=8 flags=0x1 ret=vt19 opt=0 doc="" params=[]
+ITDxInfo func memid=1610678272 name=GetTypeInfoCount invkind=1 funckind=4 callconv=4 vtbl=12 flags=0x1 ret=vt24 opt=0 doc="" params=[vt23* pctinfo flags=0x2]
+ITDxInfo func memid=1610678273 name=GetTypeInfo invkind=1 funckind=4 callconv=4 vtbl=16 flags=0x1 ret=vt24 opt=0 doc="" params=[vt23 itinfo flags=0x1, vt19 lcid flags=0x1, vt24** pptinfo flags=0x2]
+ITDxInfo func memid=1610678274 name=GetIDsOfNames invkind=1 funckind=4 callconv=4 vtbl=20 flags=0x1 ret=vt24 opt=0 doc="" params=[GUID* riid flags=0x1, vt16** rgszNames flags=0x1, vt23 cNames flags=0x1, vt19 lcid flags=0x1, vt3* rgdispid flags=0x2]
+ITDxInfo func memid=1610678275 name=Invoke invkind=1 funckind=4 callconv=4 vtbl=24 flags=0x1 ret=vt24 opt=0 doc="" params=[vt3 dispidMember flags=0x1, GUID* riid flags=0x1, vt19 lcid flags=0x1, vt18 wFlags flags=0x1, DISPPARAMS* pdispparams flags=0x1, vt12* pvarResult flags=0x2, EXCEPINFO* pexcepinfo flags=0x2, vt23* puArgErr flags=0x2]
+ITDxInfo func memid=1 name=RevisionNumber invkind=1 funckind=4 callconv=4 vtbl=56 flags=0x0 ret=vt8 opt=0 doc="method returns the TDxInput revision number as x.y.z.r" params=[]
+ITDxInfo vtable kind=3 vtbl=64 funcs=1
+ITDxInfo(vtable) func memid=1 name=RevisionNumber invkind=1 funckind=1 callconv=4 vtbl=56 flags=0x0 ret=vt25 opt=0 doc="method returns the TDxInput revision number as x.y.z.r" params=[vt8* revision flags=0xa]

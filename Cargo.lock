@@ -128,6 +128,15 @@ name = "rustmouse-rpcbroker"
 version = "0.0.0"
 
 [[package]]
+name = "rustmouse-siapp"
+version = "0.0.0"
+dependencies = [
+ "rustmouse-capi",
+ "rustmouse-spw-proto",
+ "windows-sys",
+]
+
+[[package]]
 name = "rustmouse-siappdll"
 version = "0.0.0"
 dependencies = [
@@ -157,6 +166,12 @@ dependencies = [
 name = "rustmouse-tdxinput"
 version = "0.0.0"
 dependencies = [
+ "rmservice",
+ "rustmouse-dllexports",
+ "rustmouse-hid",
+ "rustmouse-siapp",
+ "rustmouse-siappdll",
+ "rustmouse-spw-proto",
  "windows",
  "windows-core",
 ]
@@ -172,6 +187,7 @@ dependencies = [
  "rustmouse-hid",
  "rustmouse-navlib",
  "rustmouse-nl-proto",
+ "rustmouse-siapp",
  "rustmouse-siappdll",
  "rustmouse-spw-proto",
  "tracing-subscriber",

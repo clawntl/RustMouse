@@ -7,8 +7,12 @@
 //! d46e2f94d19a989eb2f249a39ca1d4355b8c2aa206e728cb4d23613aa5dce4bb,
 //! 3DxWare 10.9.14); see docs/spec/tdxinput.md.
 //!
-//! Usage: `tdxclient [seconds]` (default 30). Prints one line per
-//! observation to stdout:
+//! Usage: `tdxclient [seconds]` (default 30), with the registered DLL and
+//! the real device; or `tdxclient --private <TDxInput.dll> <siappdll.dll>`,
+//! which runs a server of its own in this process under a name prefix,
+//! with a fake SpaceMouse Pro, loads both DLLs from those paths (no
+//! registry, no installed 3DxWare), and plays a fixed script of motion,
+//! a key and an app command. Prints one line per observation to stdout:
 //!   info / device / keyboard / key: static properties
 //!   event t=<ms> <kind> ...: SensorInput (with the sensor state read in
 //!   the handler), KeyDown, KeyUp, DeviceChange, ActionExecute
@@ -35,7 +39,10 @@ mod client {
         CoUninitialize, DISPATCH_FLAGS, DISPATCH_METHOD, DISPATCH_PROPERTYGET, DISPPARAMS,
         EXCEPINFO, IConnectionPointContainer, IDispatch, IDispatch_Impl, ITypeInfo,
     };
-    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows::Win32::System::Com::{DISPATCH_PROPERTYPUT, IClassFactory};
+    use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryW};
+    use windows::Win32::System::Ole::{SafeArrayCreateVector, SafeArrayPutElement};
+    use windows::Win32::System::Variant::VT_ARRAY;
     use windows::Win32::System::Variant::{
         VAR_CHANGE_FLAGS, VARENUM, VARIANT, VT_BSTR, VT_DISPATCH, VT_I4, VariantChangeType,
         VariantClear,
@@ -47,6 +54,10 @@ mod client {
     };
     use windows_core::{BSTR, GUID, HSTRING, Interface, PCWSTR, implement, interface};
 
+    /// coclass ActionNode.
+    const CLSID_ACTIONNODE: GUID = GUID::from_u128(0x82361188_13a6_4a86_b5a5_e69c44234b28);
+    /// coclass ActionImage.
+    const CLSID_ACTIONIMAGE: GUID = GUID::from_u128(0x80215dfa_2b8e_4e4e_aad5_ac2be751b61b);
     /// coclass Device.
     const CLSID_DEVICE: GUID = GUID::from_u128(0x82c5ab54_c92c_4d52_aac5_27e25e22604c);
     /// coclass TDxInfo.
@@ -210,11 +221,18 @@ mod client {
         let names = [PCWSTR(wide.as_ptr())];
         let mut id = 0;
         let mut rev: Vec<VARIANT> = args.into_iter().rev().collect();
+        // A property put names its value DISPID_PROPERTYPUT.
+        let mut put = -3;
+        let named = flags == DISPATCH_PROPERTYPUT;
         let params = DISPPARAMS {
             rgvarg: rev.as_mut_ptr(),
-            rgdispidNamedArgs: std::ptr::null_mut(),
+            rgdispidNamedArgs: if named {
+                &mut put
+            } else {
+                std::ptr::null_mut()
+            },
             cArgs: rev.len() as u32,
-            cNamedArgs: 0,
+            cNamedArgs: u32::from(named),
         };
         let mut result = VARIANT::default();
         // SAFETY: all pointers outlive the calls; `rev` holds initialised
@@ -298,11 +316,49 @@ mod client {
         unsafe { cpc.FindConnectionPoint(iid)?.Advise(sink) }
     }
 
+    thread_local! {
+        /// `--private`: the TDxInput.dll objects come from, and the fake
+        /// device's input.
+        static PRIVATE: RefCell<Option<(windows::Win32::Foundation::HMODULE, private::Sender)>> =
+            const { RefCell::new(None) };
+    }
+
+    /// A new object: from the private DLL, else through the registry.
+    fn create(clsid: &GUID) -> windows_core::Result<IDispatch> {
+        let module = PRIVATE.with_borrow(|p| p.as_ref().map(|p| p.0));
+        let Some(module) = module else {
+            // SAFETY: plain COM activation.
+            return unsafe { CoCreateInstance(clsid, None, CLSCTX_INPROC_SERVER) };
+        };
+        type GetClassObject = unsafe extern "system" fn(
+            *const GUID,
+            *const GUID,
+            *mut *mut std::ffi::c_void,
+        ) -> windows_core::HRESULT;
+        // SAFETY: the export has the documented type; the factory is used
+        // as COM defines it.
+        unsafe {
+            let f = GetProcAddress(module, windows_core::s!("DllGetClassObject"))
+                .expect("DllGetClassObject");
+            let f: GetClassObject = std::mem::transmute(f);
+            let mut p = std::ptr::null_mut();
+            f(clsid, &IClassFactory::IID, &mut p).ok()?;
+            IClassFactory::from_raw(p).CreateInstance(None)
+        }
+    }
+
     pub fn run() -> windows_core::Result<()> {
-        let seconds: u64 = std::env::args()
-            .nth(1)
-            .and_then(|s| s.parse().ok())
-            .unwrap_or(30);
+        let args: Vec<String> = std::env::args().skip(1).collect();
+        let seconds: u64 = match &args[..] {
+            [flag, tdxinput, siapp] if flag == "--private" => {
+                let input = private::start(siapp);
+                // SAFETY: a valid path.
+                let module = unsafe { LoadLibraryW(&HSTRING::from(tdxinput.as_str()))? };
+                PRIVATE.set(Some((module, input)));
+                0
+            }
+            _ => args.first().and_then(|s| s.parse().ok()).unwrap_or(30),
+        };
         // SAFETY: once per thread; balanced by CoUninitialize below.
         unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()? };
         let r = session(seconds);
@@ -356,12 +412,120 @@ mod client {
         }
     }
 
+    fn pump(time: Duration) {
+        let end = Instant::now() + time;
+        let mut msg = MSG::default();
+        loop {
+            // SAFETY: standard message pump on this STA thread.
+            unsafe {
+                while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+                    let _ = TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+            }
+            if Instant::now() >= end {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+
+    /// A one-dimensional `VT_ARRAY | VT_DISPATCH`.
+    fn dispatch_array(items: &[IDispatch]) -> VARIANT {
+        let mut v = VARIANT::default();
+        // SAFETY: a fresh vector filled with references it then owns, in
+        // a fresh VARIANT (cleared by `call`).
+        unsafe {
+            let array = SafeArrayCreateVector(VT_DISPATCH, 0, items.len() as u32);
+            for (i, item) in items.iter().enumerate() {
+                let index = i as i32;
+                SafeArrayPutElement(array, &index, item.as_raw()).expect("put");
+            }
+            (*v.Anonymous.Anonymous).vt = VT_ARRAY | VT_DISPATCH;
+            (*v.Anonymous.Anonymous).Anonymous.parray = array;
+        }
+        v
+    }
+
+    /// `--private`: what the fake device does, and an app command.
+    fn script(device: &IDispatch) -> windows_core::Result<()> {
+        let send = |input| PRIVATE.with_borrow(|p| p.as_ref().map(|p| p.1.send(input)));
+        let step = Duration::from_millis(150);
+        for m in [
+            [0, 0, -76, 0, 0, 0],
+            [5, 0, 0, 0, 0, -1],
+            [0; 6],
+            [0; 6],
+            [0, 0, 0, 40, 30, 0],
+        ] {
+            println!("inject motion {m:?}");
+            send(private::motion(m));
+            pump(step);
+        }
+        send(private::motion([0; 6]));
+        pump(step);
+        for (key, pressed) in [(3, true), (3, false), (1, true), (1, false)] {
+            println!("inject key {key} {pressed}");
+            send(private::key(key, pressed));
+            pump(step);
+        }
+        // Before WriteActions, app commands stay silent.
+        send(private::app("act.one", true));
+        pump(step);
+        let node = create(&CLSID_ACTIONNODE)?;
+        call(&node, "Id", DISPATCH_PROPERTYPUT, vec![bstr("act.one")])?;
+        call(
+            &node,
+            "Label",
+            DISPATCH_PROPERTYPUT,
+            vec![bstr("Action one")],
+        )?;
+        println!(
+            "node id={} label={}",
+            get_text(&node, "Id"),
+            get_text(&node, "Label")
+        );
+        let r = call(
+            device,
+            "WriteActions",
+            DISPATCH_METHOD,
+            vec![dispatch_array(&[node])],
+        );
+        println!("writeactions ok={}", r.is_ok());
+        let image = create(&CLSID_ACTIONIMAGE)?;
+        call(&image, "Id", DISPATCH_PROPERTYPUT, vec![bstr("act.one")])?;
+        let r = call(
+            &image,
+            "SetImageFile",
+            DISPATCH_METHOD,
+            vec![bstr("C:\\none.png"), i4(2)],
+        );
+        println!(
+            "image ok={} type={} file={} index={}",
+            r.is_ok(),
+            get_text(&image, "Type"),
+            get_text(&image, "FilePath"),
+            get_text(&image, "Index")
+        );
+        let r = call(
+            device,
+            "WriteImages",
+            DISPATCH_METHOD,
+            vec![dispatch_array(&[image])],
+        );
+        println!("writeimages ok={}", r.is_ok());
+        println!("inject app act.one");
+        send(private::app("act.one", true));
+        pump(step);
+        send(private::app("act.one", false));
+        pump(step);
+        Ok(())
+    }
+
     fn session(seconds: u64) -> windows_core::Result<()> {
         let t0 = Instant::now();
         let hwnd = focus_window()?;
-        // SAFETY: plain COM activation.
-        let info: windows_core::Result<IDispatch> =
-            unsafe { CoCreateInstance(&CLSID_TDXINFO, None, CLSCTX_INPROC_SERVER) };
+        let info = create(&CLSID_TDXINFO);
         match info {
             Ok(info) => {
                 let v = call(&info, "RevisionNumber", DISPATCH_METHOD, Vec::new());
@@ -374,9 +538,7 @@ mod client {
             Err(e) => println!("info error={:#x}", e.code().0),
         }
 
-        // SAFETY: plain COM activation.
-        let device: IDispatch =
-            unsafe { CoCreateInstance(&CLSID_DEVICE, None, CLSCTX_INPROC_SERVER)? };
+        let device = create(&CLSID_DEVICE)?;
         let sensor = get_dispatch(&device, "Sensor")?;
         SENSOR.set(Some(sensor.clone()));
         let keyboard = get_dispatch(&device, "Keyboard")?;
@@ -444,17 +606,9 @@ mod client {
         println!("sensor initial {}", sensor_state(&sensor));
         println!("ready seconds={seconds}");
 
-        let end = Instant::now() + Duration::from_secs(seconds);
-        let mut msg = MSG::default();
-        while Instant::now() < end {
-            // SAFETY: standard message pump on this STA thread.
-            unsafe {
-                while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
-                    let _ = TranslateMessage(&msg);
-                    DispatchMessageW(&msg);
-                }
-            }
-            std::thread::sleep(Duration::from_millis(2));
+        pump(Duration::from_secs(seconds));
+        if PRIVATE.with_borrow(Option::is_some) {
+            script(&device)?;
         }
 
         let r = call(&device, "Disconnect", DISPATCH_METHOD, Vec::new());
@@ -464,8 +618,77 @@ mod client {
             get_text(&device, "IsConnected")
         );
         SENSOR.set(None);
+        PRIVATE.set(None);
         // SAFETY: our window, on this thread.
         let _ = unsafe { DestroyWindow(hwnd) };
         Ok(())
+    }
+
+    /// A server of our own in this process, as `tdxnavlib/examples/navprobe.rs`
+    /// runs one.
+    mod private {
+        use rmservice::device::Input;
+        use rmservice::server::Device;
+        use rmservice::win::{Options, Service};
+        use rustmouse_hid::VirtualKey;
+        use rustmouse_spw_proto::event::Event;
+        use windows::Win32::System::LibraryLoader::{GetModuleHandleW, LoadLibraryW};
+        use windows_core::HSTRING;
+
+        pub type Sender = rmservice::win::InputSender;
+
+        /// Starts the server and loads `siapp`, so that TDxInput's own
+        /// search for "siappdll" finds it.
+        pub fn start(siapp: &str) -> Sender {
+            let prefix = format!("tdxclient-{}-", std::process::id());
+            // SAFETY: no other thread runs yet.
+            unsafe { std::env::set_var("RUSTMOUSE_PREFIX", &prefix) };
+            let (tx, rx) = std::sync::mpsc::channel();
+            // This process gets the events without being in front.
+            let options = Options {
+                prefix,
+                stock_message: true,
+                idle_exit: None,
+                hid: false,
+                foreground: Some(std::process::id()),
+            };
+            std::thread::spawn(move || {
+                let service = Service::new(options).unwrap();
+                tx.send(service.sender()).unwrap();
+                service.run().unwrap();
+            });
+            let input = rx.recv().unwrap();
+            input.send(Input::Added(Device {
+                pid: 0xC62B,
+                version: 0x0437,
+                name: "SpaceMouse Pro".into(),
+                buttons: 15,
+                path: "fake".into(),
+            }));
+            // SAFETY: a valid path and name.
+            unsafe {
+                let loaded = LoadLibraryW(&HSTRING::from(siapp)).expect("siappdll");
+                let found = GetModuleHandleW(&HSTRING::from("siappdll")).expect("siappdll");
+                assert_eq!(found, loaded, "another siappdll is loaded");
+            }
+            input
+        }
+
+        /// Motion in the SiApp frame, back in the HID one
+        /// (`server::siapp_frame`).
+        pub fn motion(m: [i16; 6]) -> Input {
+            Input::Motion([m[0], -m[2], -m[1], m[3], -m[5], -m[4]])
+        }
+
+        pub fn key(key: u32, pressed: bool) -> Input {
+            Input::Button(VirtualKey::from_u32(key).expect("key"), pressed)
+        }
+
+        pub fn app(id: &str, pressed: bool) -> Input {
+            Input::Event(Event::App {
+                pressed: pressed.into(),
+                action_id: id.into(),
+            })
+        }
     }
 }

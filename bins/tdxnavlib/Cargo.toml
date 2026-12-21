@@ -23,6 +23,7 @@ rustmouse-appext = { path = "../../crates/appext" }
 rustmouse-capi = { path = "../../crates/capi" }
 rustmouse-navlib = { path = "../../crates/navlib" }
 rustmouse-nl-proto = { path = "../../crates/nl-proto" }
+rustmouse-siapp = { path = "../../crates/siapp" }
 rustmouse-spw-proto = { path = "../../crates/spw-proto" }
 
 [target."cfg(windows)".dependencies]

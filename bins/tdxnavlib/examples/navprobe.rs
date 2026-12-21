@@ -447,6 +447,7 @@ mod probe {
             stock_message: true,
             idle_exit: None,
             hid: false,
+            foreground: None,
         };
         std::thread::spawn(move || {
             let service = Service::new(server).unwrap();

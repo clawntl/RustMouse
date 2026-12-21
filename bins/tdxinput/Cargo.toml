@@ -15,6 +15,25 @@ crate-type = ["cdylib", "rlib"]
 [lints]
 workspace = true
 
+[build-dependencies]
+rustmouse-dllexports = { path = "../../crates/dllexports" }
+
+[target."cfg(windows)".build-dependencies]
+windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Variant"] }
+
+[dependencies]
+rustmouse-siapp = { path = "../../crates/siapp" }
+
+[target."cfg(windows)".dependencies]
+windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Variant", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi"] }
+windows-core = "0.101.0"
+
 [target."cfg(windows)".dev-dependencies]
-windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Variant", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader", "Win32_Graphics_Gdi"] }
+rmservice = { path = "../rmservice" }
+rustmouse-dllexports = { path = "../../crates/dllexports" }
+rustmouse-hid = { path = "../../crates/hid" }
+rustmouse-spw-proto = { path = "../../crates/spw-proto" }
+# Its DLL, for tests/session.rs.
+rustmouse-siappdll = { path = "../siappdll" }
+windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Variant", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader", "Win32_Graphics_Gdi", "Win32_System_Memory"] }
 windows-core = "0.101.0"

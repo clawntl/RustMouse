@@ -1,0 +1,19 @@
+# examples/qiprobe.rs against the stock 3DxWinCore\Win64\TDxInput.dll 1.3.26171.3006 (SHA-256 d46e2f94...dce4bb), 2026-12-21.
+factory TDxInfo IClassFactory
+qi TDxInfo ITDxInfo IDispatch IProvideClassInfo
+factory Vector3D IClassFactory
+qi Vector3D IVector3D IDispatch IProvideClassInfo ISupportErrorInfo
+factory AngleAxis IClassFactory
+qi AngleAxis IAngleAxis IDispatch IProvideClassInfo ISupportErrorInfo
+factory ActionNode IClassFactory
+qi ActionNode IActionNode IDispatch IProvideClassInfo ISupportErrorInfo
+factory ActionImage IClassFactory
+qi ActionImage IActionImage IDispatch IProvideClassInfo ISupportErrorInfo
+factory Sensor IClassFactory
+qi Sensor ISensor IDispatch IProvideClassInfo IProvideClassInfo2 ISupportErrorInfo IConnectionPointContainer
+factory Keyboard IClassFactory
+qi Keyboard IKeyboard IDispatch IProvideClassInfo IProvideClassInfo2 ISupportErrorInfo IConnectionPointContainer
+factory Device IClassFactory
+qi Device ISimpleDevice IDispatch IProvideClassInfo IProvideClassInfo2 ISupportErrorInfo IConnectionPointContainer
+qi Device.Sensor ISensor IDispatch IProvideClassInfo IProvideClassInfo2 ISupportErrorInfo IConnectionPointContainer
+qi Device.Keyboard IKeyboard IDispatch IProvideClassInfo IProvideClassInfo2 ISupportErrorInfo IConnectionPointContainer

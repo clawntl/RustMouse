@@ -1,0 +1,22 @@
+[package]
+name = "rustmouse-siapp"
+description = "A SpaceWare connection through siappdll.dll, loaded at run time (for TDxNavLib and TDxInput)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rustmouse-spw-proto = { path = "../spw-proto" }
+
+[target."cfg(windows)".dependencies]
+rustmouse-capi = { path = "../capi" }
+windows-sys = { version = "0.101.0", features = [
+    "Win32_Foundation",
+    "Win32_System_LibraryLoader",
+] }
