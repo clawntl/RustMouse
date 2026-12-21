@@ -92,12 +92,27 @@ The stock library opens one SpaceWare connection per instance, named by `appname
 
 Measured with `bins/tdxnavlib/examples/navprobe.rs`, which runs a NavLib DLL privately on our siappdll and rmservice. Implemented in `crates/navlib`; the code comments give the stock addresses.
 
-- **Cap motion:** 0.008 per count per second on every axis, linear. The first frame is 1/120 s; later steps are the `frame.time` difference, at most 64 ms. The scene turns about the pivot; pan scales with the view size, zoom with the distance (perspective) or as `exp` of the extents (orthographic).
-- **2D:** with `view.rotatable` false, or a construction plane seen face on, an orthographic view does not rotate.
-- **Pivot:** the app's (`pivot.position` written, `pivot.user` true); else the hit point if the model does not fit in the view; else the previous pivot if inside the model; else the model's centre.
-- **View commands:** 600 ms, accelerating for 100 ms and decelerating for 500 ms, about the model's centre. Fit uses the selection if there is one, with a 1.2 margin in orthographic views only.
+- **Cap motion:** 0.008 per count per second on every axis, linear. The first frame is 1/120 s; later steps are the `frame.time` difference, at most 64 ms. The scene turns about the pivot; pan scales with the view size, zoom with the distance (perspective) or as `exp` of the extents (orthographic). The SiApp z axis points into the screen, so a roll of `rz` turns the camera by `+rz` about its own z axis, while `rx` and `ry` turn it by `-rx` and `-ry`.
+- **2D:** with `view.rotatable` false an orthographic view never rotates: view commands only fit, quarter turns do nothing. When it faces `view.constructionPlane`, the cap does not rotate it, commands do, and `pivot.visible` stays false. This is judged again every frame.
+- **`view.target`:** the first frame of a motion is as above. If it moved the camera, `pivot.position` becomes the target (even over a user pivot, until the motion ends) and the camera orbits: it turns about the point on its axis at the target's depth, does not pan, and zooms by that depth (0x180052870). An orthographic view command first orbits that point too.
+- **Pivot:** the app's (`pivot.position` written, `pivot.user` true); else the hit point if the model does not fit in the view; else the previous pivot if inside the model; else the model's centre. The selection plays no part. It is chosen at the first motion and at each motion's end.
+- **Hit tests:** perspective views always ask for one hit when the pivot is chosen, though only the case above uses it. `hit.selectionOnly` false is written at a motion's start unless the last test hit something.
+- **View commands:** 600 ms, accelerating for 100 ms and decelerating for 500 ms, about the pivot. Fit uses the selection if there is one, with a 1.2 margin in orthographic views only. Cap motion adds to an animation; quarter turns leave the zoom to the cap.
+- **Zoom buttons** (0x2A–0x31): held for 240 ms, then 1.5× per 300 ms. They need `pointer.position`. Orthographic views zoom towards it, or about the axis with 0x2C, 0x2D and 0x31. Perspective views zoom towards what the pointer ray hits (those three: as far ahead as the last hit); without a hit, by the depth of the model's front, or half the depth of its far side from inside it.
 - **Saved views:** V3DCMD 0x70–0x72 save, 0x4C–0x4E recall.
 - **Threads:** callbacks run in the thread that called `NlCreate`, through its message loop, or in a library thread with `bMultiThreaded`. Writing `frame.time` runs the frame inside the call.
 - **Frames:** the library's own timer ticks about every 5 ms. A motion ends about 100 ms after the cap rests.
 
-**Open:** in 2 of 24 random scenes, cap motion differs from stock from an early frame on (view commands all match). Object mode, the other motion models and the toggles 0xA6–0xAE are not implemented.
+`tools/oracle/navdiff/diff.py` compares both DLLs on random scenes (seeds 1–5: 1,440 scenes, about 36,000 writes, no difference beyond the ones below). 96 stock recordings are golden tests in `crates/navlib/tests`.
+
+**Different on purpose:**
+
+- When an app writes `pivot.position` before the first motion, stock writes 0, 0, 0 back to it. Ours writes the app's value.
+- Cap motion during a Fit that started the motion: stock drops it and never writes `motion` false. Ours applies it and ends.
+- Cap motion with a `view.target` during an animation: stock's camera matrix gets sheared. Ours stays a rotation.
+- With `bMultiThreaded`, stock writes `hit.selectionOnly` for a command before anything else, and also after a hit. Ours keeps the usual order.
+- Whether a view that was just fitted "fits" is a matter of rounding, so the hit test after a fit may be there in one and not in the other.
+
+The stock library also aborts now and then inside `NlCreate` (0xC0000409; 14 of 600 probe runs, 13 of them with `bMultiThreaded`; ours 0 of 600 on the same server).
+
+**Open:** object mode, the other motion models and the toggles 0xA6–0xAE are not implemented; they did nothing in the stock library in the probe. Commands, images and settings trees are Phase 6.

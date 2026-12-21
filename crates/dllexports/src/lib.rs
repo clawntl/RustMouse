@@ -105,22 +105,36 @@ pub fn link() {
 /// # Panics
 /// If Cargo put the DLL in none of the known places.
 pub fn read_built(file: &str) -> Vec<(u32, String)> {
+    let image = std::fs::read(built_file(None, file)).expect("read DLL");
+    read_pe(&image).expect("export table")
+}
+
+/// The newest DLL or example of that file name built along with the calling
+/// test, by its own package or by one it depends on.
+///
+/// # Panics
+/// If Cargo put the file in none of the known places.
+pub fn built_file(package: Option<&str>, file: &str) -> std::path::PathBuf {
     let exe = std::env::current_exe().expect("test path");
-    // `target/<profile>/deps/`, or in newer Cargo versions a directory
-    // `target/<profile>/build/<package>/<hash>/out/` per target.
+    // `target/<profile>/deps/` and `examples/`, or in newer Cargo versions a
+    // directory `target/<profile>/build/<package>/<hash>/out/` per target.
     let mut places = vec![exe.with_file_name(file)];
-    if let Some(package) = exe.ancestors().nth(3) {
+    places.extend(
+        exe.ancestors()
+            .nth(2)
+            .map(|p| p.join("examples").join(file)),
+    );
+    if let Some(own) = exe.ancestors().nth(3) {
+        let package = package.map_or(own.to_owned(), |p| own.with_file_name(p));
         let units = std::fs::read_dir(package).into_iter().flatten().flatten();
         places.extend(units.map(|u| u.path().join("out").join(file)));
     }
     let modified = |p: &std::path::PathBuf| std::fs::metadata(p).and_then(|m| m.modified()).ok();
-    let dll = places
+    places
         .into_iter()
         .filter(|p| p.is_file())
         .max_by_key(modified)
-        .expect("built DLL");
-    let image = std::fs::read(&dll).expect("read DLL");
-    read_pe(&image).expect("export table")
+        .unwrap_or_else(|| panic!("{file} is not built"))
 }
 
 /// Reads `(ordinal, name)` of every named export of a PE file.

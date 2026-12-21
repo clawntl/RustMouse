@@ -1,0 +1,23 @@
+# Timed by the library, in its own thread. A box from -5 to 5 seen from +Z in an orthographic view.
+prop coordinateSystem matrix:1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1
+prop views.front matrix:1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1
+prop view.affine matrix:1,0,0,0,0,1,0,0,0,0,1,0,0,0,100,1
+prop view.extents box:-20,-10,-1000,20,10,1000
+prop view.perspective bool:0
+prop view.rotatable bool:1
+prop model.extents box:-5,-5,-5,5,5,5
+prop selection.empty bool:1
+prop pointer.position point:0,0,0
+prop pivot.user bool:0
+prop frame.timingSource long:0
+options 0 mt
+create
+write frame.timingSource long:0
+write focus bool:1
+write active bool:1
+wait 300
+motion 100 0 0 0 0 0
+wait 200
+motion 0 0 0 0 0 0
+wait 500
+close

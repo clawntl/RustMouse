@@ -166,6 +166,7 @@ dependencies = [
  "rustmouse-hid",
  "rustmouse-navlib",
  "rustmouse-nl-proto",
+ "rustmouse-siappdll",
  "rustmouse-spw-proto",
  "tracing-subscriber",
  "windows-sys",

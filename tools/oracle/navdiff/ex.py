@@ -12,7 +12,7 @@ def script(props,body,options=0):
     return s+f'options {options}\ncreate\nwrite frame.timingSource {props.get("frame.timingSource","long:0")}\nwrite focus bool:1\nwrite active bool:1\nwait 300\n'+body+'\nclose\n'
 def run(props,body,dll=STOCK,options=0):
     f=tempfile.NamedTemporaryFile('w',suffix='.nav',delete=False); f.write(script(props,body,options)); f.close()
-    o=subprocess.run([R+'target/debug/examples/navprobe.exe',dll,R+'target/debug/siappdll.dll',f.name],capture_output=True,text=True,timeout=90,stdin=subprocess.DEVNULL)
+    o=subprocess.run([R+'target/debug/examples/navprobe.exe',dll,R+'target/debug/siappdll.dll',f.name],capture_output=True,text=True,timeout=15,stdin=subprocess.DEVNULL)
     os.unlink(f.name)
     L=o.stdout.splitlines()
     if o.returncode: L.append('EXIT %x %s'%(o.returncode&0xffffffff,o.stderr[-400:]))

@@ -142,9 +142,18 @@ enum Kind {
     Perspective,
     /// Orthographic.
     Free,
-    /// Orthographic and not to be rotated: a 2D view, or a sketch plane
-    /// seen face on.
+    /// Orthographic, looking straight at the construction plane: the cap
+    /// does not rotate it, commands do.
     Flat,
+    /// Orthographic, not to be rotated at all.
+    Fixed,
+}
+
+impl Kind {
+    /// The cap may rotate the view.
+    fn turns(self) -> bool {
+        matches!(self, Kind::Perspective | Kind::Free)
+    }
 }
 
 /// A camera pose with its lens.
@@ -158,7 +167,9 @@ struct ViewState {
 #[derive(Debug, Clone, Copy)]
 struct Scene {
     view: ViewState,
-    kind: Kind,
+    rotatable: bool,
+    /// The construction plane's normal.
+    plane: Option<Vec3>,
     target: Option<Vec3>,
     front: Rot,
     model: Option<Aabb>,
@@ -166,6 +177,33 @@ struct Scene {
 }
 
 impl Scene {
+    fn kind(&self) -> Kind {
+        if self.view.lens.perspective {
+            Kind::Perspective
+        } else if !self.rotatable {
+            Kind::Fixed
+        } else if self.faces_plane() {
+            Kind::Flat
+        } else {
+            Kind::Free
+        }
+    }
+
+    /// Whether the app shows the pivot while the cap moves.
+    fn shows_pivot(&self) -> bool {
+        self.view.lens.perspective || !self.faces_plane()
+    }
+
+    fn faces_plane(&self) -> bool {
+        let z = self.view.pose.rot.0[2];
+        self.plane.is_some_and(|n| dot(z, n).abs() >= 0.999_999_99)
+    }
+
+    /// How far ahead of a camera the target is.
+    fn target_depth(&self, pose: &Pose) -> Option<f64> {
+        self.target.map(|t| -pose.to_camera(t)[2])
+    }
+
     /// What commands and pivots are about: the selection if there is one.
     fn volume(&self) -> Option<Aabb> {
         self.selection.or(self.model)
@@ -177,11 +215,13 @@ impl Scene {
 struct Animation {
     from: ViewState,
     to: ViewState,
-    /// The rotation goes about this point.
+    /// The rotation goes about this point: the pivot.
     center: Vec3,
     axis: Vec3,
     angle: f64,
     time: f64,
+    /// Quarter turns leave the lens to the cap.
+    zooms: bool,
 }
 
 impl Animation {
@@ -197,6 +237,7 @@ impl Animation {
             axis,
             angle,
             time: 0.0,
+            zooms: to.lens != from.lens,
         }
     }
 
@@ -242,7 +283,7 @@ impl Animation {
     }
 
     fn done(&self) -> bool {
-        self.time >= Self::TOTAL - 1e-9
+        self.time > Self::TOTAL
     }
 }
 
@@ -274,7 +315,7 @@ impl Zoom {
         let ViewState { mut pose, mut lens } = from;
         let at = pose.to_camera(self.at);
         let offset = if lens.perspective {
-            [0.0, 0.0, -at[2] * grow]
+            scale(at, -grow)
         } else {
             lens = lens.scaled(1.0 + grow);
             [-at[0] * grow, -at[1] * grow, 0.0]
@@ -291,12 +332,19 @@ pub struct Engine {
     pivot: Option<Vec3>,
     /// The pivot was chosen by the user or the app.
     user_pivot: bool,
+    /// How far ahead of the camera the point is that the cap turns it about,
+    /// once the app's `view.target` has taken over from the pivot.
+    focus: Option<f64>,
+    /// What the app answered to the last hit test.
+    hit: Option<Vec3>,
     /// Cap motion in the SiApp frame: tx ty tz rx ry rz.
     motion: [f64; 6],
     /// Since when the cap rests.
     rest: Option<Instant>,
     /// A frame was sent since then.
     rest_sent: bool,
+    /// The cap took part in this motion.
+    cap: bool,
     /// Between `motion` true and false.
     moving: bool,
     animation: Option<Animation>,
@@ -337,7 +385,7 @@ impl Engine {
         }
         self.rest = None;
         self.rest_sent = false;
-        self.begin(app, true);
+        self.begin(app);
     }
 
     /// Ends a motion at once, e.g. when the app loses the device.
@@ -366,28 +414,53 @@ impl Engine {
             return;
         }
         if let i @ 0..=2 = function.wrapping_sub(v3dcmd::SAVE_VIEW_1) {
-            if !self.moving && self.refresh(app) {
-                self.choose_pivot(app);
+            if !self.moving {
+                self.refresh_for_motion(app);
             }
             self.saved[i as usize] = self.scene.map(|s| s.view);
             return;
         }
-        if !self.begin(app, false) {
-            return;
-        }
-        if matches!(function, 0x2A..=0x31) {
-            self.zoom = self.zoom_point(app).map(|at| Zoom {
+        let zooms = matches!(function, 0x2A..=0x31);
+        if zooms {
+            if !self.moving && !self.refresh_for_motion(app) {
+                return;
+            }
+            self.hit = None;
+            self.want_hit(app);
+            // Without a pointer these buttons do nothing.
+            let Some(at) = self.zoom_point(app, function) else {
+                return;
+            };
+            self.start(app, false, true);
+            self.zoom = Some(Zoom {
                 function,
                 out: matches!(function, 0x2A | 0x2C | 0x2E | 0x31),
                 since: now,
                 step: None,
                 at,
             });
-        } else if let Some(s) = self.scene {
+            return;
+        }
+        let mut told = false;
+        if function == v3dcmd::FIT && read_selection(app).is_none() {
+            app.set("hit.selectionOnly", Value::Bool(false));
+            told = true;
+        }
+        if !self.moving && !self.refresh_for_motion(app) {
+            return;
+        }
+        self.start(app, false, told);
+        if let Some(s) = self.scene {
             if let Some(to) = self.goal(&s, function) {
-                let center = s.volume().map_or(s.view.pose.pos, |v| v.center());
+                let center = self.pivot.unwrap_or(s.view.pose.pos);
                 self.zoom = None;
-                self.animation = Some(Animation::new(s.view, to, center));
+                let mut animation = Animation::new(s.view, to, center);
+                if same(&to.pose.matrix(), &s.view.pose.matrix()) && to.lens == s.view.lens {
+                    // Nothing to do: over with the next frame.
+                    app.set("view.affine", Value::Matrix(to.pose.matrix()));
+                    animation.time = Animation::TOTAL;
+                }
+                self.animation = Some(animation);
             }
         }
         self.idle(app);
@@ -403,7 +476,6 @@ impl Engine {
         if let i @ 0..=2 = function.wrapping_sub(VIEW_1) {
             return self.saved[i as usize].filter(|v| v.lens.perspective == lens.perspective);
         }
-        let volume = s.volume()?;
         // Quarter turns keep the distance.
         let turn = match function {
             ROLL_CW => Some((Z, FRAC_PI_2)),
@@ -415,12 +487,16 @@ impl Engine {
             _ => None,
         };
         if let Some((axis, angle)) = turn {
+            if s.kind() == Kind::Fixed {
+                return Some(s.view);
+            }
             let r = Rot::about(pose.rot.apply(axis), angle);
             return Some(ViewState {
-                pose: pose.rotated(&r, volume.center()),
+                pose: pose.rotated(&r, self.pivot?),
                 lens,
             });
         }
+        let volume = s.volume()?;
         // The angle from which a cube's corner points at the camera.
         let iso = -FRAC_1_SQRT_2.atan();
         let local = match function {
@@ -435,9 +511,15 @@ impl Engine {
             ISO2 => Some(Rot::about(Y, PI + FRAC_PI_4).after(&Rot::about(X, iso))),
             _ => return None,
         };
-        let rot = local.map_or(pose.rot, |l| s.front.after(&l));
+        let rot = local
+            .filter(|_| s.kind() != Kind::Fixed)
+            .map_or(pose.rot, |l| s.front.after(&l));
+        // With a target the camera stays that far from it.
+        let depth = s.target_depth(&pose).unwrap_or(0.0);
+        let ahead = add(pose.pos, scale(pose.rot.0[2], -depth));
+        let pos = add(ahead, scale(rot.0[2], depth));
         let turned = ViewState {
-            pose: Pose { rot, ..pose },
+            pose: Pose { rot, pos },
             lens,
         };
         Some(fit(turned, &volume))
@@ -460,6 +542,13 @@ impl Engine {
                 }
             }
             ("pivot.position", Value::Point(p)) => {
+                if self.scene.is_none() && self.refresh_all(app) {
+                    // The stock library tells the app 0, 0, 0 here, which
+                    // would undo what the app just set.
+                    self.user_pivot = true;
+                    self.pivot = Some(*p);
+                    self.choose_pivot(app);
+                }
                 self.user_pivot = true;
                 self.pivot = Some(*p);
             }
@@ -496,8 +585,10 @@ impl Engine {
         let Some(mut scene) = self.scene else {
             return;
         };
-        let resting = self.resting() && self.animation.is_none() && self.zoom.is_none();
-        if resting && self.rest_sent && self.rest.is_none_or(|t| now.duration_since(t) >= REST) {
+        let resting = self.resting();
+        let over =
+            resting && self.rest_sent && self.rest.is_none_or(|t| now.duration_since(t) >= REST);
+        if over && self.animation.is_none() && self.zoom.is_none() {
             self.end(app);
             return;
         }
@@ -513,33 +604,45 @@ impl Engine {
             a.time += step;
             let v = a.state();
             ended = a.done();
-            write_view(app, &mut scene, v, true);
+            let v = ViewState {
+                lens: if a.zooms { v.lens } else { scene.view.lens },
+                ..v
+            };
+            let force = if a.zooms { Force::All } else { Force::Pose };
+            write_view(app, &mut scene, v, force, None);
+            self.focus = self.focus.and(scene.target_depth(&v.pose));
         } else if let Some(v) = self
             .zoom
             .as_mut()
             .and_then(|z| z.advance(scene.view, step, now))
         {
-            write_view(app, &mut scene, v, false);
+            write_view(app, &mut scene, v, Force::Pose, None);
         }
         if ended {
             self.animation = None;
             if !self.resting() {
-                show_pivot(app, scene.kind != Kind::Flat);
+                show_pivot(app, scene.shows_pivot());
             }
         }
-        if !self.resting() {
+        if !resting {
             if let Some(v) = self.moved(&scene, step.min(MAX_STEP)) {
-                write_view(app, &mut scene, v, false);
+                // The target takes over once the camera has moved.
+                let taken = scene
+                    .target
+                    .filter(|_| self.focus.is_none() && v.pose.pos != scene.view.pose.pos);
+                if taken.is_some() {
+                    self.focus = scene.target_depth(&v.pose);
+                }
+                write_view(app, &mut scene, v, Force::Nothing, taken);
             }
         }
         self.scene = Some(scene);
-        if let Some(target) = scene.target.filter(|_| !self.user_pivot) {
-            if self.pivot != Some(target) {
-                self.pivot = Some(target);
-                app.set("pivot.position", Value::Point(target));
-            }
-        }
         app.set("transaction", Value::Long(0));
+        if over && self.cap {
+            // The cap is done, an animation is not.
+            self.cap = false;
+            show_pivot(app, false);
+        }
         if ended {
             self.idle(app);
         }
@@ -551,7 +654,7 @@ impl Engine {
 
     /// The camera after `dt` of the current cap motion (0x180053c20 with
     /// the "object" model: the scene follows the cap).
-    fn moved(&self, s: &Scene, dt: f64) -> Option<ViewState> {
+    fn moved(&mut self, s: &Scene, dt: f64) -> Option<ViewState> {
         let pivot = self.pivot?;
         s.volume()?;
         if dt <= 0.0 {
@@ -560,8 +663,28 @@ impl Engine {
         let [tx, ty, tz, rx, ry, rz] = self.motion.map(|m| m * RATE * dt);
         let ViewState { mut pose, mut lens } = s.view;
         let angle = norm([rx, ry, rz]);
-        if s.kind != Kind::Flat && angle > MIN_ANGLE {
-            let axis = pose.rot.apply(scale([rx, ry, rz], 1.0 / angle));
+        if let Some(depth) = self.focus {
+            // Like a camera on an orbit (0x180052870): it turns about the
+            // point it looks at and does not pan.
+            let axis = pose.rot.0[2];
+            let at = add(pose.pos, scale(axis, -depth));
+            if s.kind().turns() && angle > MIN_ANGLE {
+                let about = pose.rot.apply(scale([rx, ry, -rz], 1.0 / angle));
+                pose.rot = Rot::about(about, -angle).after(&pose.rot);
+            }
+            let mut distance = depth;
+            if lens.perspective {
+                distance += (tz * depth).max(lens.near - depth);
+            } else {
+                lens = lens.scaled(tz.exp());
+            }
+            pose.pos = add(at, scale(pose.rot.0[2], distance));
+            self.focus = Some(distance);
+            return Some(ViewState { pose, lens });
+        }
+        if s.kind().turns() && angle > MIN_ANGLE {
+            // The cap's z axis points into the screen, the camera's out of it.
+            let axis = pose.rot.apply(scale([rx, ry, -rz], 1.0 / angle));
             pose = pose.rotated(&Rot::about(axis, -angle), pivot);
         }
         let offset = if lens.perspective {
@@ -582,12 +705,13 @@ impl Engine {
         let Some(old) = self.scene else {
             return self.refresh_all(app);
         };
-        let Some((view, kind)) = read_view(app) else {
+        let Some((view, rotatable, plane)) = read_view(app) else {
             return false;
         };
         self.scene = Some(Scene {
             view,
-            kind,
+            rotatable,
+            plane,
             target: read_point(app, "view.target"),
             selection: read_selection(app),
             // Kept while nothing says it changed, as the stock library does.
@@ -598,7 +722,7 @@ impl Engine {
     }
 
     fn refresh_all(&mut self, app: &mut impl App) -> bool {
-        let Some((view, kind)) = read_view(app) else {
+        let Some((view, rotatable, plane)) = read_view(app) else {
             return false;
         };
         // `coordinateSystem` is not needed: everything the engine writes is
@@ -609,7 +733,8 @@ impl Engine {
         };
         self.scene = Some(Scene {
             view,
-            kind,
+            rotatable,
+            plane,
             front,
             target: read_point(app, "view.target"),
             selection: read_selection(app),
@@ -620,25 +745,39 @@ impl Engine {
 
     /// Starts a motion (0x180067400) for the cap or for a command. False if
     /// the app has no view.
-    fn begin(&mut self, app: &mut impl App, cap: bool) -> bool {
-        if !self.moving {
-            let first = self.scene.is_none();
-            if !self.refresh(app) {
-                return false;
-            }
-            if first || self.pivot.is_none() {
-                self.choose_pivot(app);
-            }
-            app.set("hit.selectionOnly", Value::Bool(false));
-            self.moving = true;
-            self.last_frame = None;
-            app.set("motion", Value::Bool(true));
-        } else if cap {
-            return true;
+    fn begin(&mut self, app: &mut impl App) -> bool {
+        if !self.moving && !self.refresh_for_motion(app) {
+            return false;
         }
-        let flat = self.scene.is_some_and(|s| s.kind == Kind::Flat);
-        show_pivot(app, cap && !flat);
+        self.start(app, true, false);
         true
+    }
+
+    fn refresh_for_motion(&mut self, app: &mut impl App) -> bool {
+        let first = self.scene.is_none();
+        if !self.refresh(app) {
+            return false;
+        }
+        if first || self.pivot.is_none() {
+            self.choose_pivot(app);
+        }
+        true
+    }
+
+    /// Tells the app that a motion starts, unless one is under way. `told`:
+    /// it need not hear about `hit.selectionOnly`.
+    fn start(&mut self, app: &mut impl App, cap: bool, told: bool) {
+        self.cap |= cap;
+        if self.moving {
+            return;
+        }
+        if self.hit.is_none() && !told {
+            app.set("hit.selectionOnly", Value::Bool(false));
+        }
+        self.moving = true;
+        self.last_frame = None;
+        app.set("motion", Value::Bool(true));
+        show_pivot(app, cap && self.scene.is_some_and(|s| s.shows_pivot()));
     }
 
     /// Ends the motion unless something still moves.
@@ -654,6 +793,8 @@ impl Engine {
             return;
         }
         self.moving = false;
+        self.cap = false;
+        self.focus = None;
         show_pivot(app, false);
         app.set("motion", Value::Bool(false));
         let selection = read_selection(app);
@@ -672,23 +813,43 @@ impl Engine {
         let Some(scene) = self.scene else {
             return;
         };
+        self.hit = None;
         if !(self.user_pivot && self.pivot.is_some()) {
-            let Some(volume) = scene.volume() else {
+            // Not the selection: that is an option, off by default.
+            let Some(volume) = scene.model else {
                 return;
             };
             let auto = self.auto_pivot(app, &scene.view, &volume);
             self.pivot = Some(auto.unwrap_or_else(|| volume.center()));
         }
+        self.want_hit(app);
         if let Some(p) = self.pivot {
             app.set("pivot.position", Value::Point(p));
         }
     }
 
+    /// Perspective views want a hit in any case, though nothing the default
+    /// settings do depends on it.
+    fn want_hit(&mut self, app: &mut impl App) {
+        let Some(s) = self
+            .scene
+            .filter(|s| s.view.lens.perspective && self.hit.is_none())
+        else {
+            return;
+        };
+        let ViewState { pose, lens } = s.view;
+        if s.model.is_some_and(|m| m.in_camera(pose).min[2] < 1e-5) {
+            let aperture = lens.width() / HIT_VIEW.sqrt();
+            let direction = scale(pose.rot.0[2], -1.0);
+            self.hit = hit(app, aperture, direction, pose.pos);
+        }
+    }
+
     /// The point the user looks at, if the volume is larger than the view
     /// (0x180083ec0). `None` means the volume's centre.
-    fn auto_pivot(&self, app: &mut impl App, v: &ViewState, volume: &Aabb) -> Option<Vec3> {
+    fn auto_pivot(&mut self, app: &mut impl App, v: &ViewState, volume: &Aabb) -> Option<Vec3> {
         let tolerance = norm(volume.size()) / 100.0;
-        let old = || self.pivot.filter(|p| volume.contains(*p, tolerance));
+        let old = self.pivot.filter(|p| volume.contains(*p, tolerance));
         let mut b = volume.in_camera(v.pose);
         let mut eye = v.pose.pos;
         let mut lens = v.lens;
@@ -703,7 +864,7 @@ impl Engine {
             lens.far += back;
         }
         if b.min[2] >= 1e-5 {
-            return old();
+            return old;
         }
         let size = b.size();
         let (w, h) = (size[0] / lens.width(), size[1] / lens.height());
@@ -712,7 +873,8 @@ impl Engine {
         } else {
             1.0 / w.max(h)
         };
-        if seen > 1.0 {
+        // A view just fitted is at 1.
+        if seen > 1.0 + 1e-9 {
             return None;
         }
         let half = 0.5 / HIT_VIEW.sqrt();
@@ -725,34 +887,56 @@ impl Engine {
         };
         if meets(&part, &b) {
             let direction = scale(v.pose.rot.0[2], -1.0);
-            if let Some(hit) = hit(app, part.width(), direction, eye) {
+            let hit = hit(app, part.width(), direction, eye);
+            self.hit = hit;
+            if let Some(hit) = hit {
                 if volume.contains(hit, tolerance) {
                     return Some(hit);
                 }
             }
         }
-        old()
+        old
     }
 
     /// What a zoom button zooms towards.
-    fn zoom_point(&self, app: &mut impl App) -> Option<Vec3> {
+    fn zoom_point(&self, app: &mut impl App, function: u32) -> Option<Vec3> {
         let s = self.scene?;
-        let volume = s.volume()?;
-        let Some(pointer) = read_point(app, "pointer.position") else {
-            return Some(volume.center());
-        };
+        let volume = s.model?;
+        let pointer = read_point(app, "pointer.position")?;
         let ViewState { pose, lens } = s.view;
+        let straight = matches!(function, 0x2C | 0x2D | 0x31);
         if !lens.perspective {
-            return Some(pointer);
+            return Some(if straight { pose.pos } else { pointer });
         }
         let to = sub(pointer, pose.pos);
         let direction = scale(to, 1.0 / norm(to).max(f64::MIN_POSITIVE));
         // As much as the stock library asks for (0.0008 of a view 0.08 wide).
         let aperture = lens.width() / 100.0;
-        hit(app, aperture, direction, pose.pos)
-            .filter(|p| volume.contains(*p, SAME))
-            .or_else(|| enter(&volume, pose.pos, direction))
-            .or_else(|| Some(volume.center()))
+        let ahead = |z: f64| pose.to_world([0.0, 0.0, z]);
+        let b = volume.in_camera(pose);
+        // From inside, half as far as the volume reaches.
+        let front = ahead(if b.max[2] < 0.0 {
+            b.max[2]
+        } else {
+            b.min[2].min(0.0) / 2.0
+        });
+        if straight {
+            // Straight ahead, whatever the pointer is at.
+            let hit = self.hit.filter(|p| volume.contains(*p, SAME));
+            return Some(hit.map_or(front, |p| ahead(pose.to_camera(p)[2])));
+        }
+        if !crosses(&volume, pose.pos, direction) {
+            return Some(front);
+        }
+        let hit = hit(app, aperture, direction, pose.pos);
+        if hit.is_none() {
+            app.set(
+                "hit.aperture",
+                Value::Double(lens.width() / HIT_VIEW.sqrt()),
+            );
+        }
+        // Else as far as the volume's front.
+        Some(hit.filter(|p| volume.contains(*p, SAME)).unwrap_or(front))
     }
 }
 
@@ -816,13 +1000,13 @@ fn meets(view: &Lens, b: &Aabb) -> bool {
         })
 }
 
-/// Where a ray enters a box.
-fn enter(b: &Aabb, eye: Vec3, direction: Vec3) -> Option<Vec3> {
+/// Whether a ray meets a box.
+fn crosses(b: &Aabb, eye: Vec3, direction: Vec3) -> bool {
     let (mut near, mut far) = (0.0f64, f64::INFINITY);
     for i in 0..3 {
         if direction[i] == 0.0 {
             if eye[i] < b.min[i] || eye[i] > b.max[i] {
-                return None;
+                return false;
             }
             continue;
         }
@@ -831,7 +1015,7 @@ fn enter(b: &Aabb, eye: Vec3, direction: Vec3) -> Option<Vec3> {
         near = near.max(p.min(q));
         far = far.min(p.max(q));
     }
-    (near <= far).then(|| add(eye, scale(direction, near)))
+    near <= far
 }
 
 fn show_pivot(app: &mut impl App, show: bool) {
@@ -846,9 +1030,18 @@ fn hit(app: &mut impl App, aperture: f64, direction: Vec3, eye: Vec3) -> Option<
     read_point(app, "hit.lookat")
 }
 
-/// Writes the parts of a view that changed. `always` writes the pose even
-/// if it did not, as the stock library does in animations.
-fn write_view(app: &mut impl App, s: &mut Scene, v: ViewState, always: bool) {
+/// What to write even if it did not change, as the stock library does in
+/// animations.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Force {
+    Nothing,
+    Pose,
+    All,
+}
+
+/// Writes the parts of a view that changed, or are forced. A new `pivot`
+/// goes between the two.
+fn write_view(app: &mut impl App, s: &mut Scene, v: ViewState, force: Force, pivot: Option<Vec3>) {
     let extents = v.lens.to_extents();
     let m = v.pose.matrix();
     if !extents.iter().chain(&m).all(|x| x.is_finite()) {
@@ -856,10 +1049,14 @@ fn write_view(app: &mut impl App, s: &mut Scene, v: ViewState, always: bool) {
     }
     let old = s.view;
     s.view = v;
-    if !v.lens.perspective && !same(&extents, &old.lens.to_extents()) {
+    let zoomed = force == Force::All || !same(&extents, &old.lens.to_extents());
+    if !v.lens.perspective && zoomed {
         app.set("view.extents", Value::Box(extents));
     }
-    if always || !same(&m, &old.pose.matrix()) {
+    if let Some(p) = pivot {
+        app.set("pivot.position", Value::Point(p));
+    }
+    if force != Force::Nothing || !same(&m, &old.pose.matrix()) {
         app.set("view.affine", Value::Matrix(m));
     }
 }
@@ -906,30 +1103,26 @@ fn read_selection(app: &mut impl App) -> Option<Aabb> {
     }
 }
 
-/// The camera and what may be done with it.
-fn read_view(app: &mut impl App) -> Option<(ViewState, Kind)> {
+/// The camera, whether it may be rotated, and the construction plane.
+fn read_view(app: &mut impl App) -> Option<(ViewState, bool, Option<Vec3>)> {
     let pose = read_pose(app)?;
-    let (lens, kind) = if read_bool(app, "view.perspective") == Some(true) {
+    let (lens, rotatable, plane) = if read_bool(app, "view.perspective") == Some(true) {
         let lens = match app.get("view.frustum") {
             Some(Value::Frustum(f)) => Lens::frustum(f),
             _ => Lens::default_frustum(),
         };
-        (lens, Kind::Perspective)
+        (lens, true, None)
     } else {
         let Some(Value::Box(b)) = app.get("view.extents") else {
             return None;
         };
-        let facing = match app.get("view.constructionPlane") {
-            Some(Value::Plane([a, b, c, _])) => dot(pose.rot.0[2], [a, b, c]).abs() >= 0.999_999_99,
-            _ => false,
+        let plane = match app.get("view.constructionPlane") {
+            Some(Value::Plane([a, b, c, _])) => Some([a, b, c]),
+            _ => None,
         };
         let rotatable = read_bool(app, "view.rotatable") != Some(false);
-        let kind = if facing || !rotatable {
-            Kind::Flat
-        } else {
-            Kind::Free
-        };
-        (Lens::extents(b), kind)
+        (Lens::extents(b), rotatable, plane)
     };
-    lens.valid().then_some((ViewState { pose, lens }, kind))
+    lens.valid()
+        .then_some((ViewState { pose, lens }, rotatable, plane))
 }
