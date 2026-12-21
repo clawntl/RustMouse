@@ -77,17 +77,13 @@ pub fn link() {
         .expect("exports.txt");
     let list = parse(&list);
     if var("CARGO_CFG_TARGET_ENV") == "msvc" {
-        let x86 = var("CARGO_CFG_TARGET_ARCH") == "x86";
+        // Undecorated even for x86 `__stdcall`: the linker finds the
+        // decorated symbol, and merges the entry with rustc's own export of
+        // the name. Naming the symbol would export it twice.
         for e in list {
-            let symbol = match e.kind {
-                Kind::Stdcall(n) if x86 => format!("_{}@{n}", e.name),
-                // The linker adds the x86 underscore itself to names
-                // without an `@`.
-                _ => e.name.clone(),
-            };
             let data = if e.kind == Kind::Data { ",DATA" } else { "" };
             println!(
-                "cargo:rustc-cdylib-link-arg=/EXPORT:{}={symbol},@{}{data}",
+                "cargo:rustc-cdylib-link-arg=/EXPORT:{},@{}{data}",
                 e.name, e.ordinal
             );
         }

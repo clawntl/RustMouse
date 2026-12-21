@@ -258,17 +258,28 @@ impl State {
         Ok(())
     }
 
+    /// Kernel object name prefix. In debug builds a program that loads the
+    /// DLL (`tdxnavlib/examples/navprobe.rs`) can set it by environment; the
+    /// window message then keeps its stock name, which TDxNavLib expects.
+    fn prefix(&self) -> String {
+        if cfg!(debug_assertions) && self.prefix.is_empty() {
+            return std::env::var("RUSTMOUSE_PREFIX").unwrap_or_default();
+        }
+        self.prefix.clone()
+    }
+
     /// Connects, starting the server if it is not running.
     fn connect(&self) -> Result<Ipc, i32> {
         const NOT_RUNNING: [i32; 3] = [code::NO_MAP, code::NO_VIEW, code::SERVER_GONE];
         const STEP: Duration = Duration::from_millis(500);
-        let connect = || Ipc::connect(&self.prefix);
+        let prefix = self.prefix();
+        let connect = || Ipc::connect(&prefix);
         let error = match connect() {
             Ok(ipc) => return Ok(ipc),
             Err(e) if NOT_RUNNING.contains(&e.code) => e,
             Err(_) => return Err(err::FAILED),
         };
-        if !self.prefix.is_empty() {
+        if !prefix.is_empty() {
             // Tests run their own server and must not start the real one.
             return Err(spw_error(error).max(err::NO_DRIVER));
         }

@@ -30,6 +30,7 @@ impl Server {
     fn start(prefix: &str) -> Self {
         let options = Options {
             prefix: prefix.to_owned(),
+            stock_message: false,
             idle_exit: None,
             hid: false,
         };

@@ -582,6 +582,7 @@ impl Server {
             self.counter = self.counter.wrapping_add(1);
         }
         let counter = self.counter;
+        tracing::trace!(handle, counter, ?event, "event");
         if let Some(c) = self.conn(handle) {
             p.send(c.map_num, kind, counter, &event.encode());
         }

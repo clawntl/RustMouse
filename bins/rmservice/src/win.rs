@@ -59,6 +59,9 @@ pub struct Options {
     /// Prefix for every kernel object and window class name. Empty in real
     /// use; tests set it so they do not meet a running server.
     pub prefix: String,
+    /// Keep the stock window message name despite a prefix, for clients that
+    /// insist on it, and do not broadcast with it.
+    pub stock_message: bool,
     /// Exit after this long without any client attached. `None` = never.
     pub idle_exit: Option<Duration>,
     /// Read real devices.
@@ -69,6 +72,7 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             prefix: String::new(),
+            stock_message: false,
             idle_exit: Some(Duration::from_secs(60)),
             hid: true,
         }
@@ -732,7 +736,11 @@ impl Service {
             return Err(Error::AlreadyRunning);
         }
 
-        let message = wide(&format!("{prefix}{}", names::window_message_name(0)));
+        let message_prefix = if options.stock_message { "" } else { prefix };
+        let message = wide(&format!(
+            "{message_prefix}{}",
+            names::window_message_name(0)
+        ));
         // SAFETY: NUL-terminated name.
         let message = unsafe { RegisterWindowMessageW(message.as_ptr()) };
         if message == 0 {
@@ -777,6 +785,9 @@ impl Service {
     /// Tells apps that lost an earlier server to reconnect (s80trans
     /// `0x18000cc00`, end of `UdTransInit`).
     fn announce(&self) {
+        if self.options.stock_message && !self.options.prefix.is_empty() {
+            return;
+        }
         let pid = std::process::id() as usize & 0xFFFF;
         // SAFETY: a registered message without pointers.
         unsafe { PostMessageW(HWND_BROADCAST, self.platform.message, pid, 0xFD_0000) };

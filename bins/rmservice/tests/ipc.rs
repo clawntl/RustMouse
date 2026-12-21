@@ -191,6 +191,7 @@ fn window() -> HWND {
 fn start(prefix: &str, idle: Duration) -> (InputSender, std::thread::JoinHandle<()>) {
     let options = Options {
         prefix: prefix.to_owned(),
+        stock_message: false,
         idle_exit: Some(idle),
         hid: false,
     };
