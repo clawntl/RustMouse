@@ -105,6 +105,8 @@ Measured with `bins/tdxnavlib/examples/navprobe.rs`, which runs a NavLib DLL pri
 
 `tools/oracle/navdiff/diff.py` compares both DLLs on random scenes (seeds 1–5: 1,440 scenes, about 36,000 writes, no difference beyond the ones below). 96 stock recordings are golden tests in `crates/navlib/tests`.
 
+**In a real app:** `runwith` (`bins/tdxnavlib/examples/runwith.rs`) starts rmservice and an app that has our siappdll and TDxNavLib already loaded, so nothing needs installing. KiCad 10's PCB editor loads both and connects this way (2026-12-21, no cap motion tried yet).
+
 **Different on purpose:**
 
 - When an app writes `pivot.position` before the first motion, stock writes 0, 0, 0 back to it. Ours writes the app's value.
