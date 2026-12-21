@@ -1,0 +1,889 @@
+//! SpaceWare server state machine.
+//!
+//! Behaviour follows s80trans.dll 3.10.26171.3006 (SHA-256 `056e9d6e…3f72`):
+//! dispatcher `0x180008930`, OPEN `0x180004850`, CLOSE `0x1800065f0`, event
+//! builder `0x18000d7c0` / `0x18000d390`, and the oracle traces in
+//! `crates/spw-proto/tests/traces`. Everything Windows-specific is behind
+//! [`Platform`], and time is a millisecond count passed in by the caller.
+
+use rustmouse_hid::{Axes, VirtualKey};
+use rustmouse_spw_proto::command::{
+    DevPort, DeviceInfoReply, DevicePortReply, DriverInfoReply, HandshakeReply, NAME_LEN,
+    OpenPortReply, OpenReply, OpenRequest, split_handle,
+};
+use rustmouse_spw_proto::event::{DEFAULT_PERIOD, Event, SpwEvent, kind};
+use rustmouse_spw_proto::sync::{Opcode, SyncPacket, SyncReply, item, server_hash_code};
+use rustmouse_spw_proto::{Command, DecodeError, HandleWidth, OpenTarget, Reader, Writer};
+
+/// Motion events are at least this far apart (stock: about 16 ms).
+const MOTION_INTERVAL: u64 = 16;
+/// A device report this close to the next motion slot is sent at once, so
+/// report jitter does not turn into skipped slots.
+const MOTION_SLACK: u64 = 3;
+/// Delay between the OPEN reply and the query event, so the client has
+/// mapped its ring (stock: 45–60 ms in the traces).
+const OPEN_QUERY_DELAY: u64 = 50;
+/// Longest period the stock server reports; anything else becomes
+/// [`DEFAULT_PERIOD`] (s80trans `0x18000d7c0`).
+const MAX_PERIOD: u64 = 160;
+
+/// Reply header status for a payload that is too short (s80trans −0xD).
+pub const STATUS_SHORT: i32 = -0x0D;
+/// Reply header status for an unknown command (s80trans −0xE).
+pub const STATUS_UNKNOWN: i32 = -0x0E;
+/// Reply header status when a handler produced no reply (s80trans −0x10).
+pub const STATUS_NO_REPLY: i32 = -0x10;
+
+/// Payload status: generic error (`SPW_ERROR`).
+const SPW_ERROR: i32 = 1;
+/// Payload status for an unknown app handle (seen in every s80trans handler).
+const BAD_HANDLE: i32 = 2;
+
+/// Server-only command: quit (s80trans dispatcher case 4).
+const CMD_QUIT: i32 = 4;
+
+/// Axis bits of the translations and the rotations.
+const TRANSLATION: u32 = 0x07;
+const ROTATION: u32 = 0x38;
+
+/// What the platform knows about a new connection's client.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Link {
+    /// Per-connection map number.
+    pub map_num: u32,
+    /// Process owning the client window.
+    pub pid: u32,
+    /// Base name of that process's executable.
+    pub exe: String,
+}
+
+/// Windows side of the server.
+pub trait Platform {
+    /// Creates the event map for a client window. `None` if the window does
+    /// not exist or no map is free.
+    fn open_link(&mut self, hwnd: u64) -> Option<Link>;
+    /// Destroys the event map.
+    fn close_link(&mut self, map_num: u32);
+    /// Queues an event record and notifies the client.
+    fn send(&mut self, map_num: u32, kind: u32, counter: u8, data: &[u8]);
+    /// Empties the ring; returns the sequence number the next event will use.
+    fn resync(&mut self, map_num: u32) -> u16;
+}
+
+/// The device the server reports to clients.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Device {
+    /// USB product ID, used as the SiApp device type.
+    pub pid: u16,
+    /// bcdDevice.
+    pub version: u16,
+    /// Product name.
+    pub name: String,
+    /// Number of buttons.
+    pub buttons: u32,
+    /// HID interface path.
+    pub path: String,
+}
+
+/// Reply to one request.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Reply {
+    /// Header status 1 and this payload.
+    Data(Vec<u8>),
+    /// Negative header status, no payload.
+    Fail(i32),
+}
+
+/// How a client wants its buttons.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ButtonStyle {
+    /// Type 1 events with bit masks.
+    Classic,
+    /// Type 0x11 events with a V3DCMD function.
+    V3dCmd,
+}
+
+#[derive(Debug)]
+struct Conn {
+    handle: u64,
+    map_num: u32,
+    pid: u32,
+    app: String,
+    hash: u32,
+    style: ButtonStyle,
+    /// Classic button state (`bData` "current").
+    button_mask: u32,
+    last_event: u64,
+    /// Enabled axes, TX..RZ in bits 0..5.
+    axes_mask: u32,
+    dominant: bool,
+    /// Overall, then TX..RZ (items 0x0E..=0x14).
+    scales: [f32; 7],
+    /// Current button bank, as the UTF-16 bytes the client sent.
+    bank: Vec<u8>,
+}
+
+/// One entry of the OPEN hint blob.
+#[derive(Debug, PartialEq, Eq)]
+enum Hint {
+    Number(u32, u32),
+    Text(u32, String),
+}
+
+/// Parses the OPEN hint blob: entries of `{u32 1, u32 id, u32 type, value}`,
+/// type 1 = `u32`, type 4 = `u32 byte_len` + UTF-16. Decoded from the OPENs
+/// in the oracle traces. Stops at the first entry it does not understand.
+fn parse_hints(blob: &[u8]) -> Vec<Hint> {
+    fn entry(r: &mut Reader<'_>) -> Result<Hint, DecodeError> {
+        let _one = r.u32()?;
+        let id = r.u32()?;
+        match r.u32()? {
+            1 => Ok(Hint::Number(id, r.u32()?)),
+            4 => {
+                let n = r.u32()? as usize;
+                let text = rustmouse_spw_proto::codec::from_utf16z(r.bytes(n)?);
+                Ok(Hint::Text(id, text))
+            }
+            _ => Err(DecodeError::Invalid("hint type")),
+        }
+    }
+    let mut r = Reader::new(blob);
+    let mut out = Vec::new();
+    while let Ok(h) = entry(&mut r) {
+        out.push(h);
+    }
+    out
+}
+
+/// Hint that 3DxTest and every NavLib client send and TDxInput does not; the
+/// first group gets V3DCMD events, the second classic ones [inferred].
+const HINT_V3DCMD: u32 = 3;
+
+/// HID frame (X right, Y towards the user, Z down) to SiApp frame (X right,
+/// Y up, Z away from the user): Y and Z swap and change sign, for both
+/// translation and rotation (s80trans `0x18000d390`).
+pub fn siapp_frame(a: Axes) -> [i32; 6] {
+    let a = a.map(i32::from);
+    [a[0], -a[2], -a[1], a[3], -a[5], -a[4]]
+}
+
+/// Classic button bit of a virtual key under the stock default profile, from
+/// the `actions-sample` and `tdxinput` traces: Menu is bit 31, the view keys
+/// use their V3DK value, other keys send nothing.
+fn classic_bit(key: VirtualKey) -> Option<u32> {
+    match key.value() {
+        1 => Some(31),
+        v @ 3..=12 => Some(v),
+        _ => None,
+    }
+}
+
+/// Keys the stock default profile sends as V3DCMDs (`3dxtest-buttons`,
+/// `kicad`, `fusion` traces: 1–16). Keys 5–10 are inferred. Esc, Alt, Shift
+/// and Ctrl are keystrokes, not events.
+fn v3dcmd(key: VirtualKey) -> Option<u32> {
+    match key.value() {
+        v @ 1..=22 => Some(v),
+        _ => None,
+    }
+}
+
+/// Button names the stock server reports (`tdxinput` trace, buttons 1–15).
+fn button_name(button: u32) -> &'static str {
+    match button {
+        1 => "Menu",
+        2 => "Fit",
+        3 => "T",
+        5 => "R",
+        6 => "F",
+        9 => "Roll +",
+        13 => "1",
+        14 => "2",
+        15 => "3",
+        16 => "4",
+        _ => "",
+    }
+}
+
+fn u32s(values: &[u32]) -> Vec<u8> {
+    values.iter().flat_map(|v| v.to_le_bytes()).collect()
+}
+
+fn named(status: i32, name: &str) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.i32(status).cstr(name, NAME_LEN);
+    w.into_bytes()
+}
+
+/// The server.
+#[derive(Debug)]
+pub struct Server {
+    message: u32,
+    connected: bool,
+    /// Kept after unplugging, so open clients still get sensible answers.
+    device: Device,
+    conns: Vec<Conn>,
+    next_handle: u64,
+    foreground: u32,
+    grabbed: Option<u64>,
+    focused: Option<u64>,
+    /// Queries to send: when, and to which handle.
+    queries: Vec<(u64, u64)>,
+    /// Current deflection, SiApp frame.
+    axes: [i32; 6],
+    /// Connection that got motion and not yet a zero event.
+    moving: Option<u64>,
+    next_motion: u64,
+    /// Keys whose press went to `focused`.
+    held: Vec<VirtualKey>,
+    /// wParam counter: advances on motion and zero events, server-wide.
+    counter: u8,
+    quit: bool,
+}
+
+impl Server {
+    /// `message` is the id of the registered `SpaceWareMessage00`.
+    pub fn new(message: u32) -> Self {
+        Self {
+            message,
+            connected: false,
+            device: Device::default(),
+            conns: Vec::new(),
+            // Fits in 31 bits: WOW64 clients keep only the low half.
+            next_handle: 0x0001_0000,
+            foreground: 0,
+            grabbed: None,
+            focused: None,
+            queries: Vec::new(),
+            axes: [0; 6],
+            moving: None,
+            next_motion: 0,
+            held: Vec::new(),
+            counter: 0,
+            quit: false,
+        }
+    }
+
+    /// Number of open connections.
+    pub fn connections(&self) -> usize {
+        self.conns.len()
+    }
+
+    /// Whether a client asked the server to quit.
+    pub fn quit_requested(&self) -> bool {
+        self.quit
+    }
+
+    fn conn(&mut self, handle: u64) -> Option<&mut Conn> {
+        self.conns.iter_mut().find(|c| c.handle == handle)
+    }
+
+    // ----- requests -----
+
+    /// Handles one request. `None` means the command has no reply; a client
+    /// that waits for one anyway gets [`STATUS_NO_REPLY`].
+    pub fn request(
+        &mut self,
+        cmd: i32,
+        payload: &[u8],
+        now: u64,
+        p: &mut impl Platform,
+    ) -> Option<Reply> {
+        if cmd == CMD_QUIT {
+            self.quit = true;
+            return Some(Reply::Data(u32s(&[0])));
+        }
+        let Some(command) = u32::try_from(cmd).ok().and_then(Command::from_u32) else {
+            tracing::warn!(cmd, "unknown command");
+            return Some(Reply::Fail(STATUS_UNKNOWN));
+        };
+        tracing::debug!(?command, len = payload.len(), "request");
+        let result = match command {
+            Command::Handshake => Ok(Some(HandshakeReply::STOCK.encode())),
+            Command::Init => Reader::new(payload)
+                .u64()
+                .map(|v| Some(u32s(&[if v == 1 { 0 } else { u32::MAX }]))),
+            // siappdll keeps the count as its "initialized" marker, so it
+            // must not be zero. Devices can arrive later by hot-plug.
+            Command::NumDevices => Ok(Some(u32s(&[1]))),
+            Command::GetDriverInfo => Ok(Some(driver_info().encode())),
+            Command::Open | Command::OpenPort => self.open(command, payload, now, p).map(Some),
+            _ => self.conn_request(command, payload, now, p),
+        };
+        match result {
+            Ok(reply) => reply.map(Reply::Data),
+            Err(e) => {
+                tracing::warn!(?command, len = payload.len(), %e, "bad request");
+                Some(Reply::Fail(STATUS_SHORT))
+            }
+        }
+    }
+
+    /// Requests addressed to an open connection.
+    fn conn_request(
+        &mut self,
+        cmd: Command,
+        payload: &[u8],
+        now: u64,
+        p: &mut impl Platform,
+    ) -> Result<Option<Vec<u8>>, DecodeError> {
+        let (wire, rest) = split_handle(payload, HandleWidth::Eight)?;
+        let mut args = Reader::new(rest);
+        // Like the stock server, compare the low 32 bits only.
+        let known = self.conn(wire & 0xFFFF_FFFF).map(|c| c.handle);
+        let status = if known.is_some() { 0 } else { BAD_HANDLE };
+        if known.is_none() {
+            tracing::warn!(?cmd, wire, "unknown handle");
+        }
+        Ok(match cmd {
+            Command::Close => {
+                if let Some(h) = known {
+                    self.close(h, now, p);
+                }
+                None
+            }
+            Command::Grab => {
+                let _exclusive = args.u32()?;
+                if known.is_some() {
+                    self.grabbed = known;
+                    self.refocus(now, p);
+                    self.query(known, now);
+                }
+                Some(u32s(&[status as u32]))
+            }
+            Command::Release => {
+                if known.is_some() && self.grabbed == known {
+                    self.grabbed = None;
+                    self.refocus(now, p);
+                    // The stock server sends a zero event and queries again
+                    // even if the focus stays here (`kicad` trace).
+                    if self.focused == known {
+                        self.zero(known, now, p);
+                        self.query(known, now);
+                    }
+                }
+                None
+            }
+            Command::GetDeviceInfo => Some(device_info(status, &self.device).encode()),
+            Command::GetDevicePort => Some(
+                DevicePortReply {
+                    status,
+                    port: dev_port(&self.device),
+                }
+                .encode(),
+            ),
+            Command::GetDeviceName => Some(named(status, &self.device.name)),
+            Command::GetButtonName | Command::GetButtonNameV3dk => {
+                Some(named(status, button_name(args.u32()?)))
+            }
+            Command::GetButtonV3dk => Some(u32s(&[status as u32, args.u32()?])),
+            Command::GetDeviceImageFileName => Some(u32s(&[SPW_ERROR as u32])),
+            Command::SyncGet => {
+                let packet = SyncPacket::decode(rest)?;
+                // What the client can take, as s80trans computes it
+                // (`0x180006d00`): the request is padded to that size.
+                let room = payload.len() - 4;
+                let reply = match known.and_then(|h| self.conn(h)) {
+                    None => SyncReply::Error(BAD_HANDLE),
+                    Some(c) => c.sync_get(&packet, room),
+                };
+                Some(reply.encode())
+            }
+            Command::SyncSet => {
+                let packet = SyncPacket::decode(rest)?;
+                if let Some(c) = known.and_then(|h| self.conn(h)) {
+                    c.sync_set(&packet)?;
+                    self.pump_motion(now, p);
+                }
+                None
+            }
+            Command::Resync => {
+                let map = known.and_then(|h| self.conn(h)).map(|c| c.map_num);
+                let seq = map.map_or(0, |m| p.resync(m));
+                Some(seq.to_le_bytes().to_vec())
+            }
+            Command::GrabAttachProcessId => Some(open_reply(SPW_ERROR, 0, u32::MAX, u32::MAX, 0)),
+            // Accepted and ignored until Phase 6 (LEDs, LCD images, grab
+            // types) and Phase 10 (UI modes).
+            _ => {
+                tracing::debug!(?cmd, "ignored");
+                None
+            }
+        })
+    }
+
+    fn open(
+        &mut self,
+        cmd: Command,
+        payload: &[u8],
+        now: u64,
+        p: &mut impl Platform,
+    ) -> Result<Vec<u8>, DecodeError> {
+        let req = OpenRequest::decode(cmd, payload, HandleWidth::Eight)?;
+        let Some(link) = p.open_link(req.hwnd) else {
+            tracing::warn!(app = req.app_name, hwnd = req.hwnd, "open failed");
+            return Ok(match req.target {
+                OpenTarget::Device(_) => open_reply(SPW_ERROR, 0, u32::MAX, u32::MAX, 0),
+                OpenTarget::Port(port) => OpenPortReply {
+                    status: SPW_ERROR,
+                    handle: 0,
+                    port,
+                    map_num: u32::MAX,
+                    message: 0,
+                }
+                .encode(HandleWidth::Eight),
+            });
+        };
+        self.next_handle += 0x10;
+        let handle = self.next_handle;
+        let hints = parse_hints(&req.hints);
+        let style = if hints.contains(&Hint::Number(HINT_V3DCMD, 1)) {
+            ButtonStyle::V3dCmd
+        } else {
+            ButtonStyle::Classic
+        };
+        let map_num = link.map_num;
+        tracing::info!(
+            app = req.app_name,
+            exe = link.exe,
+            pid = link.pid,
+            map_num,
+            ?hints,
+            "open"
+        );
+        self.conns.push(Conn {
+            handle,
+            map_num,
+            pid: link.pid,
+            app: req.app_name,
+            hash: server_hash_code(link.exe.as_bytes(), req.hwnd as u32),
+            style,
+            button_mask: 0,
+            last_event: 0,
+            axes_mask: TRANSLATION | ROTATION,
+            dominant: false,
+            scales: [1.0; 7],
+            bank: Vec::new(),
+        });
+        self.refocus(now, p);
+        // OPEN re-queries whoever has the focus (`kicad` trace), or the new
+        // client if nobody has it. Never before the client can listen.
+        self.queries.retain(|q| q.1 != handle);
+        self.query(self.focused.or(Some(handle)), now + OPEN_QUERY_DELAY);
+        Ok(match req.target {
+            OpenTarget::Device(id) => open_reply(0, handle, id, map_num, self.message),
+            OpenTarget::Port(_) => OpenPortReply {
+                status: 0,
+                handle,
+                port: dev_port(&self.device),
+                map_num,
+                message: self.message,
+            }
+            .encode(HandleWidth::Eight),
+        })
+    }
+
+    fn close(&mut self, handle: u64, now: u64, p: &mut impl Platform) {
+        let Some(i) = self.conns.iter().position(|c| c.handle == handle) else {
+            return;
+        };
+        let c = self.conns.remove(i);
+        tracing::info!(app = c.app, map_num = c.map_num, "close");
+        self.queries.retain(|q| q.1 != handle);
+        for slot in [&mut self.grabbed, &mut self.focused, &mut self.moving] {
+            if *slot == Some(handle) {
+                *slot = None;
+            }
+        }
+        p.close_link(c.map_num);
+        self.refocus(now, p);
+    }
+
+    /// Drops the connections whose client is gone.
+    pub fn clients_died(&mut self, maps: &[u32], now: u64, p: &mut impl Platform) {
+        let dead: Vec<u64> = self
+            .conns
+            .iter()
+            .filter(|c| maps.contains(&c.map_num))
+            .map(|c| c.handle)
+            .collect();
+        for h in dead {
+            self.close(h, now, p);
+        }
+    }
+
+    // ----- focus -----
+
+    /// Tells the server which process owns the foreground window.
+    pub fn set_foreground(&mut self, pid: u32, now: u64, p: &mut impl Platform) {
+        if self.foreground != pid {
+            self.foreground = pid;
+            self.refocus(now, p);
+        }
+    }
+
+    /// Picks the connection that gets events: the one that grabbed the
+    /// device (NavLib clients do, also when their UI is in another process,
+    /// like the browser bridge), else the newest one of the foreground
+    /// process.
+    fn refocus(&mut self, now: u64, p: &mut impl Platform) {
+        let target = self.grabbed.or_else(|| {
+            self.conns
+                .iter()
+                .rev()
+                .find(|c| c.pid == self.foreground)
+                .map(|c| c.handle)
+        });
+        if target == self.focused {
+            return;
+        }
+        // Also without motion (`actions-sample` trace, t=135838).
+        self.zero(self.focused, now, p);
+        for key in std::mem::take(&mut self.held) {
+            self.key_event(key, false, now, p);
+        }
+        self.focused = target;
+        self.query(target, now);
+    }
+
+    fn query(&mut self, handle: Option<u64>, at: u64) {
+        if let Some(h) = handle {
+            if !self.queries.iter().any(|q| q.1 == h) {
+                self.queries.push((at, h));
+            }
+        }
+    }
+
+    // ----- events -----
+
+    fn emit(&mut self, handle: u64, event: &Event, p: &mut impl Platform) {
+        let kind = match event {
+            Event::Spw(e) => e.kind,
+            Event::App { .. } => kind::APP,
+            Event::Sync(_) => kind::SYNC,
+            Event::Cmd { .. } => kind::CMD,
+        };
+        if matches!(kind, kind::MOTION | kind::ZERO) {
+            self.counter = self.counter.wrapping_add(1);
+        }
+        let counter = self.counter;
+        if let Some(c) = self.conn(handle) {
+            p.send(c.map_num, kind, counter, &event.encode());
+        }
+    }
+
+    /// Sends a motion or zero event with its period.
+    fn emit_spaceball(&mut self, handle: u64, mut e: SpwEvent, now: u64, p: &mut impl Platform) {
+        let Some(c) = self.conn(handle) else { return };
+        let dt = now.saturating_sub(c.last_event);
+        c.last_event = now;
+        e.period = if (1..=MAX_PERIOD).contains(&dt) {
+            dt as i32
+        } else {
+            DEFAULT_PERIOD
+        };
+        self.emit(handle, &Event::Spw(e), p);
+    }
+
+    fn zero(&mut self, handle: Option<u64>, now: u64, p: &mut impl Platform) {
+        self.moving = None;
+        if let Some(h) = handle {
+            let zero = SpwEvent {
+                kind: kind::ZERO,
+                ..SpwEvent::default()
+            };
+            self.emit_spaceball(h, zero, now, p);
+        }
+    }
+
+    fn pump_motion(&mut self, now: u64, p: &mut impl Platform) {
+        let axes = self.axes;
+        let Some((h, out)) = self
+            .focused
+            .and_then(|h| self.conn(h))
+            .map(|c| (c.handle, c.filter(axes)))
+        else {
+            return;
+        };
+        if out == [0; 6] {
+            if self.moving.is_some() {
+                self.zero(Some(h), now, p);
+            }
+        } else if self.moving != Some(h) || now + MOTION_SLACK >= self.next_motion {
+            self.moving = Some(h);
+            self.next_motion = now + MOTION_INTERVAL;
+            self.emit_spaceball(h, SpwEvent::motion(out), now, p);
+        }
+    }
+
+    /// New axis values from the device, in the HID frame.
+    pub fn motion(&mut self, axes: Axes, now: u64, p: &mut impl Platform) {
+        self.axes = siapp_frame(axes);
+        self.pump_motion(now, p);
+    }
+
+    /// A button changed.
+    pub fn button(&mut self, key: VirtualKey, pressed: bool, now: u64, p: &mut impl Platform) {
+        match (self.held.iter().position(|&k| k == key), pressed) {
+            (None, true) => self.held.push(key),
+            (Some(i), false) => {
+                self.held.remove(i);
+            }
+            // Repeated press, or a release of a key that was pressed before
+            // the focus moved here.
+            _ => return,
+        }
+        self.key_event(key, pressed, now, p);
+    }
+
+    fn key_event(&mut self, key: VirtualKey, pressed: bool, now: u64, p: &mut impl Platform) {
+        let Some(c) = self.focused.and_then(|h| self.conn(h)) else {
+            return;
+        };
+        let handle = c.handle;
+        if key == VirtualKey::Rotate {
+            if pressed {
+                self.toggle_rotation(handle, now, p);
+            }
+            return;
+        }
+        let event = match c.style {
+            ButtonStyle::V3dCmd => v3dcmd(key).map(|function| Event::Cmd {
+                pressed: pressed.into(),
+                function,
+            }),
+            ButtonStyle::Classic => classic_bit(key).map(|bit| {
+                let (last, bit) = (c.button_mask, 1 << bit);
+                let (down, up) = if pressed { (bit, 0) } else { (0, bit) };
+                c.button_mask = last & !up | down;
+                Event::Spw(SpwEvent {
+                    kind: kind::BUTTON,
+                    buttons: [last, c.button_mask, down, up],
+                    ..SpwEvent::default()
+                })
+            }),
+        };
+        if let Some(e) = event {
+            self.emit(handle, &e, p);
+        }
+    }
+
+    /// The Rotate button: enables translation, toggles rotation and tells
+    /// the client both filter states (`kicad` trace, four presses).
+    fn toggle_rotation(&mut self, handle: u64, now: u64, p: &mut impl Platform) {
+        let Some(c) = self.conn(handle) else { return };
+        c.axes_mask = (c.axes_mask ^ ROTATION) | TRANSLATION;
+        let (hash_code, rotation) = (c.hash, c.filter_state(2));
+        for (filter, value) in [(1, 1), (2, rotation)] {
+            let event = Event::Sync(SyncPacket {
+                hash_code,
+                opcode: Opcode::Set,
+                item: item::FILTER,
+                args: u32s(&[filter, value]),
+            });
+            self.emit(handle, &event, p);
+        }
+        self.pump_motion(now, p);
+    }
+
+    /// A device arrived.
+    pub fn device_added(&mut self, device: Device) {
+        tracing::info!(name = device.name, pid = device.pid, "device connected");
+        self.device = device;
+        self.connected = true;
+    }
+
+    /// The device with this path went away: everything returns to rest.
+    pub fn device_removed(&mut self, path: &str, now: u64, p: &mut impl Platform) {
+        if !self.connected || self.device.path != path {
+            return;
+        }
+        tracing::info!("device disconnected");
+        self.connected = false;
+        self.motion([0; 6], now, p);
+        while let Some(&key) = self.held.first() {
+            self.button(key, false, now, p);
+        }
+    }
+
+    // ----- time -----
+
+    /// When [`Server::tick`] next has something to do.
+    pub fn deadline(&self) -> Option<u64> {
+        let motion = self.moving.map(|_| self.next_motion);
+        self.queries.iter().map(|q| q.0).chain(motion).min()
+    }
+
+    /// Does the work that is due.
+    pub fn tick(&mut self, now: u64, p: &mut impl Platform) {
+        let (due, later): (Vec<_>, Vec<_>) = std::mem::take(&mut self.queries)
+            .into_iter()
+            .partition(|q| q.0 <= now);
+        self.queries = later;
+        for (_, handle) in due {
+            if let Some(hash_code) = self.conn(handle).map(|c| c.hash) {
+                let query = Event::Sync(SyncPacket {
+                    hash_code,
+                    opcode: Opcode::Command,
+                    item: item::QUERY,
+                    args: Vec::new(),
+                });
+                self.emit(handle, &query, p);
+            }
+        }
+        if self.moving.is_some() && now >= self.next_motion {
+            self.pump_motion(now, p);
+        }
+    }
+}
+
+impl Conn {
+    /// Value of SiSync filter 1 (translation), 2 (rotation) or 3 (dominant).
+    fn filter_state(&self, filter: u32) -> u32 {
+        u32::from(match filter {
+            1 => self.axes_mask & TRANSLATION != 0,
+            2 => self.axes_mask & ROTATION != 0,
+            _ => self.dominant,
+        })
+    }
+
+    fn filter(&self, axes: [i32; 6]) -> [i32; 6] {
+        let mut out = [0; 6];
+        for (i, v) in out.iter_mut().enumerate() {
+            if self.axes_mask & (1 << i) != 0 {
+                *v = (axes[i] as f32 * self.scales[0] * self.scales[i + 1]).round() as i32;
+            }
+        }
+        if self.dominant {
+            let mut top = 0;
+            for i in 1..out.len() {
+                if out[i].unsigned_abs() > out[top].unsigned_abs() {
+                    top = i;
+                }
+            }
+            for (i, v) in out.iter_mut().enumerate() {
+                if i != top {
+                    *v = 0;
+                }
+            }
+        }
+        out
+    }
+
+    fn sync_get(&self, packet: &SyncPacket, room: usize) -> SyncReply {
+        let args = match packet.item {
+            item::VERSION => u32s(&[2, 0]),
+            item::NUM_FUNCTIONS => u32s(&[0]),
+            item::FILTER => match Reader::new(&packet.args).u32() {
+                Ok(filter @ 1..=3) => u32s(&[filter, self.filter_state(filter)]),
+                _ => return SyncReply::Error(SPW_ERROR),
+            },
+            item::AXES_STATE => u32s(&[self.axes_mask]),
+            i @ item::SCALE_OVERALL..=item::SCALE_RZ => {
+                u32s(&[self.scales[(i - item::SCALE_OVERALL) as usize].to_bits()])
+            }
+            item::CURRENT_BANK if self.bank.is_empty() => vec![0; 2],
+            item::CURRENT_BANK => self.bank.clone(),
+            item => {
+                tracing::warn!(item, "unsupported SiSync get");
+                return SyncReply::Error(SPW_ERROR);
+            }
+        };
+        let reply = SyncPacket {
+            opcode: Opcode::Set,
+            args,
+            ..packet.clone()
+        };
+        match reply.encode().len() {
+            size if size > room => SyncReply::TooSmall(size as u32),
+            _ => SyncReply::Ok(reply),
+        }
+    }
+
+    fn sync_set(&mut self, packet: &SyncPacket) -> Result<(), DecodeError> {
+        let mut args = Reader::new(&packet.args);
+        match (packet.opcode, packet.item) {
+            (Opcode::Set, item::FILTER) => {
+                let (filter, on) = (args.u32()?, args.u32()? != 0);
+                let bits = match filter {
+                    1 => TRANSLATION,
+                    2 => ROTATION,
+                    _ => 0,
+                };
+                if on {
+                    self.axes_mask |= bits;
+                } else {
+                    self.axes_mask &= !bits;
+                }
+                if filter == 3 {
+                    self.dominant = on;
+                }
+            }
+            (Opcode::Set, item::AXES_STATE) => {
+                self.axes_mask = args.u32()? & (TRANSLATION | ROTATION);
+            }
+            (Opcode::Set, i @ item::SCALE_OVERALL..=item::SCALE_RZ) => {
+                let v = f32::from_bits(args.u32()?);
+                if v.is_finite() {
+                    self.scales[(i - item::SCALE_OVERALL) as usize] = v;
+                }
+            }
+            (Opcode::Set, item::CURRENT_BANK) => self.bank = packet.args.clone(),
+            // Nothing to do: the query follows OPEN and focus changes, and
+            // the sync ID only matters for the Ext files (Phase 6).
+            (Opcode::Command, item::QUERY) | (Opcode::Set, item::SYNC_ID) => {}
+            _ => tracing::debug!(?packet, "SiSync item not handled yet"),
+        }
+        Ok(())
+    }
+}
+
+/// Same version as the stock server (oracle traces), because clients compare
+/// it against the features they need.
+fn driver_info() -> DriverInfoReply {
+    DriverInfoReply {
+        status: 0,
+        major: 17,
+        minor: 9,
+        build: 14,
+        version: "3DxWinCore Driver".into(),
+        date: concat!("RustMouse ", env!("CARGO_PKG_VERSION")).into(),
+    }
+}
+
+fn device_info(status: i32, d: &Device) -> DeviceInfoReply {
+    let bcd = |b: u32| (b >> 4) * 10 + (b & 0xF);
+    let version = u32::from(d.version);
+    let (major, minor) = (bcd(version >> 8), bcd(version & 0xFF));
+    DeviceInfoReply {
+        status,
+        dev_type: u32::from(d.pid),
+        num_buttons: d.buttons,
+        num_degrees: 6,
+        can_beep: 0,
+        major,
+        minor,
+        firmware: format!("{major}.{minor}"),
+    }
+}
+
+fn dev_port(d: &Device) -> DevPort {
+    DevPort {
+        dev_id: 0,
+        dev_type: u32::from(d.pid),
+        dev_class: 0,
+        dev_name: d.name.clone(),
+        port_name: d.path.clone(),
+    }
+}
+
+fn open_reply(status: i32, handle: u64, dev_id: u32, map_num: u32, message: u32) -> Vec<u8> {
+    OpenReply {
+        status,
+        handle,
+        dev_id,
+        map_num,
+        message,
+    }
+    .encode(HandleWidth::Eight)
+}

@@ -56,6 +56,20 @@ Client send helper `S64:0x18001ce80` (`FUN_18001ce80(cmd, data, len, wants_reply
 
 The server's reply helper `T80:0x180002100` writes the status into +0x08 (1 = success, or a negative code), the reply payload, and releases `AppPoke`. The dispatcher is `T80:0x180008930`.
 
+Header status codes from the dispatcher and reply helper [observed]:
+
+| Status | Meaning |
+|---|---|
+| 1 | success |
+| −0xD | payload too short |
+| −0xE | unknown command |
+| −0xF | the handler replied although no reply was wanted |
+| −0x10 | a reply was wanted but the handler gave none |
+
+If wants_reply is 0 the server copies the payload, releases `AppPoke` at once, and handles the command after that. Command 4 (never sent by siappdll) makes the server quit: at least 4 payload bytes, reply `u32 0`.
+
+An unknown app handle gives payload status 2; the comparison uses only the low 32 bits. Resync (0xC9) on an unknown handle returns 0.
+
 Most replies begin with their own `i32 status` inside the payload; 0 is success (`SpwErrorVal` semantics).
 
 ## 3. Handle width [observed]
@@ -131,7 +145,9 @@ Request, in order:
 9. `u32 0x3F`
 10. `u32 libFlag` (`SiOpenData+0x21C`)
 11. 16 bytes copied from `SiOpenData+0x220`: `u32 ?`, `u32 hints_len`, 8-byte pointer (meaningless to the server)
-12. `hints_len` bytes of hints (from `SiOpenWinAddHint*`)
+12. `hints_len` bytes of hints (from `SiOpenWinAddHint*`): entries `{u32 1, u32 id, u32 type, value}` with type 1 = `u32`, type 4 = `u32 byte_len` + UTF-16 [trace]
+
+Hints seen [trace]: id 1 = library version "3.4.4", id 2 = "17.9.14"; 3DxTest and NavLib also send id 3 = 1; NavLib adds ids 9 and 0xA = 1; TDxInput sends only id 8 = 1. Clients with id 3 = 1 get V3DCMD button events, the others classic ones [inferred].
 
 x64 `SiOpenData`: `hWnd@0, transCtl@8, processID@0x10, WCHAR exeFile[260]@0x14, libFlag@0x21C, hints@0x220/0x224/0x228`.
 
@@ -167,7 +183,7 @@ Records: `u16 seq, u16 len (≤ 0x400), len bytes of raw SiSpwEvent`. Records wr
 
 The server posts `window_message` to the client HWND:
 
-- `wParam = mapNum | counter << 8`: bits 8–15 are an 8-bit counter the event producer passes in (bits 16–23 of its length argument). In the traces it advanced on motion and zero events, not on command events, and continued across connections [trace]; its meaning is [unknown]
+- `wParam = mapNum | counter << 8`: bits 8–15 are an 8-bit counter the event producer passes in (bits 16–23 of its length argument). In the traces it advanced on motion and zero events, not on command events, and continued across connections [trace]; it is the bit index of the period watermark (§6.3)
 - `lParam = seq | kind << 16`
 
 | kind | Meaning |
@@ -201,18 +217,33 @@ Records seen in the traces [trace]:
 
 | Type | Record | When |
 |---|---|---|
-| 1 button | 48 bytes, `bData` = last, current, pressed, released bitmasks | buttons, for clients whose OPEN has no hints (actions sample) |
+| 1 button | 48 bytes, `bData` = last, current, pressed, released bitmasks | buttons, for clients without hint 3 (§5.1: actions sample, TDxInput) |
 | 2 motion | 48 bytes, `mData` = TX..RZ, period 16–17 | cap deflected |
 | 4 zero | 48 bytes; `bData` holds leftover junk, only type and period matter | cap back at rest |
 | 10 app | `u32 10, u32 pressed, ASCII action ID, NUL` (variable) | a button the profile maps to one of the app's own actions (3DxViewer: `ID_MENU_OPEN` …) |
 | 11 sync | `u32 11` + a SiSync packet (§7) | server query (item 2) when the app gains focus; filter sets (item 0xB) from the Rotate button |
 | 17 cmd | 140 bytes: `u32 17, u32 pressed, u32 V3DCMD function`, zero padding | buttons, for clients whose OPEN hints ask for V3DCMD (3DxTest, NavLib). SpaceMouse Pro: Menu 1, Fit 2, T 3, R 5, F 6, Roll 9, keys 1–4 = 13–16 |
 
+**Period watermark** [observed `T80:0x18000ca70`]. For motion and zero events the low bit of `period` is replaced by one bit of the string "(C) 1995-1996 Spacetec IMC Corporation. All rights reserved…": four characters chosen by the week of the year, bit `0x1F − (counter & 0x1F)`. That is why the counter exists and why periods jitter between 16 and 17. No stock client DLL contains the string, so nothing checks it; RustMouse sends the plain period.
+
+Otherwise `period` is the time since that client's last motion or zero event, or 16 if that is outside 1..=160 ms.
+
 Alt, Shift and Ctrl produce no event: the server turns them into keystrokes itself.
 
 ### 6.4 Axis frame [observed in `T80:0x18000dc50`]
 
-s80trans builds motion events by copying the profile engine's `HIDMultiAxis_X/Y/Z/Rx/Ry/Rz` action values into `mData[0..5]` unchanged (and `AltMouseAxis_*` into a second set). The default profiles (`Cfg\Base.xml`, `AppDefCfg.xml`) map each `HIDMultiAxis_*` input to the same-named output with `Reversed=false`, scale 1.0, range −512..511. So no sign flip happens between the profile and SiApp. How the core turns HID usages into `HIDMultiAxis_*` values (`3DxService.exe` / `UdDev\HIDDev.dll`) is [unknown]; until a trace says otherwise, RustMouse passes the HID frame (FINDINGS §9.1) through unchanged.
+s80trans builds motion events by copying the profile engine's `HIDMultiAxis_X/Y/Z/Rx/Ry/Rz` action values into `mData[0..5]`. The sender (`T80:0x18000d390`) then converts types 2 and 0x15 to the SiApp frame: `mData[1] = −Z, mData[2] = −Y`, and the same for the rotations [observed]:
+
+`mData = [X, −Z, −Y, Rx, −Rz, −Ry]`
+
+With the HID frame of FINDINGS §9.1 (X right, Y towards the user, Z down) this gives X right, Y up, Z away from the user. That `HIDMultiAxis_*` equals the raw HID value under the default profile is [inferred] from `Cfg\Base.xml` and `AppDefCfg.xml` (same-named mapping, not reversed, scale 1.0).
+
+### 6.5 Routing [trace, observed]
+
+- Grab (0x78) overrides the foreground process. NavLib clients grab, which is how 3DxNLServer gets motion while a browser is in front. Without a grab, events go to the foreground process; if it has several connections, to the newest.
+- Release (0x79) and every other focus loss send a zero event, even if nothing was moving.
+- A query (sync item 2) goes out on every focus gain and grab. After an OPEN it follows about 50 ms later, to the connection that has the focus.
+- The Rotate button sends two filter sets on press: filter 1 (translation) = 1, then filter 2 (rotation) toggled.
 
 ## 7. SiSync packet [observed `S64:0x180022e20` (get), `S64:0x180023160` (set); item layouts from every `SiSync*` export, `S64:0x180049660..0x180049ca0`]
 
@@ -302,11 +333,9 @@ The Magellan sample `Cube3D.exe` does not use this protocol at all: it registers
 
 ## 9. Open items [unknown]
 
-- The meaning of the wParam counter (§6.2).
 - The 0x1F4-byte V3DKey assignment struct (0x2B) and the four u32s of SetTarget (0x2D).
 - The C++ argument structures of the IAppext slots and `SiAppCmd*` (Phase 6, from the SDK headers).
-- Server-only commands (4, 0x69–0x71, 0x73, 0x74, 0x7B, 0x82, 0xCA).
-- HID usage → `HIDMultiAxis_*` conversion inside the core.
+- Server-only commands (0x69–0x71, 0x73, 0x74, 0x7B, 0x82, 0xCA).
 - Full x86 per-export calling-convention table (exports seen so far are `__stdcall`: `SiOpen` `RET 0x14`, `SiBeep` `RET 0x8`); needed in Phase 4.
 
 All of these get confirmed or corrected by oracle traces (PLAN §3.2), which become golden tests in `rustmouse-spw-proto`.

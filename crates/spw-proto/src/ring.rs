@@ -133,7 +133,8 @@ pub struct Notification {
     pub map_num: u8,
     /// wParam bits 8 and up. Bits 8–15 are an 8-bit counter passed in by the
     /// event producer; in the traces it advanced on motion and zero events
-    /// and was shared across connections [observed]. Meaning unknown.
+    /// and was shared across connections [observed]. It is the bit index
+    /// of the period watermark (spec §6.3).
     pub flags: usize,
     /// Low word of lParam.
     pub seq: u16,

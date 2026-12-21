@@ -1,0 +1,479 @@
+//! Replays requests captured from stock clients (`crates/spw-proto/tests/traces`,
+//! see `tools/oracle/s80trace.js`) into our server core and compares its
+//! replies and events with what the stock server sent.
+
+use std::collections::HashMap;
+
+use rmservice::server::{Device, Link, Platform, Reply, Server};
+use rustmouse_hid::{Axes, VirtualKey};
+use rustmouse_spw_proto::command::{DeviceInfoReply, DriverInfoReply, OpenReply, OpenRequest};
+use rustmouse_spw_proto::event::{Event, kind};
+use rustmouse_spw_proto::sync::{Opcode, item};
+use rustmouse_spw_proto::{Command, HandleWidth};
+
+struct Rec {
+    kind: String,
+    fields: HashMap<String, String>,
+    data: Vec<u8>,
+}
+
+impl Rec {
+    fn num(&self, k: &str) -> i64 {
+        let v = &self.fields[k];
+        match v.strip_prefix("0x") {
+            Some(h) => i64::from_str_radix(h, 16).unwrap(),
+            None => v.parse().unwrap(),
+        }
+    }
+}
+
+fn load(name: &str) -> Vec<Rec> {
+    let path = format!(
+        "{}/../../crates/spw-proto/tests/traces/{name}.trace",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    std::fs::read_to_string(path)
+        .unwrap()
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.is_empty())
+        .map(|l| {
+            let mut it = l.split(' ');
+            let kind = it.next().unwrap().to_owned();
+            let mut fields: HashMap<String, String> = it
+                .map(|f| f.split_once('=').unwrap())
+                .map(|(k, v)| (k.to_owned(), v.to_owned()))
+                .collect();
+            let hex = fields.remove("data").unwrap_or_default();
+            let data = (0..hex.len())
+                .step_by(2)
+                .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+                .collect();
+            Rec { kind, fields, data }
+        })
+        .collect()
+}
+
+/// Records what the server sends.
+struct Fake {
+    exe: &'static str,
+    next_map: u32,
+    sent: Vec<(u32, u8, Vec<u8>)>,
+    closed: Vec<u32>,
+}
+
+const PID: u32 = 4242;
+
+impl Fake {
+    fn new(exe: &'static str) -> Self {
+        Self {
+            exe,
+            next_map: 0,
+            sent: Vec::new(),
+            closed: Vec::new(),
+        }
+    }
+
+    fn events(&mut self) -> Vec<(u32, Event)> {
+        self.sent
+            .drain(..)
+            .map(|(m, _, d)| (m, Event::decode(&d).unwrap()))
+            .collect()
+    }
+}
+
+impl Platform for Fake {
+    fn open_link(&mut self, hwnd: u64) -> Option<Link> {
+        if hwnd == 0 {
+            return None;
+        }
+        self.next_map += 1;
+        Some(Link {
+            map_num: self.next_map - 1,
+            pid: PID,
+            exe: self.exe.to_owned(),
+        })
+    }
+    fn close_link(&mut self, map_num: u32) {
+        self.closed.push(map_num);
+    }
+    fn send(&mut self, map_num: u32, _kind: u32, counter: u8, data: &[u8]) {
+        self.sent.push((map_num, counter, data.to_vec()));
+    }
+    fn resync(&mut self, _map_num: u32) -> u16 {
+        7
+    }
+}
+
+fn spacemouse_pro() -> Device {
+    Device {
+        pid: 0xC62B,
+        version: 0x0437,
+        name: "SpaceMouse Pro".into(),
+        buttons: 15,
+        path: "test".into(),
+    }
+}
+
+fn server() -> Server {
+    let mut s = Server::new(0xC185);
+    s.device_added(spacemouse_pro());
+    s
+}
+
+/// Bytes that carry meaning: the stock server leaves junk after the NUL of
+/// fixed-size strings.
+fn normalize(cmd: Command, reply: &[u8]) -> Vec<u8> {
+    match cmd {
+        Command::GetDeviceInfo => DeviceInfoReply::decode(reply).unwrap().encode(),
+        Command::GetDriverInfo => {
+            let mut d = DriverInfoReply::decode(reply).unwrap();
+            d.date.clear(); // differs on purpose
+            d.encode()
+        }
+        Command::GetDeviceName | Command::GetButtonName => {
+            let n = reply[4..].iter().position(|&c| c == 0).unwrap();
+            reply[..4 + n].to_vec()
+        }
+        _ => reply.to_vec(),
+    }
+}
+
+/// Undoes `siapp_frame`.
+fn hid_frame(m: [i32; 6]) -> Axes {
+    [m[0], -m[2], -m[1], m[3], -m[5], -m[4]].map(|v| v as i16)
+}
+
+/// Replays one trace. Returns how many replies were compared.
+fn replay(name: &str, exe: &'static str) -> usize {
+    let mut s = server();
+    let mut p = Fake::new(exe);
+    s.set_foreground(PID, 0, &mut p);
+    let recs = load(name);
+    let mut handles: HashMap<u64, u64> = HashMap::new();
+    let mut compared = 0;
+    for (i, r) in recs.iter().enumerate() {
+        if r.kind == "evt" {
+            // The Rotate button shows up as a pair of filter events; press it
+            // here too, because it changes what later gets return.
+            if let Ok(Event::Sync(packet)) = Event::decode(&r.data) {
+                if packet.opcode == Opcode::Set && packet.args[..8] == [1, 0, 0, 0, 1, 0, 0, 0] {
+                    let now = r.num("t") as u64;
+                    s.button(VirtualKey::Rotate, true, now, &mut p);
+                    s.button(VirtualKey::Rotate, false, now, &mut p);
+                }
+            }
+        }
+        if r.kind != "req" {
+            continue;
+        }
+        let cmd = r.num("cmd") as i32;
+        let command = Command::from_u32(cmd as u32).unwrap();
+        let mut payload = r.data.clone();
+        if command.has_handle() {
+            // WOW64 clients send only the low half back.
+            let stock = u64::from_le_bytes(payload[..8].try_into().unwrap()) & 0xFFFF_FFFF;
+            // CLOSE is followed by late requests on the dead handle.
+            let ours = handles.get(&stock).copied().unwrap_or(1);
+            payload[..8].copy_from_slice(&ours.to_le_bytes());
+        }
+        let reply = s.request(cmd, &payload, r.num("t") as u64, &mut p);
+        if r.num("wants") == 0 {
+            assert_eq!(reply, None, "{name} record {i}: {command:?}");
+            continue;
+        }
+        let Some(Reply::Data(ours)) = reply else {
+            panic!("{name} record {i}: {command:?} got {reply:?}");
+        };
+        let stock = recs[i..].iter().find(|r| r.kind == "rep").unwrap();
+        assert_eq!(stock.num("status"), 1);
+        compared += 1;
+        if command == Command::Open {
+            let w = HandleWidth::Eight;
+            let (a, b) = (
+                OpenReply::decode(&ours, w).unwrap(),
+                OpenReply::decode(&stock.data, w).unwrap(),
+            );
+            assert_eq!((a.status, a.dev_id), (b.status, b.dev_id));
+            assert_eq!(ours.len(), stock.data.len());
+            handles.insert(b.handle & 0xFFFF_FFFF, a.handle);
+            continue;
+        }
+        assert_eq!(
+            normalize(command, &ours),
+            normalize(command, &stock.data),
+            "{name} record {i}: {command:?} {:02x?}",
+            r.data
+        );
+    }
+    compared
+}
+
+#[test]
+fn replies_match_stock() {
+    // Every request that has a reply is compared.
+    for (name, exe, replies) in [
+        ("3dxtest-motion", "3DxTest.exe", 5),
+        ("viewer", "3DxViewer10.exe", 21),
+        ("actions-sample", "actions_settings_sample.exe", 20),
+        ("fusion", "Fusion360.exe", 44),
+        ("kicad", "pcbnew.exe", 103),
+        ("nlserver-onshape", "3dxnlserver.exe", 40),
+        ("tdxinput", "tdxclient.exe", 42),
+    ] {
+        assert_eq!(replay(name, exe), replies, "{name}");
+    }
+}
+
+/// Feeds the device input behind a stock trace and compares every event.
+fn replay_events(name: &str, exe: &'static str) {
+    let mut s = server();
+    let mut p = Fake::new(exe);
+    s.set_foreground(PID, 0, &mut p);
+    let recs = load(name);
+    // `3dxtest-buttons` starts after the OPEN; it is the same client as
+    // `3dxtest-motion`, with another window and so another hash.
+    let is_open = |r: &&Rec| r.kind == "req" && r.num("cmd") == Command::Open as i64;
+    let has_open = recs.iter().any(|r| is_open(&r));
+    let other = load("3dxtest-motion");
+    let open = recs.iter().chain(&other).find(is_open).unwrap();
+    s.request(Command::Open as i32, &open.data, 0, &mut p);
+    s.tick(100, &mut p);
+    if !has_open {
+        p.sent.clear();
+    }
+    let mut expect_query = has_open;
+    let mut checked = 0;
+    let mut rotate_at = 0;
+    let mut was_moving = false;
+    for r in recs.iter().filter(|r| r.kind == "evt") {
+        let now = r.num("t") as u64;
+        let mut stock = Event::decode(&r.data).unwrap();
+        // The stock server still sends the samples it had queued when Rotate
+        // was pressed; ours apply the filter at once.
+        if matches!(stock, Event::Spw(_)) && now < rotate_at + 100 {
+            continue;
+        }
+        let moving = std::mem::replace(
+            &mut was_moving,
+            matches!(stock, Event::Spw(e) if e.kind == kind::MOTION),
+        );
+        match &mut stock {
+            Event::Spw(e) if e.kind == kind::MOTION => s.motion(hid_frame(e.motion), now, &mut p),
+            Event::Spw(e) if e.kind == kind::ZERO => {
+                e.buttons = [0; 4]; // leftover junk in the stock event
+                if moving {
+                    s.motion([0; 6], now, &mut p);
+                } else {
+                    // Sent because the app lost the focus.
+                    s.set_foreground(0, now, &mut p);
+                }
+            }
+            Event::Spw(e) => {
+                let bit = (e.buttons[2] | e.buttons[3]).trailing_zeros();
+                let key = VirtualKey::from_u32(if bit == 31 { 1 } else { bit }).unwrap();
+                s.button(key, e.buttons[2] != 0, now, &mut p);
+            }
+            Event::Cmd { pressed, function } => {
+                let key = VirtualKey::from_u32(*function).unwrap();
+                s.button(key, *pressed != 0, now, &mut p);
+            }
+            Event::Sync(q) if q.opcode == Opcode::Set => {
+                // Second half of a Rotate press: already checked with the first.
+                if q.args[0] == 2 {
+                    continue;
+                }
+                rotate_at = now;
+                s.button(VirtualKey::Rotate, true, now, &mut p);
+                s.button(VirtualKey::Rotate, false, now, &mut p);
+            }
+            Event::Sync(q) => {
+                assert_eq!(q.item, item::QUERY);
+                if !std::mem::take(&mut expect_query) {
+                    s.set_foreground(0, now, &mut p);
+                    p.sent.clear();
+                    s.set_foreground(PID, now, &mut p);
+                    s.tick(now, &mut p);
+                }
+            }
+            // The app's own actions come from its profile (Phase 10).
+            Event::App { .. } => continue,
+        }
+        let mut ours = p.events();
+        assert!(
+            !ours.is_empty(),
+            "{name} t={now}: nothing sent for {stock:?}"
+        );
+        let (_, mut first) = ours.remove(0);
+        if let (Event::Spw(a), Event::Spw(b)) = (&mut first, &mut stock) {
+            // Trace times are rounded, and bit 0 of the stock period is a
+            // watermark (spec §6.3).
+            if matches!(a.kind, kind::MOTION | kind::ZERO) {
+                let diff = (a.period - b.period).abs();
+                assert!(diff <= 3 || b.period == 16, "{a:?} {b:?}");
+                a.period = b.period;
+            }
+        }
+        if let (Event::Sync(a), Event::Sync(b), false) = (&mut first, &stock, has_open) {
+            a.hash_code = b.hash_code;
+        }
+        assert_eq!(first, stock, "{name} t={now}");
+        checked += 1;
+    }
+    assert!(checked > 5, "{name}: {checked}");
+}
+
+#[test]
+fn events_match_stock() {
+    replay_events("3dxtest-motion", "3DxTest.exe");
+    replay_events("3dxtest-buttons", "3DxTest.exe");
+    replay_events("actions-sample", "actions_settings_sample.exe");
+}
+
+// ----- behaviour the traces do not cover -----
+
+fn open(s: &mut Server, p: &mut Fake, now: u64) -> u64 {
+    let trace = load("3dxtest-motion");
+    let r = trace
+        .iter()
+        .find(|r| r.kind == "req" && r.num("cmd") == Command::Open as i64)
+        .unwrap();
+    let Some(Reply::Data(d)) = s.request(Command::Open as i32, &r.data, now, p) else {
+        panic!("open failed");
+    };
+    OpenReply::decode(&d, HandleWidth::Eight).unwrap().handle
+}
+
+fn call(s: &mut Server, p: &mut Fake, cmd: Command, h: u64, args: &[u32], now: u64) {
+    let payload = rustmouse_spw_proto::command::handle_args(HandleWidth::Eight, h, args);
+    s.request(cmd as i32, &payload, now, p);
+}
+
+fn kinds(p: &mut Fake) -> Vec<(u32, u32)> {
+    p.events()
+        .into_iter()
+        .map(|(m, e)| {
+            let k = match e {
+                Event::Spw(e) => e.kind,
+                Event::App { .. } => kind::APP,
+                Event::Sync(_) => kind::SYNC,
+                Event::Cmd { .. } => kind::CMD,
+            };
+            (m, k)
+        })
+        .collect()
+}
+
+#[test]
+fn grab_beats_foreground() {
+    let (mut s, mut p) = (server(), Fake::new("a.exe"));
+    let h = open(&mut s, &mut p, 1000);
+    s.tick(1100, &mut p);
+    assert_eq!(kinds(&mut p), [(0, kind::SYNC)]);
+    // Neither in the foreground nor grabbed: no events.
+    s.motion([10, 0, 0, 0, 0, 0], 1200, &mut p);
+    assert_eq!(kinds(&mut p), []);
+    call(&mut s, &mut p, Command::Grab, h, &[1], 1300);
+    s.motion([20, 0, 0, 0, 0, 0], 1310, &mut p);
+    s.tick(1310, &mut p);
+    assert_eq!(kinds(&mut p), [(0, kind::MOTION), (0, kind::SYNC)]);
+    // Release ends the motion; without focus nothing else follows.
+    call(&mut s, &mut p, Command::Release, h, &[], 1320);
+    s.motion([30, 0, 0, 0, 0, 0], 1330, &mut p);
+    s.tick(1400, &mut p);
+    assert_eq!(kinds(&mut p), [(0, kind::ZERO)]);
+}
+
+#[test]
+fn focus_loss_ends_motion_and_buttons() {
+    let (mut s, mut p) = (server(), Fake::new("a.exe"));
+    s.set_foreground(PID, 0, &mut p);
+    open(&mut s, &mut p, 1000);
+    s.tick(1100, &mut p);
+    s.motion([10, 0, 0, 0, 0, 0], 1200, &mut p);
+    s.button(VirtualKey::Fit, true, 1201, &mut p);
+    p.sent.clear();
+    s.set_foreground(1, 1210, &mut p);
+    let events = p.events();
+    assert_eq!(events.len(), 2);
+    assert!(matches!(&events[0].1, Event::Spw(e) if e.kind == kind::ZERO));
+    assert_eq!(
+        events[1].1,
+        Event::Cmd {
+            pressed: 0,
+            function: 2
+        }
+    );
+    // The late release does not reach anybody.
+    s.button(VirtualKey::Fit, false, 1220, &mut p);
+    assert_eq!(kinds(&mut p), []);
+}
+
+#[test]
+fn motion_is_paced() {
+    let (mut s, mut p) = (server(), Fake::new("a.exe"));
+    s.set_foreground(PID, 0, &mut p);
+    open(&mut s, &mut p, 1000);
+    s.tick(1100, &mut p);
+    p.sent.clear();
+    // Reports every 4 ms for 160 ms.
+    for i in 0..40 {
+        s.motion([i as i16 + 1, 0, 0, 0, 0, 0], 2000 + i * 4, &mut p);
+    }
+    assert_eq!(p.sent.len(), 10);
+    // The device is silent but still deflected: the timer repeats.
+    let due = s.deadline().unwrap();
+    s.tick(due, &mut p);
+    assert_eq!(p.sent.len(), 11);
+    // Unplugged: back to rest.
+    s.device_removed("test", due + 1, &mut p);
+    assert_eq!(kinds(&mut p).last(), Some(&(0, kind::ZERO)));
+    assert_eq!(s.deadline(), None);
+}
+
+#[test]
+fn dead_client_is_dropped() {
+    let (mut s, mut p) = (server(), Fake::new("a.exe"));
+    let h = open(&mut s, &mut p, 1000);
+    call(&mut s, &mut p, Command::Grab, h, &[1], 1001);
+    s.clients_died(&[0], 1100, &mut p);
+    assert_eq!((s.connections(), p.closed.as_slice()), (0, &[0][..]));
+    p.sent.clear();
+    s.motion([10, 0, 0, 0, 0, 0], 1200, &mut p);
+    s.tick(1300, &mut p);
+    assert_eq!(kinds(&mut p), []);
+}
+
+#[test]
+fn bad_requests() {
+    let (mut s, mut p) = (server(), Fake::new("a.exe"));
+    assert_eq!(s.request(0x6D, &[], 0, &mut p), Some(Reply::Fail(-0xE)));
+    assert_eq!(s.request(-1, &[], 0, &mut p), Some(Reply::Fail(-0xE)));
+    let grab = Command::Grab as i32;
+    assert_eq!(s.request(grab, &[1, 2], 0, &mut p), Some(Reply::Fail(-0xD)));
+    // Unknown handle: status 2 in the payload.
+    let mut payload = vec![9, 0, 0, 0, 0, 0, 0, 0];
+    payload.extend([1, 0, 0, 0]);
+    assert_eq!(
+        s.request(grab, &payload, 0, &mut p),
+        Some(Reply::Data(vec![2, 0, 0, 0]))
+    );
+    // Every command survives every truncation of a real OPEN payload.
+    let trace = load("kicad");
+    let open = trace
+        .iter()
+        .find(|r| r.kind == "req" && r.num("cmd") == Command::Open as i64)
+        .unwrap();
+    for &c in Command::ALL {
+        for n in 0..open.data.len() {
+            s.request(c as i32, &open.data[..n], 0, &mut p);
+        }
+    }
+    // A window that does not exist.
+    let mut req = OpenRequest::decode(Command::Open, &open.data, HandleWidth::Eight).unwrap();
+    req.hwnd = 0;
+    let bytes = req.encode(HandleWidth::Eight);
+    let Some(Reply::Data(d)) = s.request(Command::Open as i32, &bytes, 0, &mut p) else {
+        panic!()
+    };
+    assert_ne!(OpenReply::decode(&d, HandleWidth::Eight).unwrap().status, 0);
+}

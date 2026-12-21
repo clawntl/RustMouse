@@ -10,3 +10,24 @@ publish = false
 
 [lints]
 workspace = true
+
+[dependencies]
+rustmouse-hid = { path = "../../crates/hid" }
+rustmouse-spw-proto = { path = "../../crates/spw-proto" }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
+
+[target."cfg(windows)".dependencies]
+windows-sys = { version = "0.101.0", features = [
+    "Wdk_Foundation",
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_WindowsProgramming",
+    "Win32_System_Threading",
+    "Win32_UI_Accessibility",
+    "Win32_UI_WindowsAndMessaging",
+] }

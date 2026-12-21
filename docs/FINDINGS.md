@@ -270,7 +270,7 @@ Notes [inferred]:
   | twist clockwise, seen from above | RZ | + |
 
   Tilts also produce translation in the same direction (forward tilt peaked RX −344 with TY −260; right tilt peaked RY −350 with TX +257). That is mechanical coupling; filtering it out is the server's job (dominant-axis mode).
-- **HID → SiApp frame.** s80trans (`0x18000dc50`, UdTransSendEvent) copies the profile engine's `HIDMultiAxis_X/Y/Z/Rx/Ry/Rz` values into `mData[0..5]` unchanged [observed]. The default profiles (`Cfg\Base.xml`, `AppDefCfg.xml`) map each `HIDMultiAxis_*` to itself with `Reversed=false`, scale 1.0, range −512..511 [observed]. So there is no sign flip between profile and SiApp. The step from HID usages to `HIDMultiAxis_*` (in 3DxService / `HIDDev.dll`) is still [unknown]; until an oracle trace says otherwise, RustMouse passes the HID frame above through unchanged [inferred].
+- **HID → SiApp frame.** `mData = [X, −Z, −Y, Rx, −Rz, −Ry]` of the frame above, so SiApp has X right, Y up, Z away from the user. s80trans does the swap in `0x18000d390` [observed]; that the profile engine passes raw HID values on under the default profile is [inferred]. Details in `docs/spec/spaceware-ipc.md` §6.4.
 - `V3DK_*` values (1 Menu … 31 Minus) come from the SDK header `virtualkeys.hpp`. The values used by the SpaceMouse Pro buttons agree with the device; the rest are transcribed from memory and still unverified.
 - Still [unknown]: LED/LCD output reports, wireless-receiver reports (battery, pairing), and the button reports of the Enterprise and other large devices.
 
@@ -297,7 +297,7 @@ Captured on 2026-12-09 on this machine (3DxWare 10.9.14, SpaceMouse Pro) with `t
 
 New facts (details in the spec):
 - `SI_ANY_DEVICE` on the wire is `0xFFFFFFFF`.
-- The notification lParam high word is the record's event type. wParam bits 8–15 are an 8-bit counter shared across connections, meaning [unknown].
+- The notification lParam high word is the record's event type. wParam bits 8–15 are an 8-bit counter shared across connections: the bit index of a copyright watermark that s80trans hides in the event period (spec §6.3).
 - Map numbers increase per OPEN (0, 1, 2, 3) rather than being reused at once.
 - hashCode: the client sends `sum(toupper(exe name)) + HWND`; the server keeps the low 16 bits and pushes it back in its query sync event, which the client then uses.
 - Get requests are zero-padded beyond their `size`; get replies echo opcode 3.
