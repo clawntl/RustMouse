@@ -123,29 +123,44 @@ struct Conn {
     bank: Vec<u8>,
 }
 
-/// One entry of the OPEN hint blob.
+/// What a hint is about.
 #[derive(Debug, PartialEq, Eq)]
-enum Hint {
-    Number(u32, u32),
-    Text(u32, String),
+enum HintKey {
+    Id(u32),
+    Name(String),
 }
 
-/// Parses the OPEN hint blob: entries of `{u32 1, u32 id, u32 type, value}`,
-/// type 1 = `u32`, type 4 = `u32 byte_len` + UTF-16. Decoded from the OPENs
-/// in the oracle traces. Stops at the first entry it does not understand.
-fn parse_hints(blob: &[u8]) -> Vec<Hint> {
-    fn entry(r: &mut Reader<'_>) -> Result<Hint, DecodeError> {
-        let _one = r.u32()?;
-        let id = r.u32()?;
-        match r.u32()? {
-            1 => Ok(Hint::Number(id, r.u32()?)),
-            4 => {
-                let n = r.u32()? as usize;
-                let text = rustmouse_spw_proto::codec::from_utf16z(r.bytes(n)?);
-                Ok(Hint::Text(id, text))
-            }
-            _ => Err(DecodeError::Invalid("hint type")),
-        }
+/// A hint's value.
+#[derive(Debug, PartialEq, Eq)]
+enum Hint {
+    /// Bool, int, or the bits of an `f32`.
+    Number(u32),
+    Text(String),
+}
+
+/// Parses the OPEN hint blob, entries of `{u32 1, u32 id, u32 type, value}`
+/// or `{u32 2, string name, u32 type, value}`. Types 1 bool, 2 int and 3
+/// float are one dword, type 4 is a string: `u32 bytes`, then UTF-16.
+/// From the OPENs in the oracle traces and siappdll x64 4.3.26171.3006
+/// `0x180049bd0..0x180049c10`. Stops at the first entry it does not
+/// understand.
+fn parse_hints(blob: &[u8]) -> Vec<(HintKey, Hint)> {
+    fn text(r: &mut Reader<'_>) -> Result<String, DecodeError> {
+        let n = r.u32()? as usize;
+        Ok(rustmouse_spw_proto::codec::from_utf16z(r.bytes(n)?))
+    }
+    fn entry(r: &mut Reader<'_>) -> Result<(HintKey, Hint), DecodeError> {
+        let key = match r.u32()? {
+            1 => HintKey::Id(r.u32()?),
+            2 => HintKey::Name(text(r)?),
+            _ => return Err(DecodeError::Invalid("hint key")),
+        };
+        let value = match r.u32()? {
+            1..=3 => Hint::Number(r.u32()?),
+            4 => Hint::Text(text(r)?),
+            _ => return Err(DecodeError::Invalid("hint type")),
+        };
+        Ok((key, value))
     }
     let mut r = Reader::new(blob);
     let mut out = Vec::new();
@@ -437,7 +452,7 @@ impl Server {
         self.next_handle += 0x10;
         let handle = self.next_handle;
         let hints = parse_hints(&req.hints);
-        let style = if hints.contains(&Hint::Number(HINT_V3DCMD, 1)) {
+        let style = if hints.contains(&(HintKey::Id(HINT_V3DCMD), Hint::Number(1))) {
             ButtonStyle::V3dCmd
         } else {
             ButtonStyle::Classic

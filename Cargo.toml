@@ -16,5 +16,6 @@ unsafe_op_in_unsafe_fn = "deny"
 undocumented_unsafe_blocks = "warn"
 
 [profile.release]
-panic = "abort"
+# The DLLs catch panics at their exports, so panics must unwind.
+panic = "unwind"
 lto = "thin"

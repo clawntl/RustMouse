@@ -41,7 +41,7 @@ use windows_sys::Win32::System::WindowsProgramming::PUBLIC_OBJECT_BASIC_INFORMAT
 use windows_sys::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, EVENT_SYSTEM_FOREGROUND,
-    FindWindowW, GetForegroundWindow, GetWindowThreadProcessId, IsWindow, MSG,
+    FindWindowW, GetForegroundWindow, GetWindowThreadProcessId, HWND_BROADCAST, IsWindow, MSG,
     MsgWaitForMultipleObjects, PM_REMOVE, PeekMessageW, PostMessageW, PostQuitMessage, QS_ALLINPUT,
     RegisterClassW, RegisterWindowMessageW, TranslateMessage, UnregisterClassW,
     WINEVENT_OUTOFCONTEXT, WM_DESTROY, WM_QUIT, WNDCLASSW, WS_POPUP,
@@ -491,10 +491,12 @@ impl Channel {
             app_poke,
         };
         channel.write_status(0, &[]);
-        let secs = SystemTime::now()
+        // Clients only compare it. The stock server uses whole seconds, which
+        // hides a restart within the same second from them.
+        let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
-            .map_or(1, |d| d.as_secs());
-        channel.set_token(secs);
+            .map_or(0, |d| d.as_nanos() as u64);
+        channel.set_token(now | 1);
         Ok(channel)
     }
 
@@ -730,7 +732,7 @@ impl Service {
             return Err(Error::AlreadyRunning);
         }
 
-        let message = wide(&names::window_message_name(0));
+        let message = wide(&format!("{prefix}{}", names::window_message_name(0)));
         // SAFETY: NUL-terminated name.
         let message = unsafe { RegisterWindowMessageW(message.as_ptr()) };
         if message == 0 {
@@ -772,8 +774,41 @@ impl Service {
         self.window.hwnd
     }
 
+    /// Tells apps that lost an earlier server to reconnect (s80trans
+    /// `0x18000cc00`, end of `UdTransInit`).
+    fn announce(&self) {
+        let pid = std::process::id() as usize & 0xFFFF;
+        // SAFETY: a registered message without pointers.
+        unsafe { PostMessageW(HWND_BROADCAST, self.platform.message, pid, 0xFD_0000) };
+    }
+
+    /// Tells the remaining clients that the server is going away (s80trans
+    /// `0x180001bd0`).
+    fn say_goodbye(&self) {
+        self.channel.set_token(0);
+        for (map_num, link) in &self.platform.links {
+            // SAFETY: a registered message without pointers; a window that
+            // is gone just makes the call fail.
+            unsafe {
+                PostMessageW(
+                    link.hwnd,
+                    self.platform.message,
+                    *map_num as usize,
+                    0xFF_0000,
+                )
+            };
+        }
+    }
+
     /// Serves clients until the server is idle or told to quit.
     pub fn run(mut self) -> Result<(), Error> {
+        self.announce();
+        let result = self.serve();
+        self.say_goodbye();
+        result
+    }
+
+    fn serve(&mut self) -> Result<(), Error> {
         let _monitor = self.options.hid.then(|| Monitor::start(self.sender()));
         let start = Instant::now();
         let p = &mut self.platform;

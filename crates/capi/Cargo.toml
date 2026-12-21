@@ -1,0 +1,12 @@
+[package]
+name = "rustmouse-capi"
+description = "Pointer arguments of the drop-in DLLs' C functions"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true

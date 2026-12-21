@@ -169,10 +169,11 @@ Still [unknown]: the 0x2B V3DKey struct and SetTarget's four u32s, the C++ argum
   - `SiAppCmd*` (action sets/images), `SiAppCfg*` (value get/set and change handlers)
   - button banks, `SiGrab*`, `SiSetImage`/`SiMoveImage`/`SiSlideImage`, `RegisterCallback`/`UnregisterCallback`, `GetFactory`
   - Data export: `SpwErrorVal`.
+  - Client behaviour, and requests that **crash the stock server** (do not send them to it): [spec/siappdll.md](spec/siappdll.md) §5.
 - **TDxNavLib.dll**: `NlCreate`, `NlClose`, `NlReadValue`, `NlWriteValue`, `NlGetType`.
   - RTTI value types: `navlib::matrix`, `point`, `vector`, `box`, `plane`, `frustum`, `cstr_t`, `string_t`, `imagearray_t`.
   - Internals: `CNavigationManagerImpl`, `CNavigationProperties`, `UpdateClientViewport`.
-- **spwini.dll**: 83 exports, including `UdInitGetHomeDirW` (imported by siappdll by ordinal: #2 and #49).
+- **spwini.dll**: 83 exports, including `UdInitGetHomeDirW` (imported by siappdll by ordinal: #2 and #49). All decoded in [spec/spwini.md](spec/spwini.md).
 - **TDxInput.dll**: COM in-proc. Its type library, registration and behaviour are in [spec/tdxinput.md](spec/tdxinput.md).
   - CLSID `{82C5AB54-C92C-4D52-AAC5-27E25E22604C}` "3Dconnexion 3D Mouse"
   - CLSID `{1A960ECE-0E57-4A68-B694-8373114F1FF4}` "TDxInfo Object"

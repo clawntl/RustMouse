@@ -59,6 +59,14 @@ fn main() -> std::process::ExitCode {
         }
     };
     init_log();
+    // A server missing one of its threads would only look alive. Clients
+    // start a new one if it goes.
+    let print = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        tracing::error!("{info}");
+        print(info);
+        std::process::abort();
+    }));
     match service.run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {

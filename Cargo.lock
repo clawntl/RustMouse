@@ -62,6 +62,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "rustmouse-capi"
+version = "0.0.0"
+
+[[package]]
 name = "rustmouse-com"
 version = "0.0.0"
 
@@ -71,6 +75,10 @@ version = "0.0.0"
 
 [[package]]
 name = "rustmouse-dfu"
+version = "0.0.0"
+
+[[package]]
+name = "rustmouse-dllexports"
 version = "0.0.0"
 
 [[package]]
@@ -114,6 +122,14 @@ version = "0.0.0"
 [[package]]
 name = "rustmouse-siappdll"
 version = "0.0.0"
+dependencies = [
+ "rmservice",
+ "rustmouse-capi",
+ "rustmouse-dllexports",
+ "rustmouse-hid",
+ "rustmouse-spw-proto",
+ "windows-sys",
+]
 
 [[package]]
 name = "rustmouse-spw-proto"
@@ -122,6 +138,11 @@ version = "0.0.0"
 [[package]]
 name = "rustmouse-spwini"
 version = "0.0.0"
+dependencies = [
+ "rustmouse-capi",
+ "rustmouse-dllexports",
+ "windows-sys",
+]
 
 [[package]]
 name = "rustmouse-tdxinput"

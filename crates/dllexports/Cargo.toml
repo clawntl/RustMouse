@@ -1,0 +1,12 @@
+[package]
+name = "rustmouse-dllexports"
+description = "Build-script helper: exports of the drop-in DLLs under their stock names and ordinals"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true

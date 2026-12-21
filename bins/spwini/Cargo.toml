@@ -14,3 +14,24 @@ crate-type = ["cdylib", "rlib"]
 
 [lints]
 workspace = true
+
+[build-dependencies]
+rustmouse-dllexports = { path = "../../crates/dllexports" }
+
+[dependencies]
+rustmouse-capi = { path = "../../crates/capi" }
+
+[target."cfg(windows)".dependencies]
+windows-sys = { version = "0.101.0", features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Security",
+    "Win32_System_Registry",
+    "Win32_System_WindowsProgramming",
+] }
+
+[target."cfg(windows)".dev-dependencies]
+windows-sys = { version = "0.101.0", features = ["Win32_System_LibraryLoader"] }
+
+[dev-dependencies]
+rustmouse-dllexports = { path = "../../crates/dllexports" }

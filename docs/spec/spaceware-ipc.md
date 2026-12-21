@@ -37,7 +37,7 @@ Clients open with `OpenFileMappingW(FILE_MAP_WRITE)`, `OpenMutexW(0x1F0001)`, `O
 
 | Offset | Type | Meaning |
 |---|---|---|
-| 0x00 | u64 | server token, `_time64(0)` at creation. Zero means "not ready" (connect error -9). A changed value means the server restarted |
+| 0x00 | u64 | server token, `_time64(0)` at creation. Zero means "not ready" (connect error -9). A changed value means the server restarted ([siappdll.md](siappdll.md) §4) |
 | 0x08 | i32 | command id (request) / status (reply) |
 | 0x0C | i32 | wants_reply flag (request) |
 | 0x10 | i32 | payload length |
@@ -145,7 +145,7 @@ Request, in order:
 9. `u32 0x3F`
 10. `u32 libFlag` (`SiOpenData+0x21C`)
 11. 16 bytes copied from `SiOpenData+0x220`: `u32 ?`, `u32 hints_len`, 8-byte pointer (meaningless to the server)
-12. `hints_len` bytes of hints (from `SiOpenWinAddHint*`): entries `{u32 1, u32 id, u32 type, value}` with type 1 = `u32`, type 4 = `u32 byte_len` + UTF-16 [trace]
+12. `hints_len` bytes of hints (from `SiOpenWinAddHint*`): entries `{u32 1, u32 id, u32 type, value}` with type 1 = `u32`, type 4 = `u32 byte_len` + UTF-16 [trace]. Named entries and types 2 and 3: [siappdll.md](siappdll.md) §3
 
 Hints seen [trace]: id 1 = library version "3.4.4", id 2 = "17.9.14"; 3DxTest and NavLib also send id 3 = 1; NavLib adds ids 9 and 0xA = 1; TDxInput sends only id 8 = 1. Clients with id 3 = 1 get V3DCMD button events, the others classic ones [inferred].
 
@@ -190,7 +190,7 @@ The server posts `window_message` to the client HWND:
 |---|---|
 | < 0xF0 | a ring record with sequence `seq` is ready; the high word is that record's event type [trace] |
 | 0xFC | inline event: event type in the low 16 bits, no ring record (siappdll itself posts 0xFC0013 and 0xFC0014) |
-| 0xFD | event type 0x14 (reconnect) |
+| 0xFD | event type 0x14 (reconnect); broadcast when a server starts |
 | 0xFE | resync acknowledged |
 | 0xFF | server shutting down: terminate and reconnect (`S64:0x18001d660`) |
 
@@ -259,7 +259,7 @@ Get requests are padded with zeros up to siappdll's reply-buffer size; `size` gi
 
 ### 7.3 Items
 
-"wstr" is a NUL-terminated UTF-16 string that runs to the end of the packet. Offsets are from the start of the packet.
+"wstr" is a NUL-terminated UTF-16 string that runs to the end of the packet. Offsets are from the start of the packet. Every string packet has 2 spare bytes after the NUL: with `len` the length without NUL, `size` is `2·len + 0x18` for 0x08, 0x09, 0x0D and 0x19, and `2·len + 0x14` for the bank names 0x1A–0x1C.
 
 | Item | Export | Op | Request args | Get reply values |
 |---|---|---|---|---|
@@ -290,11 +290,11 @@ Get requests are padded with zeros up to siappdll's reply-buffer size; `size` gi
 | 0x2B | SiSyncSetButtonAssignmentV3DKey | 3 | u32 button, 0x1F4-byte assignment struct passed through (size 0x208) | — |
 | 0x2C | invoke action ID with argument | 1 | u32 flags, wstr id, wstr argument | — |
 | 0x2D | SiSyncSetTarget | 3 | 4 × u32, wchar[128], wchar[128] (size 0x220) | — |
-| 0x2E | SiSyncSetCurrentButtonBankGroup | 3 | wchar[256] group, wstr bank (size `2·len + 0x214`) | — |
-| 0x2F | SiSyncGet/SetLEDIntensityOverall | 2/3 | set: u32 | +0x10 u32 |
-| 0x30 | SiSyncGet/SetLCDBacklightIntensityOverall | 2/3 | set: u32 | +0x10 u32 |
+| 0x2E | SiSyncSetCurrentButtonBankGroup | 3 | +0x10 wchar[128] group, +0x110 wstr bank (size `2·len + 0x214`) | — |
+| 0x2F | SiSyncGet/SetLEDIntensityOverall | 2/3 | set: f32 | +0x10 f32 |
+| 0x30 | SiSyncGet/SetLCDBacklightIntensityOverall | 2/3 | set: f32 | +0x10 f32 |
 
-The scale values are IEEE `f32` (overall scale read back as `0x3F800000` = 1.0 [trace]). Get packets for fixed-size items are sent with only the 16-byte header (plus the selector u32 where one is listed); the reply-buffer size siappdll passes is 0x18, or 0x28 for orientation.
+The scale values are IEEE `f32` (overall scale read back as `0x3F800000` = 1.0 [trace]). Get packets for fixed-size items are sent with only the 16-byte header (plus the selector u32 where one is listed); the reply-buffer size siappdll passes is 0x18, or 0x28 for orientation. Get requests for strings send the full reply size (`2·cap` plus the fixed part).
 
 ## 8. GetFactory / IAppext and SiAppCmd / SiAppCfg [observed]
 
@@ -336,6 +336,5 @@ The Magellan sample `Cube3D.exe` does not use this protocol at all: it registers
 - The 0x1F4-byte V3DKey assignment struct (0x2B) and the four u32s of SetTarget (0x2D).
 - The C++ argument structures of the IAppext slots and `SiAppCmd*` (Phase 6, from the SDK headers).
 - Server-only commands (0x69–0x71, 0x73, 0x74, 0x7B, 0x82, 0xCA).
-- Full x86 per-export calling-convention table (exports seen so far are `__stdcall`: `SiOpen` `RET 0x14`, `SiBeep` `RET 0x8`); needed in Phase 4.
 
 All of these get confirmed or corrected by oracle traces (PLAN §3.2), which become golden tests in `rustmouse-spw-proto`.
