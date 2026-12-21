@@ -3,10 +3,11 @@
 //! The library loads siappdll at run time, like the stock one
 //! (0x180001520), so it needs no import that could fail.
 
-use std::ffi::{CStr, c_void};
+use std::ffi::{CStr, CString, c_char, c_void};
 use std::sync::OnceLock;
 
 use rustmouse_capi::wide;
+use rustmouse_navlib::Settings;
 use rustmouse_spw_proto::event::kind;
 use windows_sys::Win32::Foundation::{HMODULE, HWND};
 use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
@@ -17,6 +18,8 @@ const IS_EVENT: i32 = 5;
 const MODE_EVENT: i32 = 1;
 /// `SI_ANY_DEVICE`.
 const ANY_DEVICE: i32 = -1;
+/// The event type siappdll posts when the app's settings changed.
+const SETTINGS_CHANGED: u32 = 0x13;
 
 /// `SiOpenData`, with room for whatever siappdll puts there.
 type OpenData = [u64; 0x80];
@@ -44,6 +47,14 @@ pub struct Api {
     pub get_event: unsafe extern "system" fn(*mut c_void, i32, *const c_void, *mut c_void) -> i32,
     pub grab: unsafe extern "system" fn(*mut c_void, i32) -> i32,
     pub release: unsafe extern "system" fn(*mut c_void) -> i32,
+    // Older versions of siappdll do not have the rest.
+    pub write_actions: Option<unsafe extern "system" fn(*mut c_void, *const c_void) -> i32>,
+    pub activate_set: Option<unsafe extern "system" fn(*mut c_void, *const c_char) -> i32>,
+    pub write_images: Option<unsafe extern "system" fn(*mut c_void, *const c_void, u32) -> i32>,
+    pub get_value:
+        Option<unsafe extern "system" fn(*mut c_void, *const c_char, *mut u8, *mut u32) -> i32>,
+    pub set_value:
+        Option<unsafe extern "system" fn(*mut c_void, *const c_char, *const c_char) -> i32>,
 }
 
 static API: OnceLock<Option<Api>> = OnceLock::new();
@@ -77,6 +88,11 @@ fn load() -> Option<Api> {
         get_event: find(dll, c"SiGetEvent")?,
         grab: find(dll, c"SiGrabDevice")?,
         release: find(dll, c"SiReleaseDevice")?,
+        write_actions: find(dll, c"SiAppCmdWriteActions"),
+        activate_set: find(dll, c"SiAppCmdActivateActionSet"),
+        write_images: find(dll, c"SiAppCmdWriteActionImages"),
+        get_value: find(dll, c"SiAppCfgGetValue"),
+        set_value: find(dll, c"SiAppCfgSetValue"),
     })
 }
 
@@ -91,6 +107,8 @@ pub enum Event {
     App(String, bool),
     /// The server is new: grabs are lost.
     Reconnected,
+    /// The app's settings changed, here or in another program.
+    Settings,
 }
 
 /// An open connection.
@@ -144,6 +162,77 @@ impl Connection {
         }
     }
 
+    /// Publishes the app's commands.
+    ///
+    /// # Safety
+    /// `tree` must be an `SiActionNodeEx` tree.
+    pub unsafe fn write_actions(&self, tree: *const c_void) -> bool {
+        let Some(f) = self.api.write_actions else {
+            return false;
+        };
+        // SAFETY: an open handle; the tree is the caller's promise.
+        unsafe { f(self.handle, tree) == 0 }
+    }
+
+    /// Publishes the icons of the app's commands.
+    ///
+    /// # Safety
+    /// `images` must point to `count` `SiImage` structs.
+    pub unsafe fn write_images(&self, images: *const c_void, count: u32) -> bool {
+        let Some(f) = self.api.write_images else {
+            return false;
+        };
+        // SAFETY: an open handle; the images are the caller's promise.
+        unsafe { f(self.handle, images, count) == 0 }
+    }
+
+    /// Makes a set of the app's commands the current one.
+    pub fn activate_set(&self, set: &str) -> bool {
+        let (Some(f), Ok(set)) = (self.api.activate_set, CString::new(set)) else {
+            return false;
+        };
+        // SAFETY: an open handle and a NUL-terminated string.
+        unsafe { f(self.handle, set.as_ptr()) == 0 }
+    }
+
+    /// Changes one setting. [`Event::Settings`] follows.
+    pub fn set_setting(&self, name: &str, value: &str) {
+        let Some(f) = self.api.set_value else { return };
+        if let (Ok(name), Ok(value)) = (CString::new(name), CString::new(value)) {
+            // SAFETY: an open handle and NUL-terminated strings.
+            unsafe { f(self.handle, name.as_ptr(), value.as_ptr()) };
+        }
+    }
+
+    /// Publishes all settings.
+    pub fn publish(&self, settings: Settings) {
+        for name in Settings::NAMES {
+            self.set_setting(name, &settings.get(name));
+        }
+    }
+
+    /// The settings as they are now; `settings` where there are none.
+    pub fn settings(&self, mut settings: Settings) -> Settings {
+        let Some(f) = self.api.get_value else {
+            return settings;
+        };
+        for name in Settings::NAMES {
+            let mut buffer = [0u8; 256];
+            let mut size = buffer.len() as u32;
+            let Ok(key) = CString::new(name) else {
+                continue;
+            };
+            // SAFETY: an open handle, a NUL-terminated string and a buffer
+            // with its size.
+            let r = unsafe { f(self.handle, key.as_ptr(), buffer.as_mut_ptr(), &mut size) };
+            let value = CStr::from_bytes_until_nul(&buffer).map(CStr::to_str);
+            if let (0, Ok(Ok(value))) = (r, value) {
+                settings.set(name, value);
+            }
+        }
+        settings
+    }
+
     /// Translates a message of the connection's window.
     pub fn event(&self, message: u32, wparam: usize, lparam: isize) -> Option<Event> {
         let mut data: EventData = [0; 8];
@@ -179,6 +268,7 @@ fn decode(e: &[u32]) -> Option<Event> {
             Event::App(String::from_utf8_lossy(&id).into_owned(), e[1] != 0)
         }
         kind::RECONNECT => Event::Reconnected,
+        SETTINGS_CHANGED => Event::Settings,
         _ => return None,
     })
 }

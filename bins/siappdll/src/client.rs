@@ -9,6 +9,7 @@
 //! the app's code (message retrieval, window creation and destruction,
 //! callbacks), because that code may call back into this DLL.
 
+use std::collections::BTreeMap;
 use std::ptr::{null, null_mut};
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
@@ -28,6 +29,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     SW_SHOW,
 };
 
+use crate::appext::App;
 use crate::ipc::{EventRing, Failure, Ipc, code};
 use crate::poll::Poll;
 use crate::types::SiSpwEvent;
@@ -148,6 +150,8 @@ pub struct State {
     next_id: usize,
     pub grab_sync_id: u32,
     pub poll: Option<Poll>,
+    /// Commands and settings by connection id. They outlive a server.
+    pub apps: BTreeMap<usize, App>,
 }
 
 static STATE: Mutex<State> = Mutex::new(State {
@@ -160,6 +164,7 @@ static STATE: Mutex<State> = Mutex::new(State {
     next_id: 1,
     grab_sync_id: 0,
     poll: None,
+    apps: BTreeMap::new(),
 });
 
 /// Locks the state. A panic elsewhere does not lock the app out.

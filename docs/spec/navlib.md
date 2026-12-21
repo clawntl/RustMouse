@@ -117,4 +117,28 @@ Measured with `bins/tdxnavlib/examples/navprobe.rs`, which runs a NavLib DLL pri
 
 The stock library also aborts now and then inside `NlCreate` (0xC0000409; 14 of 600 probe runs, 13 of them with `bMultiThreaded`; ours 0 of 600 on the same server).
 
-**Open:** object mode, the other motion models and the toggles 0xA6–0xAE are not implemented; they did nothing in the stock library in the probe. Commands, images and settings trees are Phase 6.
+## 6. Commands and settings [observed]
+
+- `commands.tree`, `images` and `commands.activeSet` go to `SiAppCmdWriteActions`, `SiAppCmdWriteActionImages` and `SiAppCmdActivateActionSet`. With ours, a tree or images written while there is no device server are lost.
+- The library publishes 12 settings through `SiAppCfgSetValue`, follows their changes, and keeps all but `SuspendInput` in `%APPDATA%\3Dconnexion\3DxWare\navlib\<app>.user.config`. RustMouse uses the same files, so existing settings stay. Every change also writes `settings.changed`.
+- Toggle buttons: 0xA6 Examine, 0xA7 FreeCamera, 0xA8 TargetCamera, 0xA9 Helicopter, 0xAA Walk, 0xAC LockHorizon, 0xAD MoveObjects, 0xAE SuspendInput. (An earlier note said they do nothing; that probe's siappdll had no settings.)
+
+| Setting (default) | Effect |
+|---|---|
+| `MotionModel` (`Examine`) | below |
+| `AutoPivot` (true) | off: the pivot is the model's centre |
+| `PivotVisibility` (`ShowMovingPivot`) | or `ShowPivot`, `HidePivot` |
+| `LockHorizon` (false) | after each rotation the camera's x axis is made horizontal |
+| `SuspendInput` (false) | the cap does nothing |
+| `MoveObjects` (false) | with a selection, the cap moves `selection.affine` and the pivot |
+| `SelectionFollower` (false) | the selection's centre is the pivot |
+| `LockSketchPlane` (true) | off: the cap also rotates views that face the construction plane |
+| `LockTo3dviews`, `AutokeyAnimation` (false), `FirstPersonEaseOut` (600), `FloorQueryRate` (1) | none found |
+
+**Motion models.** `Orbit` and `TargetCamera` are `Examine` with the cap reversed. In perspective views the others turn the camera about itself by π/400 rad per count and second (half for roll) and move it by 28/375, 14/375 and 35/375 m (x, y, z), divided by `model.unitsToMeters`; there is no pivot. `Helicopter` stays level and moves horizontally or straight up. `Walk` has no up and, with a `model.floorPlane`, approaches 1.5 m above it by 0.0922 m per frame. In orthographic views they all act like `Orbit`.
+
+55 recorded cases are golden tests (`crates/navlib/tests/models.txt`). `Helicopter` starting from a rolled camera differs by up to 0.015 units once.
+
+**Not verified:** random scenes with settings (`diff.py --settings`) still differed in 55 of 60 when last compared, mostly at the first write, before a fix to when the pivot is chosen. That run has not been repeated.
+
+**The stock library opens message boxes** ("STR_HINT", "... saved") on the screen, most likely for the saved-view commands, so `navdiff` runs it only with `NAVDIFF_STOCK=1`. Ask whoever uses the computer first.

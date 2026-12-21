@@ -1,0 +1,12 @@
+[package]
+name = "rustmouse-appext"
+description = "The Ext files: commands, images and settings an app publishes to the 3Dconnexion server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true

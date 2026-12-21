@@ -5,7 +5,7 @@
 //! differ only in how an app's properties are reached ([`App`]).
 //!
 //! The laws are the stock library's, TDxNavLib x64 0.9.26171.3006 (SHA-256
-//! `5f8361f7…5c40`), with its default settings. They were read from the
+//! `5f8361f7…5c40`). They were read from the
 //! binary (addresses in comments refer to it) and measured with
 //! `bins/tdxnavlib/examples/navprobe.rs`. `docs/spec/navlib.md` §5 has them
 //! in one place.
@@ -14,9 +14,11 @@
 
 mod engine;
 mod math;
+mod settings;
 
 pub use engine::{Engine, v3dcmd};
 pub use math::{Aabb, Pose, Rot, Vec3};
+pub use settings::{MotionModel, PivotVisibility, Settings};
 
 /// A property value.
 #[derive(Debug, Clone, PartialEq)]

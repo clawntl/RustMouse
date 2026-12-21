@@ -1,7 +1,7 @@
 //! The C types of the NavLib API (SDK `navlib.h`, `navlib_types.h`,
 //! `navlib_defines.h`) and their conversion to [`Value`].
 
-use std::ffi::{CStr, CString, c_char};
+use std::ffi::{CStr, CString, c_char, c_void};
 
 use rustmouse_capi::Ptr;
 use rustmouse_navlib::Value;
@@ -187,6 +187,20 @@ pub fn read(p: Ptr<CValue>, declared: ValueType, row_major: bool) -> Option<Valu
         }
         _ => return None,
     })
+}
+
+/// The pointer in a `value_t` of type `ty`. `None` for null and for other
+/// types.
+pub fn pointer(p: Ptr<CValue>, ty: ValueType) -> Option<*const c_void> {
+    (p.at::<i32>(0).get()? == ty as i32).then_some(())?;
+    let data = p.at::<*const c_void>(DATA).get()?;
+    (!data.is_null()).then_some(data)
+}
+
+/// The number of elements of an `imagearray_t`.
+pub fn length(p: Ptr<CValue>) -> u32 {
+    let n = p.at::<usize>(LENGTH).get().unwrap_or(0);
+    u32::try_from(n).unwrap_or(0)
 }
 
 /// Fills an app's `value_t`. Strings go to the buffer it brought: `length`

@@ -310,10 +310,13 @@ pub fn get(
             });
             out.set(ev);
         }
-        // The server's sync packet; it carries the hash code to use. Its
-        // item 2 asks for the app's settings, which `SiAppCfg*` answers
-        // (Phase 6).
-        kind::SYNC => with_conn(id, |c| c.hash = ev.buttons[1]),
+        // The server's sync packet; it carries the hash code to use.
+        kind::SYNC => {
+            with_conn(id, |c| c.hash = ev.buttons[1]);
+            if !peek {
+                lock().sync_event(id, record.get(4..).unwrap_or_default());
+            }
+        }
         _ => {}
     }
     err::IS_EVENT

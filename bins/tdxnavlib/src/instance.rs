@@ -8,20 +8,23 @@
 //! threads while it is inside another one's callback.
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, RwLock, TryLockError};
 use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 
 use rustmouse_capi::wide;
-use rustmouse_navlib::{App, Engine, Value};
+use rustmouse_navlib::{App, Engine, Settings, Value};
 use rustmouse_nl_proto::property::Property;
 use windows_sys::Win32::UI::WindowsAndMessaging::RegisterWindowMessageW;
 
+use crate::config;
 use crate::ffi::Accessor;
 use crate::siapp::{Connection, Event};
 use crate::window::Window;
 
+const ACTIVE_SET: &str = "commands.activeSet";
 /// The frame times come from the app (`frame.time`) instead of a timer.
 const APP_TIMING: i32 = 1;
 
@@ -50,6 +53,8 @@ pub struct Setup {
 enum Work {
     Written(&'static Property, Value),
     Device(Event),
+    /// The settings as siappdll has them now.
+    Settings(Settings),
     Tick,
 }
 
@@ -160,18 +165,50 @@ impl Instance {
     }
 
     fn connect(&self) {
-        let mut device = lock(&self.device);
-        if device.is_some() {
-            return;
-        }
-        let Some(hwnd) = lock(&self.window).as_ref().map(Window::hwnd) else {
-            return;
-        };
-        *device = Connection::open(&self.name, hwnd);
-        if let Some(d) = &*device {
+        let settings = {
+            let mut device = lock(&self.device);
+            if device.is_some() {
+                return;
+            }
+            let Some(hwnd) = lock(&self.window).as_ref().map(Window::hwnd) else {
+                return;
+            };
+            *device = Connection::open(&self.name, hwnd);
+            let Some(d) = &*device else { return };
             if self.focused.load(Ordering::Relaxed) {
                 d.grab(true);
             }
+            let settings = config::load(&self.name);
+            d.publish(settings);
+            // The app may have been here first.
+            if let Some(Value::Str(set)) = lock(&self.values).get(ACTIVE_SET) {
+                d.activate_set(set);
+            }
+            settings
+        };
+        self.submit(Work::Settings(settings));
+    }
+
+    /// `commands.tree`: the commands the user can put on buttons. Without a
+    /// device server they are lost, because the tree is only valid now.
+    ///
+    /// # Safety
+    /// `tree` must be an `SiActionNodeEx` tree.
+    pub unsafe fn publish_actions(&self, tree: *const c_void) {
+        if let Some(d) = &*lock(&self.device) {
+            // SAFETY: the caller's promise.
+            unsafe { d.write_actions(tree) };
+        }
+    }
+
+    /// `images`: the commands' icons, as with the commands.
+    ///
+    /// # Safety
+    /// `images` must point to `count` `SiImage` structs.
+    pub unsafe fn publish_images(&self, images: *const c_void, count: u32) {
+        if let Some(d) = &*lock(&self.device) {
+            // SAFETY: the caller's promise.
+            unsafe { d.write_images(images, count) };
         }
     }
 
@@ -207,6 +244,14 @@ impl Instance {
                     }
                 }
             }
+            Some(Event::Settings) => {
+                let settings = lock(&self.device)
+                    .as_ref()
+                    .map(|d| d.settings(Settings::default()));
+                if let Some(s) = settings {
+                    self.submit(Work::Settings(s));
+                }
+            }
             Some(e) => self.submit(Work::Device(e)),
             None => {}
         }
@@ -226,6 +271,11 @@ impl Instance {
             ("focus", Value::Bool(on)) => self.focus(*on),
             ("active", Value::Bool(on)) if !lock(&self.values).contains_key("focus") => {
                 self.focus(*on);
+            }
+            (ACTIVE_SET, Value::Str(set)) => {
+                if let Some(d) = &*lock(&self.device) {
+                    d.activate_set(set);
+                }
             }
             _ => {}
         }
@@ -317,13 +367,32 @@ impl Instance {
                 }
             }
             Work::Device(Event::Command(function, pressed)) => {
-                engine.command(&mut app, function, pressed, now);
+                match engine.settings().toggled(function) {
+                    // It takes effect when siappdll reports it.
+                    Some((name, value)) if pressed => {
+                        if let Some(d) = &*lock(&self.device) {
+                            d.set_setting(name, &value);
+                        }
+                    }
+                    Some(_) => {}
+                    None => engine.command(&mut app, function, pressed, now),
+                }
+            }
+            Work::Settings(settings) => {
+                if *engine.settings() != settings {
+                    engine.set_settings(&mut app, settings);
+                    if settings != config::load(&self.name) {
+                        config::save(&self.name, settings);
+                    }
+                }
+                core.settings_changed += 1;
+                app.set("settings.changed", Value::Long(core.settings_changed));
             }
             Work::Device(Event::App(id, pressed)) => {
                 let id = if pressed { id } else { String::new() };
                 app.set("commands.activeCommand", Value::Str(id));
             }
-            Work::Device(Event::Reconnected) => {}
+            Work::Device(Event::Reconnected | Event::Settings) => {}
         }
         let tick = engine.moving() && !self.app_timing();
         if tick != self.ticking.swap(tick, Ordering::AcqRel) && tick {

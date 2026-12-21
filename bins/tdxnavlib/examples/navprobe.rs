@@ -10,6 +10,7 @@
 //! Script lines (`#` starts a comment):
 //! - `prop <name> <value>`: what the app answers when asked for a property;
 //!   `prop <name> none` refuses. Setters change it.
+//! - `accessor <name>`: one more property the library may read
 //! - `options <n> [mt]`: `nlOptions_t` and `bMultiThreaded` for `create`
 //! - `create`, `close`
 //! - `write <name> <value>`: `NlWriteValue`
@@ -17,6 +18,9 @@
 //! - `motion x y z rx ry rz`: device motion in the SiApp frame
 //! - `key <virtual key> <0|1>`
 //! - `cmd <V3DCMD> <0|1>`, `app <command id> <0|1>`: action events
+//! - `tree`, `images`: `NlWriteValue` of a small command tree and its images
+//! - `setting <key> <value>`: another program changes the app's settings file
+//! - `files`: print the files siappdll keeps for the app's commands
 //! - `frames <n> <ms>`: n times `frame.time`, that many ms apart
 //! - `wait <ms>`: pump messages
 
@@ -32,6 +36,7 @@ fn main() {
 mod probe {
     use std::collections::BTreeMap;
     use std::ffi::{CStr, CString, c_char, c_void};
+    use std::path::PathBuf;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Mutex, OnceLock};
     use std::thread::ThreadId;
@@ -292,12 +297,132 @@ mod probe {
         }
     }
 
+    /// `SiActionNodeEx`.
+    #[repr(C)]
+    struct Node {
+        size: u32,
+        kind: i32,
+        next: *const Node,
+        children: *const Node,
+        id: *const c_char,
+        label: *const c_char,
+        description: *const c_char,
+    }
+
+    fn node(
+        kind: i32,
+        next: *const Node,
+        children: *const Node,
+        [id, label, description]: [&'static CStr; 3],
+    ) -> *const Node {
+        Box::leak(Box::new(Node {
+            size: size_of::<Node>() as u32,
+            kind,
+            next,
+            children,
+            id: id.as_ptr(),
+            label: label.as_ptr(),
+            description: description.as_ptr(),
+        }))
+    }
+
+    /// A set "MAIN" with one category of two commands.
+    fn tree() -> Value {
+        let none = std::ptr::null();
+        let b = node(2, none, none, [c"ID_B", c"Second", c"The second"]);
+        let a = node(2, b, none, [c"ID_A", c"First", c"The first"]);
+        let category = node(1, none, a, [c"CAT", c"Category", c""]);
+        let set = node(0, none, category, [c"MAIN", c"Main", c""]);
+        let mut data = [0; 16];
+        data[0] = set as u64;
+        Value { kind: 9, data }
+    }
+
+    /// `SiImage` with its file variant.
+    #[repr(C)]
+    struct Image {
+        size: u32,
+        kind: i32,
+        id: *const c_char,
+        file: *const c_char,
+        index: usize,
+        rest: [u64; 32 / 8 - 2 * size_of::<usize>() / 8],
+    }
+
+    fn images() -> Value {
+        let list = [(c"ID_A", 0), (c"ID_B", 3)].map(|(id, index)| Image {
+            size: size_of::<Image>() as u32,
+            kind: 1,
+            id: id.as_ptr(),
+            file: c"icons.dll".as_ptr(),
+            index,
+            rest: Default::default(),
+        });
+        let mut data = [0; 16];
+        data[0] = Box::leak(Box::new(list)).as_ptr() as u64;
+        data[1] = 2;
+        Value { kind: 14, data }
+    }
+
+    fn folder(variable: &str, rest: &str) -> PathBuf {
+        let base = std::env::var_os(variable).expect("folder");
+        PathBuf::from(base).join("3Dconnexion/3DxWare").join(rest)
+    }
+
+    /// Files that were there before this process. Process ids are reused,
+    /// so a file with ours may belong to a program that was killed.
+    static FOREIGN: OnceLock<Vec<PathBuf>> = OnceLock::new();
+
+    /// This process's files for commands and settings.
+    fn files() -> Vec<PathBuf> {
+        let foreign = FOREIGN.get().expect("listed at the start");
+        ext_files()
+            .into_iter()
+            .filter(|f| !foreign.contains(f))
+            .collect()
+    }
+
+    fn ext_files() -> Vec<PathBuf> {
+        let dir = folder("LOCALAPPDATA", "Cfg/Ext");
+        let own = format!("{}.", std::process::id());
+        let mut list: Vec<_> = std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().starts_with(&own))
+            .map(|e| e.path())
+            .collect();
+        list.sort();
+        list
+    }
+
+    fn change_setting(key: &str, value: &str) {
+        for f in files() {
+            if !f.to_string_lossy().ends_with(".settings.xml") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&f).expect("settings");
+            let new = format!("<Setting ID=\"{key}\"><Value>{value}</Value></Setting>");
+            let start = text.find(&format!("<Setting ID=\"{key}\">"));
+            let end = |i: usize| i + text[i..].find("</Setting>").unwrap() + "</Setting>".len();
+            let at = text.find("</AppSettings>").expect("settings end");
+            let (i, j) = start.map_or((at, at), |i| (i, end(i)));
+            std::fs::write(&f, format!("{}{new}{}", &text[..i], &text[j..])).unwrap();
+        }
+    }
+
     pub fn run() {
         let args: Vec<String> = std::env::args().skip(1).collect();
         let [navlib, siapp, script] = &args[..] else {
             panic!("usage: navprobe <TDxNavLib.dll> <siappdll.dll> <script>");
         };
         let script = std::fs::read_to_string(script).expect("script");
+        FOREIGN.set(ext_files()).unwrap();
+        // The stock library keeps each app's settings from run to run, so
+        // every run is an app of its own.
+        let app = format!("navprobe-{}", std::process::id());
+        let kept = folder("APPDATA", "navlib").join(format!("{app}.user.config"));
+        let app = CString::new(app).unwrap();
 
         // The server's side of the session, to stderr.
         if std::env::var_os("NAVPROBE_LOG").is_some() {
@@ -361,6 +486,7 @@ mod probe {
         let mut handle = 0u64;
         let mut multithreaded = false;
         let mut options = 0;
+        let mut extra: Vec<String> = Vec::new();
         let mut time = 1000.0f64;
         for line in script.lines() {
             let line = line.split('#').next().unwrap_or_default().trim();
@@ -379,6 +505,7 @@ mod probe {
                         s.insert(words[1].into(), parse(words[2]));
                     }
                 }
+                "accessor" => extra.push(words[1].into()),
                 "options" => {
                     options = number(1) as u32;
                     multithreaded = words.get(2) == Some(&"mt");
@@ -386,8 +513,10 @@ mod probe {
                 "create" => {
                     let accessors: Vec<Accessor> = PROPERTIES
                         .iter()
-                        .map(|(name, access)| Accessor {
-                            name: CString::new(*name).unwrap().into_raw(),
+                        .copied()
+                        .chain(extra.iter().map(|n| (n.as_str(), "g")))
+                        .map(|(name, access): (&str, &str)| Accessor {
+                            name: CString::new(name).unwrap().into_raw(),
                             get: access.contains('g').then_some(get as Get),
                             set: access.contains('s').then_some(set as Set),
                             param: 1,
@@ -404,7 +533,7 @@ mod probe {
                     let r = unsafe {
                         create(
                             &mut handle,
-                            c"navprobe".as_ptr(),
+                            app.as_ptr(),
                             accessors.as_ptr(),
                             accessors.len(),
                             &o,
@@ -481,9 +610,36 @@ mod probe {
                         pump(Duration::from_millis(2));
                     }
                 }
+                "tree" | "images" => {
+                    let (name, value) = if *command == "tree" {
+                        (c"commands.tree", tree())
+                    } else {
+                        (c"images", images())
+                    };
+                    // SAFETY: valid name and value; what it points to is
+                    // never freed.
+                    let r = unsafe { write(handle, name.as_ptr(), &value) };
+                    println!("= {r:#x}");
+                }
+                "setting" => change_setting(words[1], words[2]),
+                "files" => {
+                    let pid = std::process::id().to_string();
+                    for f in files() {
+                        let name = f.file_name().unwrap().to_string_lossy();
+                        let text = std::fs::read_to_string(&f).unwrap_or_default();
+                        let name = name.replace(&pid, "PID");
+                        println!(
+                            "file {name} {}",
+                            text.replace(&pid, "PID").replace("\r\n", "")
+                        );
+                    }
+                }
                 "wait" => pump(Duration::from_millis(number(1) as u64)),
                 other => panic!("unknown command {other}"),
             }
+        }
+        if kept.exists() {
+            std::fs::remove_file(&kept).expect("own file");
         }
         // The library's threads must not outlive the script.
         std::process::exit(0);

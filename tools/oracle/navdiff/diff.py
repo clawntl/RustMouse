@@ -2,9 +2,11 @@
 
 python diff.py [seed] [count] [only]
 python diff.py record <file>
+With `--settings` anywhere: with random settings (motion models and so on).
 
 Builds needed: `cargo build` of tdxnavlib (with examples) and siappdll.
-Needs oracle/. With `only`, runs that one scene and prints both logs.
+Needs oracle/ and NAVDIFF_STOCK=1: the stock library opens message boxes
+(ex.py), so ask first. With `only`, runs that one scene and prints both logs.
 `record` writes stock results of varied scenes as golden tests for
 crates/navlib (tests/stock.txt).
 """
@@ -14,6 +16,9 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ex import *
 
+settings = '--settings' in sys.argv
+if settings:
+    sys.argv.remove('--settings')
 record = sys.argv[2] if sys.argv[1:2] == ['record'] else None
 if record:
     sys.argv[1:] = ['1', '400']
@@ -114,6 +119,18 @@ def scene(n):
         z = r.choice(ZOOMS)
         tags.append(hex(z))
         b += f'cmd {z} 1\nwait 200\nframes 4 30\ncmd {z} 0\nframes 2 30\n'
+    if settings:
+        r = random.Random(f'settings {seed}/{n}')
+        more = ''
+        model = r.choice(['Examine', 'FreeCamera', 'Helicopter', 'Walk', 'Orbit', 'TargetCamera', 'Fly'])
+        for p, k, v in [(1, 'MotionModel', model), (.3, 'LockHorizon', 'true'), (.15, 'AutoPivot', 'false'),
+                        (.15, 'SelectionFollower', 'true'), (.15, 'PivotVisibility', r.choice(['HidePivot', 'ShowPivot'])),
+                        (.15, 'LockSketchPlane', 'false'), (.1, 'MoveObjects', 'true')]:
+            if r.random() < p and not (k == 'MotionModel' and v == 'Examine'):
+                more += f'setting {k} {v}\nwait 150\n'
+                tags.append(f'{k}={v}')
+        P.setdefault('selection.affine', 'matrix:1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1')
+        b = more + b
     return tags, P, b
 
 
@@ -132,7 +149,12 @@ def play(P, b, dll):
 
 
 def lines(L):
-    """The writes, as (name, numbers or text)."""
+    """The writes, as (name, numbers or text). What the libraries do while the
+    settings change is left out."""
+    at = max((i for i, l in enumerate(L) if l.startswith('> setting ')), default=None)
+    if at is not None:
+        L = L[at + 1:]
+        L = L[next((i for i, l in enumerate(L) if l.startswith('> ') and l != '> wait 150'), 0):]
     return [x for x in sets(L) if x[0] not in ('settings.changed', 'transaction')]
 
 

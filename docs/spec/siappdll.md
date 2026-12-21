@@ -47,9 +47,10 @@ Avoid these when testing against it. RustMouse does not copy them.
 
 ## 6. Not implemented yet
 
-`SiAppCmd*`, `SiAppCfg*`, `SiMessageBox` and `GetFactory` come in Phase 6. Until then they fail with error 10 (`GetFactory` returns null).
+`GetFactory` returns null. `SiAppCmd*`, `SiAppCfg*`, `SiAppCleanUp` and `SiMessageBox` are done: [spaceware-ipc.md](spaceware-ipc.md) §8.2.
 
 ## 7. Checks
 
+- `cargo run -p rustmouse-siappdll --example appprobe -- <dll>` does the same for the app commands and settings. On rmservice, the stock DLL and ours print the same apart from numeric resource ids.
 - `bins/siappdll/tests/session.rs`: a whole session on rmservice, including a server restart and polling.
 - `cargo run -p rustmouse-siappdll --example siprobe -- <dll>` prints what any siappdll returns. Against the stock server, the stock DLL and ours print the same, apart from uninitialised bytes in events. Its `risky` flag adds calls from §5; use it only with our DLL on rmservice.

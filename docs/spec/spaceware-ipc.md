@@ -316,7 +316,20 @@ The thunks adjust `this` by the offset stored just before the vtable pointer (`t
 
 AddRef/Release: `S64:0x18003c2a0` / `S64:0x18003c340`.
 
-**None of this sends XML over the IPC.** IAppext, `SiAppCmd*` and `SiAppCfg*` write files to `%LOCALAPPDATA%\3Dconnexion\3DxWare\Cfg\Ext\<ProcessID>.<SyncID>.{commands,images,settings}.xml` (KnownFolder `{F1B32785-6FBA-4FCF-9D55-7B8E7F157091}`; writers `S64:0x1800388b0` commands, `S64:0x18002a200` images, `S64:0x180047e30` / `S64:0x180046290` settings). Roots are `AppCommandsExt`, `AppSettingsExt`, … with `ExtFormatVersion="1.0"` and `AppInfo{ExecutableName, SyncID, Transport (e.g. MWM), ProcessID}`. siappdll then tells the server with SiSync 0x20 (sync ID) and 0x1C (activate action set), and posts local 0xFC0013 notifications to itself. The server reads the files; the stock stack never deletes them.
+**None of this sends XML over the IPC.** IAppext, `SiAppCmd*` and `SiAppCfg*` write files to `%LOCALAPPDATA%\3Dconnexion\3DxWare\Cfg\Ext\<ProcessID>.<SyncID>.{commands,images,settings}.xml` (KnownFolder `{F1B32785-6FBA-4FCF-9D55-7B8E7F157091}`; writers `S64:0x1800388b0` commands, `S64:0x18002a200` images, `S64:0x180047e30` / `S64:0x180046290` settings). Roots are `AppCommandsExt`, `AppSettingsExt`, … with `ExtFormatVersion="1.0"` and `AppInfo{ExecutableName, SyncID, Transport (e.g. MWM), ProcessID}`. siappdll then tells the server with SiSync 0x20 (sync ID) and 0x1C (activate action set), and posts local 0xFC0013 notifications to itself. The server reads the files; `SiClose` deletes them (corrected: leftovers come from killed processes).
+
+## 8.2 SiAppCmd / SiAppCfg behaviour [observed]
+
+Measured with `bins/siappdll/examples/appprobe.rs` on siappdll x64 4.3.26171.3006 and implemented in `bins/siappdll/src/appext.rs`; the file format is in `crates/appext`.
+
+- **Setup.** The first writing call makes the connection's files. The sync ID is the low half of the server's handle from OPEN, even if the app has set another. `SiAppCfgGetValue` before that returns 20.
+- **Trees.** `SiActionNodeEx` is `{u32 size, i32 type, next, children, id, label, description}` (0x30 bytes on x64); the older `SiActionNode` is `{next, children, id, label, type}`. Types: 0 set, 1 category, 2 action. The first node must be a set with an id, else the tree is ignored with result 0. Sets with a known id are merged by category.
+- **Images.** `SiImage` is `{u32 size, i32 type, id, 32-byte union}`: 1 file (name, index), 2 resource (file, id, type, index), 3 data (pointer, size, index; base64 in the file), 4 glyph (font, UTF-16 text). An id written again is replaced.
+- **Settings.** A thread watches the settings file (50 ms quiet time). On a change it posts event type 0x13, sends 0x1C if `ActionSet` changed, and calls the handlers, `void __stdcall (SiHdl, ULONG_PTR)`, on that thread. This includes the app's own changes.
+- `3DxPanZoom`, `3DxRotation` and `3DxDominant` are not in the file: they are the server's axes state (bits 0x07 and 0x38) and filter 3. Anything but `false` is on.
+- **Results of GetValue:** 0; 18 unknown key; 20 buffer too small, with the size needed.
+
+**Different on purpose:** null arguments return 4 (stock throws through the app); numeric resource ids are written (stock loses them); actions directly in a set are matched by id (stock overwrites one with the next); one bad image does not discard the others; `SiAppCleanUp` deletes the files of processes that are gone (stock goes by the logon time); `SiMessageBox` is a plain message box.
 
 ## 8.1 Observed session flow [trace]
 
@@ -334,7 +347,7 @@ The Magellan sample `Cube3D.exe` does not use this protocol at all: it registers
 ## 9. Open items [unknown]
 
 - The 0x1F4-byte V3DKey assignment struct (0x2B) and the four u32s of SetTarget (0x2D).
-- The C++ argument structures of the IAppext slots and `SiAppCmd*` (Phase 6, from the SDK headers).
+- The C++ argument structures of the IAppext slots.
 - Server-only commands (0x69–0x71, 0x73, 0x74, 0x7B, 0x82, 0xCA).
 
 All of these get confirmed or corrected by oracle traces (PLAN §3.2), which become golden tests in `rustmouse-spw-proto`.

@@ -116,6 +116,13 @@ impl Player {
                 }
             }
             "wait" => self.wait(number(1) as u64),
+            // The library hears of it from its settings file.
+            "setting" => {
+                let mut s = *engine.settings();
+                s.set(w[1], w[2]);
+                engine.set_settings(app, s);
+                self.wait(150);
+            }
             "write" => engine.notify(app, w[1], &parse(w[2])),
             other => panic!("{other}"),
         }
@@ -261,4 +268,72 @@ fn bad_values_are_ignored() {
             );
         }
     }
+}
+
+/// The motion models, against matrices the stock library wrote
+/// (`models.txt`).
+#[test]
+fn motion_models() {
+    let mut failed = vec![];
+    let mut count = 0;
+    for case in include_str!("models.txt").split("case ").skip(1) {
+        let mut lines = case.lines();
+        let head: Vec<&str> = lines.next().unwrap().split('|').collect();
+        let [name, settings, pose, extra, motion] = head[..] else {
+            panic!("{head:?}");
+        };
+        let mut p = Player::new();
+        p.line(&format!("prop view.affine matrix:{pose}"));
+        for l in [
+            "prop view.perspective bool:1",
+            "prop view.frustum frustum:-0.05,0.05,-0.04,0.04,0.1,1000",
+            "prop view.rotatable bool:1",
+            "prop model.extents box:-5,-5,-5,9,5,5",
+            "prop selection.empty bool:1",
+            "prop hit.lookat point:1,2,3",
+        ] {
+            p.line(l);
+        }
+        if !extra.is_empty() {
+            p.line(&format!("prop {extra}"));
+        }
+        for s in settings.split(' ') {
+            p.line(&format!("setting {}", s.replace('=', " ")));
+        }
+        p.line(&format!("motion {motion}"));
+        p.line("frames 2 16");
+        let ours: Vec<Vec<f64>> = p
+            .app
+            .writes
+            .iter()
+            .filter(|(n, _)| n == "view.affine")
+            .map(|(_, v)| {
+                let m = numbers(v);
+                (0..16).filter(|i| i % 4 != 3).map(|i| m[i]).collect()
+            })
+            .collect();
+        let stock: Vec<Vec<f64>> = lines
+            .map(|l| l.split(' ').map(|x| x.parse().unwrap()).collect())
+            .collect();
+        count += 1;
+        let worst = stock
+            .iter()
+            .flatten()
+            .zip(ours.iter().flatten())
+            // Recorded with 6 or 7 digits.
+            .map(|(a, b)| (a - b).abs() / a.abs().max(1.0))
+            .fold(0.0, f64::max);
+        // Levelling a tilted camera, the stock library also moves the eye a
+        // little (0.015 here) and mixes the axes in another order.
+        let allowed = match name {
+            n if n.starts_with("rolled Helicopter") => 4e-4,
+            n if n.starts_with("all") => 2e-5,
+            _ => 6e-6,
+        };
+        if ours.len() != stock.len() || worst > allowed {
+            failed.push(format!("{name}: off by {worst:e}\n  {stock:?}\n  {ours:?}"));
+        }
+    }
+    assert!(count > 40, "{count}");
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
 }

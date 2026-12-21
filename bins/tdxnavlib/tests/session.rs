@@ -52,3 +52,38 @@ fn own_frames() {
         assert_eq!(count(&lines, "set motion bool:0"), 1, "{script}\n{text}");
     }
 }
+
+/// Commands, images and settings go through siappdll's files.
+#[test]
+fn commands_and_settings() {
+    let lines = run("commands.nav");
+    let text = lines.join("\n");
+    let files: Vec<&String> = lines.iter().filter(|l| l.starts_with("file ")).collect();
+    // Twice three files, and none once the instance is closed.
+    assert_eq!(files.len(), 6, "{text}");
+    assert!(files[0].contains("<ID>MAIN</ID>") && files[0].contains("<AppCmdID>ID_B</AppCmdID>"));
+    assert!(files[1].contains("<File>icons.dll</File><Index>3</Index>"));
+    let has = |i: usize, name: &str, value: &str| {
+        let s = format!("<Setting ID=\"{name}\"><Value>{value}</Value>");
+        assert!(files[i].contains(&s), "no {s} in {}", files[i]);
+    };
+    has(2, "ActionSet", "MAIN");
+    has(2, "MotionModel", "Examine");
+    has(2, "LockSketchPlane", "true");
+    has(2, "LockHorizon", "false");
+    has(5, "LockHorizon", "true");
+    has(5, "MotionModel", "FreeCamera");
+    assert_eq!(
+        count(&lines, "set commands.activeCommand cstr:\"ID_A\""),
+        1,
+        "{text}"
+    );
+    assert!(count(&lines, "set settings.changed") > 1, "{text}");
+    // The free camera moves right; then the cap is switched off.
+    let moves: Vec<&String> = lines
+        .iter()
+        .filter(|l| l.starts_with("set view.affine"))
+        .collect();
+    assert_eq!(moves.len(), 1, "{text}");
+    assert!(moves[0].contains(",0.0622"), "{}", moves[0]);
+}

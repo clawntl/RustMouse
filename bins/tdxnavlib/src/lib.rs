@@ -11,6 +11,7 @@
 // snake case, and neither are the exports.
 #![allow(non_snake_case)]
 
+mod config;
 mod ffi;
 mod instance;
 mod siapp;
@@ -159,9 +160,20 @@ pub extern "C" fn NlWriteValue(handle: u64, name: Ptr<u8>, value: Ptr<CValue>) -
             // Only the library sets these.
             "events.keyPress" | "events.keyRelease" | "transaction" | "pivot.visible"
             | "device.present" | "settings" => return Err(errc::PROPERTY_NOT_FOUND),
-            // Phase 6: the app's commands and their icons, which the
-            // settings program shows.
-            "commands.tree" | "images" => return Ok(()),
+            // The settings program shows the app's commands and icons.
+            "commands.tree" => {
+                let tree = ffi::pointer(value, p.ty).ok_or(errc::INVALID_ARGUMENT)?;
+                // SAFETY: the app's `siActionNodeEx_t*`.
+                unsafe { i.publish_actions(tree) };
+                return Ok(());
+            }
+            "images" => {
+                let list = ffi::pointer(value, p.ty).ok_or(errc::INVALID_ARGUMENT)?;
+                let count = ffi::length(value);
+                // SAFETY: the app's `imagearray_t`.
+                unsafe { i.publish_images(list, count) };
+                return Ok(());
+            }
             _ => {}
         }
         let v = ffi::read(value, p.ty, i.row_major()).ok_or(errc::INVALID_ARGUMENT)?;

@@ -1,5 +1,9 @@
 """ex.py: run probe experiments. Helper module."""
-import subprocess,re,os,tempfile
+import ctypes,subprocess,re,os,tempfile
+# No console windows and no crash dialogs on the user's screen. The error
+# mode (FAILCRITICALERRORS | NOGPFAULTERRORBOX) passes on to the probes.
+QUIET=0x08000000 # CREATE_NO_WINDOW
+ctypes.windll.kernel32.SetErrorMode(3)
 R='C:/dev/RustMouse/'
 STOCK=R+'oracle/System32/TDxNavLib.dll'
 OURS=R+'target/debug/TDxNavLib.dll'
@@ -11,8 +15,12 @@ def script(props,body,options=0):
     s=''.join(f'prop {k} {v}\n' for k,v in props.items())
     return s+f'options {options}\ncreate\nwrite frame.timingSource {props.get("frame.timingSource","long:0")}\nwrite focus bool:1\nwrite active bool:1\nwait 300\n'+body+'\nclose\n'
 def run(props,body,dll=STOCK,options=0):
+    # The stock library puts its own message boxes on the screen ("STR_HINT",
+    # "... saved", for the saved-view commands), over whatever the user does.
+    if dll==STOCK and os.environ.get('NAVDIFF_STOCK')!='1':
+        raise SystemExit('This runs the stock library, which opens message boxes. Ask whoever uses this computer, then set NAVDIFF_STOCK=1.')
     f=tempfile.NamedTemporaryFile('w',suffix='.nav',delete=False); f.write(script(props,body,options)); f.close()
-    o=subprocess.run([R+'target/debug/examples/navprobe.exe',dll,R+'target/debug/siappdll.dll',f.name],capture_output=True,text=True,timeout=15,stdin=subprocess.DEVNULL)
+    o=subprocess.run([R+'target/debug/examples/navprobe.exe',dll,R+'target/debug/siappdll.dll',f.name],capture_output=True,text=True,timeout=15,stdin=subprocess.DEVNULL,creationflags=QUIET)
     os.unlink(f.name)
     L=o.stdout.splitlines()
     if o.returncode: L.append('EXIT %x %s'%(o.returncode&0xffffffff,o.stderr[-400:]))

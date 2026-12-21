@@ -5,13 +5,13 @@
 //! (SHA-256 `f15edf12…d362`), 3DxWare 10.9.14; addresses in the comments
 //! refer to it. `docs/spec/siappdll.md` describes the client side.
 //!
-//! The `SiAppCmd*` / `SiAppCfg*` functions, `SiMessageBox` and `GetFactory`
-//! are Phase 6 and report "unsupported" until then.
+//! `GetFactory` (the `IAppext` interface) is not there yet and returns null.
 
 #![cfg(windows)]
 // The exports keep their stock names.
 #![allow(non_snake_case, non_upper_case_globals)]
 
+mod appext;
 mod client;
 mod events;
 mod exports;
@@ -24,6 +24,7 @@ mod types;
 
 use rustmouse_capi::wide;
 
+pub use appext::*;
 pub use exports::*;
 pub use sync::exports::*;
 pub use types::{Handler, Handlers, OpenData, Ptr, SiGetEventData, SiSpwEvent};

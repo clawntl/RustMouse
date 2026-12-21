@@ -268,8 +268,14 @@ export! {
     }
 
     fn SiTerminate() -> (), else (); {
-        let window = lock().terminate();
+        let (window, apps) = {
+            let mut s = lock();
+            (s.terminate(), std::mem::take(&mut s.apps))
+        };
         poll::destroy(window);
+        for app in apps.into_values() {
+            app.finish();
+        }
     }
 
     fn SiGetNumDevices() -> i32, else 0; {
@@ -340,7 +346,15 @@ export! {
     }
 
     fn SiClose(h: usize) -> i32 {
-        let window = lock().close(h);
+        let (window, app) = {
+            let mut s = lock();
+            let window = s.close(h);
+            let app = window.is_ok().then(|| s.apps.remove(&h)).flatten();
+            (window, app)
+        };
+        if let Some(app) = app {
+            app.finish();
+        }
         done(window.map(poll::destroy))
     }
 
@@ -761,49 +775,6 @@ fn readable(p: Ptr<u8>, max: usize) -> Vec<u8> {
         end = next;
     }
     p.get_n(end.min(start + max) - start)
-}
-
-// Phase 6: extended app commands and settings, `IAppext`.
-export! {
-    fn SiAppCmdWriteActionSet(_h: usize, _set: Ptr<u8>) -> i32 {
-        done(Err(err::UNSUPPORTED))
-    }
-
-    fn SiAppCmdActivateActionSet(_h: usize, _id: Ptr<u8>) -> i32 {
-        done(Err(err::UNSUPPORTED))
-    }
-
-    fn SiAppCmdWriteActionImages(_h: usize, _images: Ptr<u8>, _count: u32) -> i32 {
-        done(Err(err::UNSUPPORTED))
-    }
-
-    fn SiAppCmdWriteActions(_h: usize, _actions: Ptr<u8>) -> i32 {
-        done(Err(err::UNSUPPORTED))
-    }
-
-    fn SiAppCfgGetValue(_h: usize, _key: Ptr<u8>, _value: Ptr<u8>, _len: Ptr<u8>) -> i32 {
-        done(Err(err::UNSUPPORTED))
-    }
-
-    fn SiAppCfgSetValue(_h: usize, _key: Ptr<u8>, _value: Ptr<u8>) -> i32 {
-        done(Err(err::UNSUPPORTED))
-    }
-
-    fn SiAppCfgAddValueChangedHandler(_h: usize, _func: Ptr<u8>, _data: Ptr<u8>) -> i32 {
-        done(Err(err::UNSUPPORTED))
-    }
-
-    fn SiAppCfgRemoveValueChangedHandler(_h: usize, _func: Ptr<u8>) -> i32 {
-        done(Err(err::UNSUPPORTED))
-    }
-
-    fn SiMessageBox(_a: usize, _b: usize, _c: usize, _d: usize) -> i32 {
-        done(Err(err::UNSUPPORTED))
-    }
-
-    fn SiAppCleanUp() -> i32, else 0; {
-        0
-    }
 }
 
 /// Phase 6. Null: no such class.

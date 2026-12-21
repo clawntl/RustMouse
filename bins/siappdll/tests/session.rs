@@ -192,6 +192,8 @@ fn session() {
     assert_eq!(bank[..5], wide("Bank"));
     assert_eq!(SiSyncSetAxesState(h, 0x40), 4);
 
+    app_settings(h);
+
     // Events from the message loop.
     server.input.send(Input::Motion([10, 0, 0, 0, 0, 0]));
     let mut e = next(h, kind::MOTION);
@@ -243,7 +245,9 @@ fn session() {
     assert_eq!(next(h, kind::MOTION).motion[0], 7);
 
     // Polling mode reports the current state instead of events.
+    assert_eq!(app_files().len(), 2);
     assert_eq!(SiClose(h), 0);
+    assert_eq!(app_files().len(), 0);
     assert_eq!(SiGetDeviceID(h), -1);
     assert_eq!(error(), 2);
     let h = open(hwnd, 2);
@@ -290,4 +294,87 @@ fn motion_handler(
         zero: none,
         exception: none,
     }
+}
+
+/// This process's files with an app's commands and settings.
+fn app_files() -> Vec<String> {
+    let base = std::env::var("LOCALAPPDATA").unwrap();
+    let own = format!("{}.65", std::process::id());
+    let dir = std::fs::read_dir(format!(r"{base}\3Dconnexion\3DxWare\Cfg\Ext"));
+    let mut list: Vec<String> = dir
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().starts_with(&own))
+        .map(|e| std::fs::read_to_string(e.path()).unwrap())
+        .collect();
+    list.sort();
+    list
+}
+
+static CHANGES: AtomicI32 = AtomicI32::new(0);
+
+unsafe extern "system" fn on_change(_: usize, data: usize) {
+    CHANGES.fetch_add(data as i32, Ordering::Relaxed);
+}
+
+/// `SiActionNodeEx`.
+#[repr(C)]
+struct Node {
+    size: u32,
+    kind: i32,
+    next: *const Node,
+    children: *const Node,
+    id: *const u8,
+    label: *const u8,
+    description: *const u8,
+}
+
+fn app_settings(h: usize) {
+    let key = |s: &str| [s.as_bytes(), b"\0"].concat();
+    let get = |name: &str, room: u32| {
+        let (mut buffer, mut size) = ([0u8; 32], room);
+        let r = SiAppCfgGetValue(h, ptr(&mut key(name)[0]), ptr(&mut buffer), ptr(&mut size));
+        let text = buffer.split(|b| *b == 0).next().unwrap();
+        (r, size, String::from_utf8_lossy(text).into_owned())
+    };
+    let set = |name: &str, value: &str| {
+        SiAppCfgSetValue(h, ptr(&mut key(name)[0]), ptr(&mut key(value)[0]))
+    };
+    assert_eq!(get("Color", 32).0, 20, "nothing set up yet");
+    assert_eq!(SiAppCfgAddValueChangedHandler(h, Some(on_change), 1), 0);
+    assert_eq!(set("Color", "blue"), 0);
+    let end = Instant::now() + Duration::from_secs(5);
+    while CHANGES.load(Ordering::Relaxed) == 0 {
+        assert!(Instant::now() < end, "the handler was not called");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(get("Color", 32), (0, 5, "blue".into()));
+    assert_eq!(get("Color", 4), (20, 5, String::new()));
+    assert_eq!(get("Shape", 32), (18, 0, String::new()));
+    assert_eq!(get("3DxDominant", 32), (0, 6, "false".into()));
+    assert_eq!(SiAppCfgRemoveValueChangedHandler(h, Some(on_change)), 0);
+    assert_eq!(SiAppCfgSetValue(h, Ptr::NULL, Ptr::NULL), 4);
+    assert_eq!(SiAppCfgSetValue(h + 1, Ptr::NULL, Ptr::NULL), 2);
+
+    let node = |kind, children: *const Node, id: &'static [u8], label: &'static [u8]| Node {
+        size: size_of::<Node>() as u32,
+        kind,
+        next: null(),
+        children,
+        id: id.as_ptr(),
+        label: label.as_ptr(),
+        description: null(),
+    };
+    let action = node(2, null(), b"ID_A\0", b"First\0");
+    let category = node(1, &action, b"CAT\0", b"Category\0");
+    let mut tree = node(0, &category, b"MAIN\0", b"Main\0");
+    assert_eq!(SiAppCmdWriteActions(h, ptr(&mut tree)), 0);
+    let mut main = key("MAIN");
+    assert_eq!(SiAppCmdActivateActionSet(h, ptr(&mut main[0])), 0);
+    let files = app_files();
+    assert_eq!(files.len(), 2);
+    assert!(files[0].contains("<AppCmdID>ID_A</AppCmdID>"), "{files:?}");
+    let active = "<Setting ID=\"ActionSet\"><Value>MAIN</Value></Setting>";
+    assert!(files[1].contains(active), "{files:?}");
 }
