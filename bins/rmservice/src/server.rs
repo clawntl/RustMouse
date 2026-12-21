@@ -6,6 +6,8 @@
 //! `crates/spw-proto/tests/traces`. Everything Windows-specific is behind
 //! [`Platform`], and time is a millisecond count passed in by the caller.
 
+use std::collections::VecDeque;
+
 use rustmouse_hid::{Axes, VirtualKey};
 use rustmouse_spw_proto::codec::utf16z;
 use rustmouse_spw_proto::command::{
@@ -54,11 +56,14 @@ const GRAB_APP_SOFT: u32 = 3;
 const GRAB_TYPES: u32 = 8;
 /// Grab types that take the device away from the foreground application.
 const GRABBING: u8 = 1 << 1 | 1 << 2 | 1 << 3 | 1 << 7;
-/// Grab types that get a copy of what the focus gets: PostFilterListener,
-/// Filter and Listener. 3DxService holds each event at a Filter until its
-/// SiGrabFilterResponse (0x8B) and passes the answer on (`0x1400517f0`);
-/// here a filter only listens, and its responses are ignored.
-const LISTENING: u8 = 1 << 4 | 1 << 5 | 1 << 6;
+/// Grab types that get a copy of what the focus gets: Listener, and
+/// PostFilterListener while no filter is in the way.
+const LISTENING: u8 = 1 << 4 | 1 << 6;
+const GRAB_POST_FILTER_LISTENER: u32 = 4;
+const GRAB_FILTER: u32 = 5;
+/// Size of the SiGrabFilterResponse header: `SiGetEventData` (u32 msg,
+/// u64 wParam, u64 lParam).
+const FILTER_HEADER: usize = 20;
 
 /// HID output report 4 switches the LED; any non-zero SiSetLEDs mask turns
 /// it on (HIDDev.dll 10.8.26171.3006 `UdDevSetLEDs` and `0x180033ab0`,
@@ -297,6 +302,11 @@ pub struct Server {
     focused: Option<u64>,
     /// The focus before attached handles are considered.
     base: Option<u64>,
+    /// The event a filter has and has not answered yet: (filter, target,
+    /// event). 3DxService stalls the device meanwhile (`0x14004b880`).
+    filtering: Option<(u64, u64, Event)>,
+    /// Events for the focus that wait behind `filtering`.
+    pending: VecDeque<(u64, Event)>,
     /// Counter for `Conn::grab_seq`.
     grab_seq: u64,
     /// LED state last written to the device.
@@ -333,6 +343,8 @@ impl Server {
             foreground: 0,
             focused: None,
             base: None,
+            filtering: None,
+            pending: VecDeque::new(),
             grab_seq: 0,
             led_on: true,
             led_owner: None,
@@ -450,6 +462,17 @@ impl Server {
                 }
                 None
             }
+            Command::GrabFilterResponse => {
+                // The SiGetEventData the event came with; not needed here.
+                args.bytes(FILTER_HEADER)?;
+                let response = args.u32()?;
+                let len = args.u32()? as usize;
+                let data = args.bytes(len.min(args.remaining().len()))?;
+                if let Some(h) = known {
+                    self.filter_response(h, response, data, now, p);
+                }
+                None
+            }
             Command::SetLeds => {
                 let mask = args.u32()?;
                 if known.is_some() {
@@ -526,8 +549,7 @@ impl Server {
                 })
             }
             // Accepted and ignored: LCD images (no device with a display to
-            // test), grab filter responses (filters only listen here) and
-            // UI modes (Phase 10).
+            // test) and UI modes (Phase 10).
             _ => {
                 tracing::debug!(?cmd, "ignored");
                 None
@@ -613,6 +635,7 @@ impl Server {
         };
         let c = self.conns.remove(i);
         tracing::info!(app = c.app, map_num = c.map_num, "close");
+        self.filter_gone(handle, p);
         self.queries.retain(|q| q.1 != handle);
         for slot in [&mut self.focused, &mut self.moving] {
             if *slot == Some(handle) {
@@ -700,12 +723,106 @@ impl Server {
 
     /// Connections that get a copy of the focus's motion and buttons.
     fn listeners(&self) -> Vec<u64> {
+        let mask = match self.focused.and_then(|f| self.filter_for(f)) {
+            Some(_) => 1 << 6,
+            None => LISTENING,
+        };
+        self.with_grab(mask)
+            .into_iter()
+            .filter(|&h| Some(h) != self.focused)
+            .collect()
+    }
+
+    /// Connections that hold one of the grab types in `mask` and apply now.
+    fn with_grab(&self, mask: u8) -> Vec<u64> {
         self.conns
             .iter()
-            .filter(|c| c.grabs & LISTENING != 0 && Some(c.handle) != self.focused)
-            .filter(|c| self.applies(c))
+            .filter(|c| c.grabs & mask != 0 && self.applies(c))
             .map(|c| c.handle)
             .collect()
+    }
+
+    /// The filter that events for `target` pass through: the newest.
+    fn filter_for(&self, target: u64) -> Option<u64> {
+        self.conns
+            .iter()
+            .filter(|c| c.grabs & 1 << GRAB_FILTER != 0 && c.handle != target)
+            .filter(|c| self.applies(c))
+            .max_by_key(|c| c.grab_seq)
+            .map(|c| c.handle)
+    }
+
+    /// An event for the focus: straight there, or through a filter. While a
+    /// filter has an event, the next ones wait; a newer motion event
+    /// replaces a waiting one.
+    fn deliver(&mut self, target: u64, event: Event, p: &mut impl Platform) {
+        let Some(filter) = self.filter_for(target) else {
+            self.emit(target, &event, p);
+            return;
+        };
+        if self.filtering.is_some() {
+            let motion = |e: &Event| matches!(e, Event::Spw(s) if s.kind == kind::MOTION);
+            match self.pending.back_mut() {
+                Some(last) if last.0 == target && motion(&last.1) && motion(&event) => {
+                    last.1 = event;
+                }
+                _ => self.pending.push_back((target, event)),
+            }
+            return;
+        }
+        self.emit(filter, &event, p);
+        self.filtering = Some((filter, target, event));
+    }
+
+    /// SiGrabFilterResponse: a nonzero response passes the filter's event on
+    /// to the focus, zero drops it; post-filter listeners get it either way
+    /// (3DxService `0x14007a730` resumes dispatch with type mask 0xFF or
+    /// 0x10).
+    fn filter_response(
+        &mut self,
+        handle: u64,
+        response: u32,
+        data: &[u8],
+        _now: u64,
+        p: &mut impl Platform,
+    ) {
+        let Some((filter, target, _)) = self.filtering.take_if(|h| h.0 == handle) else {
+            tracing::debug!(handle, "filter response without a held event");
+            return;
+        };
+        match Event::decode(data) {
+            Ok(event) => {
+                for l in self.with_grab(1 << GRAB_POST_FILTER_LISTENER) {
+                    if l != target && l != filter {
+                        self.emit(l, &event, p);
+                    }
+                }
+                if response != 0 {
+                    self.emit(target, &event, p);
+                }
+            }
+            Err(e) => tracing::warn!(?e, "bad filter response"),
+        }
+        self.next_pending(p);
+    }
+
+    /// A filter closed or stopped filtering: what it held goes on unchanged.
+    fn filter_gone(&mut self, handle: u64, p: &mut impl Platform) {
+        if let Some((_, target, event)) = self.filtering.take_if(|h| h.0 == handle) {
+            self.emit(target, &event, p);
+            self.next_pending(p);
+        }
+    }
+
+    fn next_pending(&mut self, p: &mut impl Platform) {
+        while self.filtering.is_none() {
+            let Some((target, event)) = self.pending.pop_front() else {
+                return;
+            };
+            if self.conns.iter().any(|c| c.handle == target) {
+                self.deliver(target, event, p);
+            }
+        }
     }
 
     fn grab_set(&mut self, handle: u64, kind: u32, now: u64, p: &mut impl Platform) {
@@ -731,6 +848,9 @@ impl Server {
         if stop_heard {
             c.heard = false;
             self.emit_zero(handle, now, p);
+        }
+        if kind == GRAB_FILTER {
+            self.filter_gone(handle, p);
         }
         if was_grabbing && !grabbing {
             self.refocus(now, p);
@@ -833,7 +953,7 @@ impl Server {
         } else {
             DEFAULT_PERIOD
         };
-        self.emit(handle, &Event::Spw(e), p);
+        self.send_app(handle, Event::Spw(e), p);
     }
 
     fn zero(&mut self, handle: Option<u64>, now: u64, p: &mut impl Platform) {
@@ -954,7 +1074,17 @@ impl Server {
             }),
         };
         if let Some(e) = event {
-            self.emit(handle, &e, p);
+            self.send_app(handle, e, p);
+        }
+    }
+
+    /// Motion and buttons for `handle`: through a filter when it is the
+    /// focus.
+    fn send_app(&mut self, handle: u64, event: Event, p: &mut impl Platform) {
+        if self.focused == Some(handle) {
+            self.deliver(handle, event, p);
+        } else {
+            self.emit(handle, &event, p);
         }
     }
 

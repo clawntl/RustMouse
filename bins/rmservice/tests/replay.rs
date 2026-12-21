@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use rmservice::server::{Device, Link, Platform, Reply, Server};
 use rustmouse_hid::{Axes, VirtualKey};
 use rustmouse_spw_proto::command::{DeviceInfoReply, DriverInfoReply, OpenReply, OpenRequest};
-use rustmouse_spw_proto::event::{Event, kind};
+use rustmouse_spw_proto::event::{Event, SpwEvent, kind};
 use rustmouse_spw_proto::sync::{Opcode, item};
 use rustmouse_spw_proto::{Command, HandleWidth};
 
@@ -448,6 +448,84 @@ fn listeners_get_copies() {
     p.sent.clear();
     call(&mut s, &mut p, Command::GrabRemoveType, a, &[6], 1310);
     assert_eq!(kinds(&mut p), [(0, kind::ZERO)]);
+}
+
+/// SiGrabFilterResponse from `h`: an empty header, `response`, `event`.
+fn respond(s: &mut Server, p: &mut Fake, h: u64, response: u32, event: &SpwEvent, now: u64) {
+    let data = event.encode();
+    let mut payload = rustmouse_spw_proto::command::handle_args(HandleWidth::Eight, h, &[]);
+    payload.extend_from_slice(&[0; 20]);
+    payload.extend_from_slice(&response.to_le_bytes());
+    payload.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    payload.extend_from_slice(&data);
+    s.request(Command::GrabFilterResponse as i32, &payload, now, p);
+}
+
+/// Motion events as (map, tx).
+fn motions(p: &mut Fake) -> Vec<(u32, i32)> {
+    p.events()
+        .into_iter()
+        .filter_map(|(m, e)| match e {
+            Event::Spw(e) if e.kind == kind::MOTION => Some((m, e.motion[0])),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn filters_hold_events() {
+    let (mut s, mut p) = (server(), Fake::new("a.exe"));
+    s.set_foreground(PID, 0, &mut p);
+    let f = open(&mut s, &mut p, 1000);
+    let _app = open(&mut s, &mut p, 1001);
+    s.tick(1100, &mut p);
+    call(&mut s, &mut p, Command::GrabSetType, f, &[5], 1200);
+    p.sent.clear();
+    // The filter (map 0) gets the event; the app (map 1) waits.
+    s.motion([10, 0, 0, 0, 0, 0], 1210, &mut p);
+    assert_eq!(motions(&mut p), [(0, 10)]);
+    // Newer motion waits too, and replaces the motion waiting before it.
+    s.motion([20, 0, 0, 0, 0, 0], 1300, &mut p);
+    s.motion([30, 0, 0, 0, 0, 0], 1400, &mut p);
+    assert_eq!(motions(&mut p), []);
+    // Passed on, changed: the app gets the filter's version, and the filter
+    // the next one.
+    respond(
+        &mut s,
+        &mut p,
+        f,
+        1,
+        &SpwEvent::motion([11, 0, 0, 0, 0, 0]),
+        1410,
+    );
+    assert_eq!(motions(&mut p), [(1, 11), (0, 30)]);
+    // Dropped: the app gets nothing.
+    respond(
+        &mut s,
+        &mut p,
+        f,
+        0,
+        &SpwEvent::motion([31, 0, 0, 0, 0, 0]),
+        1420,
+    );
+    assert_eq!(motions(&mut p), []);
+    // A response nobody waits for is ignored.
+    respond(
+        &mut s,
+        &mut p,
+        f,
+        1,
+        &SpwEvent::motion([99, 0, 0, 0, 0, 0]),
+        1430,
+    );
+    assert_eq!(motions(&mut p), []);
+    // A filter that stops filtering lets its held event through unchanged.
+    s.motion([40, 0, 0, 0, 0, 0], 1500, &mut p);
+    assert_eq!(motions(&mut p), [(0, 40)]);
+    call(&mut s, &mut p, Command::GrabRemoveType, f, &[5], 1510);
+    assert_eq!(motions(&mut p), [(1, 40)]);
+    s.motion([50, 0, 0, 0, 0, 0], 1600, &mut p);
+    assert_eq!(motions(&mut p), [(1, 50)]);
 }
 
 #[test]

@@ -256,12 +256,14 @@ s80trans only parses these requests and hands them to the core through a callbac
 - **LED/LCD intensity (0x2F/0x30)** are device settings (`LEDIntensity` and `LCDIntensity` in the device's config, written as integers); the SiSync value is `f32`.
 
 - **Dispatch** (`0x1400517f0`): each device keeps a list of grabbers per type and hands an event to every grabber, from type 7 down to 0. At a Filter (5) it saves where it stopped, delivers to the filter and stops; the filter's 0x8B resumes from there with the event it hands back, so Listeners (6) see the raw event and PostFilterListeners (4) the filtered one. Who is in the lists depends on the focus: an attached handle's grabs join those of the application it is attached to ("AddAttachedAppHdls").
+- **0x8B resume** (`0x14007a730`, reached through the s80trans callback): s80trans turns the returned `SiSpwEvent` into up to 7 internal events (`FUN_18000f650`) and passes the `u32` response. 3DxService resumes dispatch after the filter for each of them, with type mask 0xFF when the response is nonzero (the rest of the chain and the app get it) or 0x10 when it is zero (only PostFilterListeners).
 - **0x88 reply** is `i32 status, H handle, u32 mapNum, u32 msg` (0x14 bytes with 8-byte handles): OPEN's reply without the device id.
 - **LCD** (SetImage/MoveImage/SlideImage, 0x8C–0x8E) goes to WinUSB on devices with a display (`CWinUSBLCDMgr`, `WINUSBLCD.cpp`); not decoded.
 
 What rmservice does (`bins/rmservice/src/server.rs`):
 - grab types 1, 2, 3 and 7 take the device; the newest such grab wins, and the foreground rule applies when none is left.
-- types 4, 5 and 6 get a copy of the focus's motion (paced like the focus's, each with its own filters and scales) and buttons. A filter only listens: events are not held for it, and 0x8B is ignored.
+- Listener (6) and PostFilterListener (4) get a copy of the focus's motion (paced like the focus's, each with its own filters and scales) and buttons; while a filter is in the way, PostFilterListeners get what it hands back instead.
+- a Filter (5) gets the focus's motion and button events instead of the focus; the newest filter wins. Until it answers with 0x8B the next events wait (newer motion replaces waiting motion). A nonzero response sends the returned event to the focus, zero drops it. A filter that closes or removes type 5 lets what it held through unchanged. Sync events (queries, filter states) are not filtered.
 - 0x88 opens a second event map on the grabber's window. The new handle's grabs apply only while the grabber (pid −1) or a connection of that process is the focus, and then they beat the focus's own.
 - SiSetLEDs writes report `{4, mask != 0}` when the state changes, and `{4, 1}` again when that client closes. PID 0xC63C gets nothing.
 - banks: the chain is the banks the client created, in order (profiles come in Phase 7). Next and previous wrap around; from a bank outside the chain they go to the first or last. Deleting the current bank empties it. 0x2E stores the group and sets the bank.

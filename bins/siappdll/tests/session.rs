@@ -328,6 +328,14 @@ fn banks(h: usize) {
     assert_ne!(attached, 0, "error {}", SpwErrorVal.load(Ordering::Relaxed));
     assert_ne!(attached, h);
     assert_eq!(SiClose(attached), 0);
+    // A filter response with nothing held is accepted and ignored.
+    let data = SiGetEventData {
+        msg: 0,
+        wparam: 0,
+        lparam: 0,
+    };
+    let mut event = SiSpwEvent::default();
+    assert_eq!(SiGrabFilterResponse(h, data, 1, ptr(&mut event)), 0);
     assert_eq!(SiSyncSetCurrentButtonBank(h, ptr(&mut wide("Bank")[0])), 0);
 }
 
