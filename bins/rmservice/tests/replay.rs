@@ -59,6 +59,7 @@ struct Fake {
     next_map: u32,
     sent: Vec<(u32, u8, Vec<u8>)>,
     closed: Vec<u32>,
+    reports: Vec<Vec<u8>>,
 }
 
 const PID: u32 = 4242;
@@ -70,6 +71,7 @@ impl Fake {
             next_map: 0,
             sent: Vec::new(),
             closed: Vec::new(),
+            reports: Vec::new(),
         }
     }
 
@@ -102,6 +104,9 @@ impl Platform for Fake {
     fn resync(&mut self, _map_num: u32) -> u16 {
         7
     }
+    fn write_report(&mut self, _path: &str, report: &[u8]) {
+        self.reports.push(report.to_vec());
+    }
 }
 
 fn spacemouse_pro() -> Device {
@@ -116,7 +121,7 @@ fn spacemouse_pro() -> Device {
 
 fn server() -> Server {
     let mut s = Server::new(0xC185);
-    s.device_added(spacemouse_pro());
+    s.device_added(spacemouse_pro(), &mut Fake::new("a.exe"));
     s
 }
 
@@ -381,6 +386,65 @@ fn grab_beats_foreground() {
     s.motion([30, 0, 0, 0, 0, 0], 1330, &mut p);
     s.tick(1400, &mut p);
     assert_eq!(kinds(&mut p), [(0, kind::ZERO)]);
+}
+
+#[test]
+fn grab_types() {
+    let (mut s, mut p) = (server(), Fake::new("a.exe"));
+    let a = open(&mut s, &mut p, 1000);
+    let b = open(&mut s, &mut p, 1001);
+    s.tick(1100, &mut p);
+    p.sent.clear();
+    // A listener (6) does not take the device.
+    call(&mut s, &mut p, Command::GrabSetType, a, &[6], 1200);
+    s.motion([10, 0, 0, 0, 0, 0], 1210, &mut p);
+    assert_eq!(kinds(&mut p), []);
+    // Hard (7) does; then the newer grab of `b` wins until it ends.
+    call(&mut s, &mut p, Command::GrabSetType, a, &[7], 1220);
+    s.motion([15, 0, 0, 0, 0, 0], 1230, &mut p);
+    assert!(kinds(&mut p).contains(&(0, kind::MOTION)));
+    call(&mut s, &mut p, Command::Grab, b, &[1], 1300);
+    s.tick(1300, &mut p);
+    s.motion([20, 0, 0, 0, 0, 0], 1310, &mut p);
+    assert!(kinds(&mut p).contains(&(1, kind::MOTION)));
+    call(&mut s, &mut p, Command::Release, b, &[], 1400);
+    s.motion([30, 0, 0, 0, 0, 0], 1410, &mut p);
+    assert!(kinds(&mut p).contains(&(0, kind::MOTION)));
+    // Removing a type the client does not have changes nothing; removing
+    // Hard releases.
+    call(&mut s, &mut p, Command::GrabRemoveType, a, &[2], 1500);
+    s.motion([40, 0, 0, 0, 0, 0], 1520, &mut p);
+    assert!(kinds(&mut p).contains(&(0, kind::MOTION)));
+    call(&mut s, &mut p, Command::GrabRemoveType, a, &[7], 1600);
+    s.motion([50, 0, 0, 0, 0, 0], 1620, &mut p);
+    assert_eq!(kinds(&mut p), [(0, kind::ZERO)]);
+    // Out-of-range types are ignored.
+    call(&mut s, &mut p, Command::GrabSetType, a, &[8], 1700);
+    s.motion([60, 0, 0, 0, 0, 0], 1720, &mut p);
+    assert_eq!(kinds(&mut p), []);
+}
+
+#[test]
+fn leds() {
+    let (mut s, mut p) = (server(), Fake::new("a.exe"));
+    let a = open(&mut s, &mut p, 1000);
+    // On already: nothing to write. Off, on again, and back on when the
+    // client that turned it off goes away.
+    call(&mut s, &mut p, Command::SetLeds, a, &[1], 1100);
+    assert!(p.reports.is_empty());
+    call(&mut s, &mut p, Command::SetLeds, a, &[0], 1200);
+    call(&mut s, &mut p, Command::SetLeds, a, &[0], 1210);
+    call(&mut s, &mut p, Command::SetLeds, a, &[0x80], 1300);
+    call(&mut s, &mut p, Command::SetLeds, a, &[0], 1400);
+    call(&mut s, &mut p, Command::Close, a, &[], 1500);
+    assert_eq!(p.reports, [[4, 0], [4, 1], [4, 0], [4, 1]]);
+    // Off while unplugged; written again when the device comes back.
+    let b = open(&mut s, &mut p, 2000);
+    s.device_removed("test", 2010, &mut p);
+    call(&mut s, &mut p, Command::SetLeds, b, &[0], 2100);
+    assert_eq!(p.reports.len(), 4);
+    s.device_added(spacemouse_pro(), &mut p);
+    assert_eq!(p.reports[4..], [[4, 0]]);
 }
 
 #[test]

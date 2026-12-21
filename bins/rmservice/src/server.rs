@@ -7,12 +7,13 @@
 //! [`Platform`], and time is a millisecond count passed in by the caller.
 
 use rustmouse_hid::{Axes, VirtualKey};
+use rustmouse_spw_proto::codec::utf16z;
 use rustmouse_spw_proto::command::{
     DevPort, DeviceInfoReply, DevicePortReply, DriverInfoReply, HandshakeReply, NAME_LEN,
     OpenPortReply, OpenReply, OpenRequest, split_handle,
 };
 use rustmouse_spw_proto::event::{DEFAULT_PERIOD, Event, SpwEvent, kind};
-use rustmouse_spw_proto::sync::{Opcode, SyncPacket, SyncReply, item, server_hash_code};
+use rustmouse_spw_proto::sync::{Opcode, SyncPacket, SyncReply, item, server_hash_code, wstr_at};
 use rustmouse_spw_proto::{Command, DecodeError, HandleWidth, OpenTarget, Reader, Writer};
 
 /// Motion events are at least this far apart (stock: about 16 ms).
@@ -43,6 +44,26 @@ const BAD_HANDLE: i32 = 2;
 const CMD_QUIT: i32 = 4;
 
 /// Axis bits of the translations and the rotations.
+/// Grab types, by number (3DxService 17.9.26171.3006 `0x1400268d0`, SHA-256
+/// `a7debf2d…0479`): 0 None, 1 Soft, 2 AppHard, 3 AppSoft, 4
+/// PostFilterListener, 5 Filter, 6 Listener, 7 Hard. Each connection has one
+/// flag per type (`0x14002fc20`). SiGrabDevice and SiReleaseDevice set and
+/// remove AppSoft (s80trans 3.10.26171.3006 `0x180008930`, requests 0x78
+/// and 0x79).
+const GRAB_APP_SOFT: u32 = 3;
+const GRAB_TYPES: u32 = 8;
+/// Grab types that take the device away from the foreground application.
+/// Listeners and filters are recorded but not served yet.
+const GRABBING: u8 = 1 << 1 | 1 << 2 | 1 << 3 | 1 << 7;
+
+/// HID output report 4 switches the LED; any non-zero SiSetLEDs mask turns
+/// it on (HIDDev.dll 10.8.26171.3006 `UdDevSetLEDs` and `0x180033ab0`,
+/// SHA-256 `d7b4c561…8c58`). PID 0xC63C takes colour commands instead,
+/// which are not decoded.
+fn led_report(pid: u16, on: bool) -> Option<[u8; 2]> {
+    (pid != 0xC63C).then_some([4, u8::from(on)])
+}
+
 const TRANSLATION: u32 = 0x07;
 const ROTATION: u32 = 0x38;
 
@@ -68,6 +89,8 @@ pub trait Platform {
     fn send(&mut self, map_num: u32, kind: u32, counter: u8, data: &[u8]);
     /// Empties the ring; returns the sequence number the next event will use.
     fn resync(&mut self, map_num: u32) -> u16;
+    /// Sends an output report (with its report-ID byte) to the device.
+    fn write_report(&mut self, path: &str, report: &[u8]);
 }
 
 /// The device the server reports to clients.
@@ -119,8 +142,17 @@ struct Conn {
     dominant: bool,
     /// Overall, then TX..RZ (items 0x0E..=0x14).
     scales: [f32; 7],
-    /// Current button bank, as the UTF-16 bytes the client sent.
-    bank: Vec<u8>,
+    /// One flag per grab type.
+    grabs: u8,
+    /// When the connection last took a grabbing type; the newest grabber
+    /// gets the events.
+    grab_seq: u64,
+    /// Banks the client created, in order (SiSyncCreateButtonBank).
+    banks: Vec<String>,
+    /// Current button bank; empty until the client sets one.
+    bank: String,
+    /// Group of the current bank (SiSyncSetCurrentButtonBankGroup).
+    bank_group: String,
 }
 
 /// What a hint is about.
@@ -240,8 +272,16 @@ pub struct Server {
     conns: Vec<Conn>,
     next_handle: u64,
     foreground: u32,
-    grabbed: Option<u64>,
     focused: Option<u64>,
+    /// Counter for `Conn::grab_seq`.
+    grab_seq: u64,
+    /// LED state last written to the device.
+    led_on: bool,
+    /// Connection whose SiSetLEDs is in effect.
+    led_owner: Option<u64>,
+    /// SiSync LED and LCD backlight intensity, device-wide.
+    led_intensity: f32,
+    lcd_intensity: f32,
     /// Queries to send: when, and to which handle.
     queries: Vec<(u64, u64)>,
     /// Current deflection, SiApp frame.
@@ -267,8 +307,12 @@ impl Server {
             // Fits in 31 bits: WOW64 clients keep only the low half.
             next_handle: 0x0001_0000,
             foreground: 0,
-            grabbed: None,
             focused: None,
+            grab_seq: 0,
+            led_on: true,
+            led_owner: None,
+            led_intensity: 1.0,
+            lcd_intensity: 1.0,
             queries: Vec::new(),
             axes: [0; 6],
             moving: None,
@@ -359,23 +403,33 @@ impl Server {
             }
             Command::Grab => {
                 let _exclusive = args.u32()?;
-                if known.is_some() {
-                    self.grabbed = known;
-                    self.refocus(now, p);
-                    self.query(known, now);
+                if let Some(h) = known {
+                    self.grab_set(h, GRAB_APP_SOFT, now, p);
                 }
                 Some(u32s(&[status as u32]))
             }
             Command::Release => {
-                if known.is_some() && self.grabbed == known {
-                    self.grabbed = None;
-                    self.refocus(now, p);
-                    // The stock server sends a zero event and queries again
-                    // even if the focus stays here (`kicad` trace).
-                    if self.focused == known {
-                        self.zero(known, now, p);
-                        self.query(known, now);
+                if let Some(h) = known {
+                    self.grab_remove(h, GRAB_APP_SOFT, now, p);
+                }
+                None
+            }
+            Command::GrabSetType | Command::GrabRemoveType => {
+                let kind = args.u32()?;
+                match known {
+                    Some(h) if kind < GRAB_TYPES && cmd == Command::GrabSetType => {
+                        self.grab_set(h, kind, now, p)
                     }
+                    Some(h) if kind < GRAB_TYPES => self.grab_remove(h, kind, now, p),
+                    _ => {}
+                }
+                None
+            }
+            Command::SetLeds => {
+                let mask = args.u32()?;
+                if known.is_some() {
+                    self.led_owner = known;
+                    self.set_led(mask != 0, p);
                 }
                 None
             }
@@ -398,17 +452,39 @@ impl Server {
                 // What the client can take, as s80trans computes it
                 // (`0x180006d00`): the request is padded to that size.
                 let room = payload.len() - 4;
-                let reply = match known.and_then(|h| self.conn(h)) {
-                    None => SyncReply::Error(BAD_HANDLE),
-                    Some(c) => c.sync_get(&packet, room),
+                let device_wide = match packet.item {
+                    item::LED_INTENSITY => Some(self.led_intensity),
+                    item::LCD_BACKLIGHT_INTENSITY => Some(self.lcd_intensity),
+                    _ => None,
+                };
+                let reply = match (known.and_then(|h| self.conn(h)), device_wide) {
+                    (None, _) => SyncReply::Error(BAD_HANDLE),
+                    (Some(_), Some(v)) => get_reply(&packet, u32s(&[v.to_bits()]), room),
+                    (Some(c), None) => c.sync_get(&packet, room),
                 };
                 Some(reply.encode())
             }
             Command::SyncSet => {
                 let packet = SyncPacket::decode(rest)?;
-                if let Some(c) = known.and_then(|h| self.conn(h)) {
-                    c.sync_set(&packet)?;
-                    self.pump_motion(now, p);
+                let intensity = match (packet.opcode, packet.item) {
+                    (Opcode::Set, item::LED_INTENSITY) => Some(&mut self.led_intensity),
+                    (Opcode::Set, item::LCD_BACKLIGHT_INTENSITY) => Some(&mut self.lcd_intensity),
+                    _ => None,
+                };
+                match (known, intensity) {
+                    (None, _) => {}
+                    (Some(_), Some(slot)) => {
+                        let v = f32::from_bits(Reader::new(&packet.args).u32()?);
+                        if v.is_finite() {
+                            *slot = v;
+                        }
+                    }
+                    (Some(h), None) => {
+                        if let Some(c) = self.conn(h) {
+                            c.sync_set(&packet)?;
+                        }
+                        self.pump_motion(now, p);
+                    }
                 }
                 None
             }
@@ -418,8 +494,9 @@ impl Server {
                 Some(seq.to_le_bytes().to_vec())
             }
             Command::GrabAttachProcessId => Some(open_reply(SPW_ERROR, 0, u32::MAX, u32::MAX, 0)),
-            // Accepted and ignored until Phase 6 (LEDs, LCD images, grab
-            // types) and Phase 10 (UI modes).
+            // Accepted and ignored: LCD images (no device with a display to
+            // test), grab filter responses (filters are not served yet) and
+            // UI modes (Phase 10).
             _ => {
                 tracing::debug!(?cmd, "ignored");
                 None
@@ -478,7 +555,11 @@ impl Server {
             axes_mask: TRANSLATION | ROTATION,
             dominant: false,
             scales: [1.0; 7],
-            bank: Vec::new(),
+            grabs: 0,
+            grab_seq: 0,
+            banks: Vec::new(),
+            bank: String::new(),
+            bank_group: String::new(),
         });
         self.refocus(now, p);
         // OPEN re-queries whoever has the focus (`kicad` trace), or the new
@@ -505,12 +586,16 @@ impl Server {
         let c = self.conns.remove(i);
         tracing::info!(app = c.app, map_num = c.map_num, "close");
         self.queries.retain(|q| q.1 != handle);
-        for slot in [&mut self.grabbed, &mut self.focused, &mut self.moving] {
+        for slot in [&mut self.focused, &mut self.moving] {
             if *slot == Some(handle) {
                 *slot = None;
             }
         }
         p.close_link(c.map_num);
+        if self.led_owner == Some(handle) {
+            self.led_owner = None;
+            self.set_led(true, p);
+        }
         self.refocus(now, p);
     }
 
@@ -524,6 +609,59 @@ impl Server {
             .collect();
         for h in dead {
             self.close(h, now, p);
+        }
+    }
+
+    // ----- grabs and LEDs -----
+
+    /// The connection that grabbed the device last and still has it.
+    fn grabbed(&self) -> Option<u64> {
+        self.conns
+            .iter()
+            .filter(|c| c.grabs & GRABBING != 0)
+            .max_by_key(|c| c.grab_seq)
+            .map(|c| c.handle)
+    }
+
+    fn grab_set(&mut self, handle: u64, kind: u32, now: u64, p: &mut impl Platform) {
+        self.grab_seq += 1;
+        let seq = self.grab_seq;
+        let Some(c) = self.conn(handle) else { return };
+        c.grabs |= 1 << kind;
+        if GRABBING & 1 << kind == 0 {
+            tracing::debug!(
+                kind,
+                "grab type recorded; listeners and filters are not served"
+            );
+            return;
+        }
+        c.grab_seq = seq;
+        self.refocus(now, p);
+        self.query(Some(handle), now);
+    }
+
+    fn grab_remove(&mut self, handle: u64, kind: u32, now: u64, p: &mut impl Platform) {
+        let had = self.grabbed() == Some(handle);
+        let Some(c) = self.conn(handle) else { return };
+        c.grabs &= !(1 << kind);
+        if had && self.grabbed() != Some(handle) {
+            self.refocus(now, p);
+            // The stock server sends a zero event and queries again even if
+            // the focus stays here (`kicad` trace).
+            if self.focused == Some(handle) {
+                self.zero(Some(handle), now, p);
+                self.query(Some(handle), now);
+            }
+        }
+    }
+
+    fn set_led(&mut self, on: bool, p: &mut impl Platform) {
+        if self.led_on == on {
+            return;
+        }
+        self.led_on = on;
+        if let Some(report) = led_report(self.device.pid, on).filter(|_| self.connected) {
+            p.write_report(&self.device.path, &report);
         }
     }
 
@@ -542,7 +680,7 @@ impl Server {
     /// like the browser bridge), else the newest one of the foreground
     /// process.
     fn refocus(&mut self, now: u64, p: &mut impl Platform) {
-        let target = self.grabbed.or_else(|| {
+        let target = self.grabbed().or_else(|| {
             self.conns
                 .iter()
                 .rev()
@@ -710,10 +848,15 @@ impl Server {
     }
 
     /// A device arrived.
-    pub fn device_added(&mut self, device: Device) {
+    pub fn device_added(&mut self, device: Device, p: &mut impl Platform) {
         tracing::info!(name = device.name, pid = device.pid, "device connected");
         self.device = device;
         self.connected = true;
+        // A newly plugged device shows its LED; repeat what a client set.
+        self.led_on = true;
+        if self.led_owner.is_some() {
+            self.set_led(false, p);
+        }
     }
 
     /// The device with this path went away: everything returns to rest.
@@ -805,22 +948,29 @@ impl Conn {
             i @ item::SCALE_OVERALL..=item::SCALE_RZ => {
                 u32s(&[self.scales[(i - item::SCALE_OVERALL) as usize].to_bits()])
             }
-            item::CURRENT_BANK if self.bank.is_empty() => vec![0; 2],
-            item::CURRENT_BANK => self.bank.clone(),
+            item::CURRENT_BANK => utf16z(&self.bank),
             item => {
                 tracing::warn!(item, "unsupported SiSync get");
                 return SyncReply::Error(SPW_ERROR);
             }
         };
-        let reply = SyncPacket {
-            opcode: Opcode::Set,
-            args,
-            ..packet.clone()
-        };
-        match reply.encode().len() {
-            size if size > room => SyncReply::TooSmall(size as u32),
-            _ => SyncReply::Ok(reply),
+        get_reply(packet, args, room)
+    }
+
+    /// SiSyncNextButtonBank (+1) and SiSyncPreviousButtonBank (-1), through
+    /// the banks the client created. 3DxService also walks the banks of the
+    /// application's profile (`0x14006f1e0`); profiles come in Phase 7.
+    fn step_bank(&mut self, step: isize) {
+        let n = self.banks.len() as isize;
+        if n == 0 {
+            return;
         }
+        let next = match self.banks.iter().position(|b| *b == self.bank) {
+            Some(i) => (i as isize + step).rem_euclid(n),
+            None if step > 0 => 0,
+            None => n - 1,
+        };
+        self.bank = self.banks[next as usize].clone();
     }
 
     fn sync_set(&mut self, packet: &SyncPacket) -> Result<(), DecodeError> {
@@ -851,13 +1001,53 @@ impl Conn {
                     self.scales[(i - item::SCALE_OVERALL) as usize] = v;
                 }
             }
-            (Opcode::Set, item::CURRENT_BANK) => self.bank = packet.args.clone(),
+            (Opcode::Set, item::CURRENT_BANK) => self.bank = name(&packet.args),
+            (Opcode::Command, item::CREATE_BUTTON_BANK) => {
+                let bank = name(&packet.args);
+                if !bank.is_empty() && !self.banks.contains(&bank) {
+                    self.banks.push(bank);
+                }
+            }
+            (Opcode::Command, item::DELETE_BUTTON_BANK) => {
+                let bank = name(&packet.args);
+                self.banks.retain(|b| *b != bank);
+                if self.bank == bank {
+                    self.bank.clear();
+                }
+            }
+            (Opcode::Command, item::NEXT_BANK) => self.step_bank(1),
+            (Opcode::Command, item::PREVIOUS_BANK) => self.step_bank(-1),
+            // wchar[128] group, then the bank.
+            (Opcode::Set, item::SET_CURRENT_BANK_GROUP) => {
+                let group = packet.args.get(..0x100).unwrap_or(&packet.args);
+                self.bank_group = name(group);
+                self.bank = wstr_at(&packet.args, 0x100).unwrap_or_default();
+            }
             // Nothing to do: the query follows OPEN and focus changes, and
             // the sync ID only matters for the Ext files (Phase 6).
             (Opcode::Command, item::QUERY) | (Opcode::Set, item::SYNC_ID) => {}
             _ => tracing::debug!(?packet, "SiSync item not handled yet"),
         }
         Ok(())
+    }
+}
+
+/// The string argument at the start of a SiSync packet's arguments.
+fn name(args: &[u8]) -> String {
+    wstr_at(args, 0).unwrap_or_default()
+}
+
+/// A get reply: the request with opcode 3 and these arguments, or the size
+/// the client must make room for.
+fn get_reply(packet: &SyncPacket, args: Vec<u8>, room: usize) -> SyncReply {
+    let reply = SyncPacket {
+        opcode: Opcode::Set,
+        args,
+        ..packet.clone()
+    };
+    match reply.encode().len() {
+        size if size > room => SyncReply::TooSmall(size as u32),
+        _ => SyncReply::Ok(reply),
     }
 }
 

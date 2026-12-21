@@ -30,6 +30,7 @@ use windows_sys::Win32::Foundation::{
 };
 use windows_sys::Win32::Storage::FileSystem::{
     CreateFileW, FILE_FLAG_OVERLAPPED, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING, ReadFile,
+    WriteFile,
 };
 use windows_sys::Win32::System::IO::{CancelIoEx, GetOverlappedResultEx, OVERLAPPED};
 use windows_sys::Win32::System::Threading::{CreateEventW, INFINITE};
@@ -116,6 +117,33 @@ fn open_path(path: &OsString, access: u32, overlapped: bool) -> io::Result<Handl
         )
     };
     Handle::new(h)
+}
+
+/// Writes one output report (including its report-ID byte) to the device at
+/// `path` through the interrupt pipe, as the stock driver sets the LED
+/// (`WriteFile` in HIDDev.dll 10.8.26171.3006 `0x180033ab0`, SHA-256
+/// `d7b4c561…8c58`). Opens its own handle, so it works while a reader holds
+/// the device; blocks until the device takes the report.
+pub fn write_output_report(path: &OsString, report: &[u8]) -> io::Result<()> {
+    let handle = open_path(path, GENERIC_WRITE, false)?;
+    let mut written = 0u32;
+    // SAFETY: `report` is readable for its length, `written` is a valid out
+    // pointer and the handle was opened without FILE_FLAG_OVERLAPPED, so a
+    // null OVERLAPPED is allowed.
+    let ok = unsafe {
+        WriteFile(
+            handle.0,
+            report.as_ptr(),
+            report.len() as u32,
+            &mut written,
+            null_mut(),
+        )
+    };
+    if ok == 0 {
+        Err(io::Error::last_os_error())
+    } else {
+        Ok(())
+    }
 }
 
 /// Lists the device interface paths of every present HID interface.

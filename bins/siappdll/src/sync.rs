@@ -468,16 +468,16 @@ pub mod exports {
             get_u32(h, item::LED_INTENSITY, &[], 0x10, v)
         }
 
-        fn SiSyncSetLEDIntensityOverall(h: usize, v: u32) -> i32 {
-            put(h, Set, item::LED_INTENSITY, &words(&[v]))
+        fn SiSyncSetLEDIntensityOverall(h: usize, v: f32) -> i32 {
+            put(h, Set, item::LED_INTENSITY, &words(&[v.to_bits()]))
         }
 
         fn SiSyncGetLCDBacklightIntensityOverall(h: usize, v: Ptr<u32>) -> i32 {
             get_u32(h, item::LCD_BACKLIGHT_INTENSITY, &[], 0x10, v)
         }
 
-        fn SiSyncSetLCDBacklightIntensityOverall(h: usize, v: u32) -> i32 {
-            put(h, Set, item::LCD_BACKLIGHT_INTENSITY, &words(&[v]))
+        fn SiSyncSetLCDBacklightIntensityOverall(h: usize, v: f32) -> i32 {
+            put(h, Set, item::LCD_BACKLIGHT_INTENSITY, &words(&[v.to_bits()]))
         }
     }
 

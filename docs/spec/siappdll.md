@@ -15,7 +15,7 @@ Names, ordinals and x86 argument sizes are in `bins/siappdll/exports.txt`, taken
 - The DeviceInfo reply (0x7A) is `status, 6 × u32, firmware[128]` on the wire. The SDK struct has the firmware string first.
 - `SiImage` is copied to the wire at its size in memory: 0x30 bytes on x64, 0x2C on x86.
 - `SiGetCompanyLogoFileName` sets `*len` to the string length without the NUL. With too little room it returns 0x14 and the length including it.
-- LED and LCD intensities are `f32`.
+- LED and LCD intensities are `f32`. The setters take the value as a `float` argument (x64: in XMM1, `S64:0x180025700`), not as its bits in an integer register.
 - In events, the part of the union that the event type does not use holds whatever was there before.
 
 ## 3. Hints

@@ -180,7 +180,9 @@ Still [unknown]: the 0x2B V3DKey struct and SetTarget's four u32s, and the serve
   - AppID `{7858B9E0-5793-4BE4-9B53-661D922790D2}`
 - SolidWorks add-in: CLSID `{7B9E5423-5CD9-401A-94A8-D87AF12415CE}` "TDxSW Class", AppID `{E1CFFED9-B7CA-440E-A89E-053765366479}`.
 
-## 7. 3DxService internals [observed strings, not yet decompiled]
+## 7. 3DxService internals [observed strings; grabs and banks decompiled]
+
+- Grab types, LED handling and bank commands are decoded in `docs/spec/spaceware-ipc.md` §6.6 (3DxService 17.9.26171.3006, HIDDev.dll 10.8.26171.3006).
 
 - Device input:
   - Raw Input (`RegisterRawInputDevices`, `GetRawInputData`, `WM_INPUT`)
@@ -273,7 +275,8 @@ Notes [inferred]:
   Tilts also produce translation in the same direction (forward tilt peaked RX −344 with TY −260; right tilt peaked RY −350 with TX +257). That is mechanical coupling; filtering it out is the server's job (dominant-axis mode).
 - **HID → SiApp frame.** `mData = [X, −Z, −Y, Rx, −Rz, −Ry]` of the frame above, so SiApp has X right, Y up, Z away from the user. s80trans does the swap in `0x18000d390` [observed]; that the profile engine passes raw HID values on under the default profile is [inferred], and the live test of 2026-12-21 (stock 3DxTest and KiCad on rmservice) agrees. Details in `docs/spec/spaceware-ipc.md` §6.4.
 - `V3DK_*` values (1 Menu … 31 Minus) come from the SDK header `virtualkeys.hpp`. The values used by the SpaceMouse Pro buttons agree with the device; the rest are transcribed from memory and still unverified.
-- Still [unknown]: LED/LCD output reports, wireless-receiver reports (battery, pairing), and the button reports of the Enterprise and other large devices.
+- **LED [observed].** The stock driver writes output report `{0x04, on}` (2 bytes, `WriteFile`); any non-zero `SiSetLEDs` mask means on. PID 0xC63C uses colour commands instead. Details: `docs/spec/spaceware-ipc.md` §6.6.
+- Still [unknown]: the LCD protocol (WinUSB, `WINUSBLCD.cpp`), the colour commands of PID 0xC63C, wireless-receiver reports (battery, pairing), and the button reports of the Enterprise and other large devices.
 
 ## 10. Runtime oracle (Phase 2) [observed]
 

@@ -290,6 +290,9 @@ struct WinPlatform {
     message: u32,
     next_map: u32,
     links: HashMap<u32, EventLink>,
+    /// Writes output reports on its own thread, in order, so a slow device
+    /// never stalls the loop. Started on first use; ends with the platform.
+    reports: Option<std::sync::mpsc::Sender<(std::ffi::OsString, Vec<u8>)>>,
 }
 
 impl WinPlatform {
@@ -452,6 +455,21 @@ impl Platform for WinPlatform {
             link.map.atomic(ring::HEAD).store(tail, Ordering::Release);
         }
         link.seq
+    }
+
+    fn write_report(&mut self, path: &str, report: &[u8]) {
+        let tx = self.reports.get_or_insert_with(|| {
+            let (tx, rx) = std::sync::mpsc::channel::<(std::ffi::OsString, Vec<u8>)>();
+            std::thread::spawn(move || {
+                for (path, report) in rx {
+                    if let Err(e) = rustmouse_hid::win::write_output_report(&path, &report) {
+                        tracing::warn!(%e, ?report, "output report not written");
+                    }
+                }
+            });
+            tx
+        });
+        let _ = tx.send((path.into(), report.to_vec()));
     }
 }
 
@@ -761,6 +779,7 @@ impl Service {
                 message,
                 next_map: 0,
                 links: HashMap::new(),
+                reports: None,
             },
             options,
             channel,
@@ -862,7 +881,7 @@ impl Service {
             }
             while let Ok(input) = self.inputs.try_recv() {
                 match input {
-                    Input::Added(d) => self.server.device_added(d),
+                    Input::Added(d) => self.server.device_added(d, p),
                     Input::Removed(path) => self.server.device_removed(&path, now, p),
                     Input::Motion(axes) => self.server.motion(axes, now, p),
                     Input::Button(key, pressed) => self.server.button(key, pressed, now, p),

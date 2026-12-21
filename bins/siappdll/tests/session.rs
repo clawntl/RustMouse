@@ -190,6 +190,7 @@ fn session() {
         0
     );
     assert_eq!(bank[..5], wide("Bank"));
+    banks(h);
     assert_eq!(SiSyncSetAxesState(h, 0x40), 4);
 
     app_settings(h);
@@ -277,6 +278,55 @@ fn session() {
 }
 
 /// Handlers with only a motion function.
+/// Creates, steps through and deletes button banks, and reads back the
+/// LED and LCD intensity.
+fn banks(h: usize) {
+    let current = || {
+        let (mut bank, mut cap) = ([0u16; 64], 64u32);
+        assert_eq!(
+            SiSyncGetCurrentButtonBank(h, ptr(&mut bank), ptr(&mut cap)),
+            0
+        );
+        let n = bank.iter().position(|&c| c == 0).unwrap();
+        String::from_utf16(&bank[..n]).unwrap()
+    };
+    for name in ["One", "Two", "Three", "Two"] {
+        assert_eq!(SiSyncCreateButtonBank(h, ptr(&mut wide(name)[0])), 0);
+    }
+    assert_eq!(current(), "Bank", "creating does not switch");
+    assert_eq!(SiSyncNextButtonBank(h), 0);
+    assert_eq!(current(), "One");
+    assert_eq!(SiSyncPreviousButtonBank(h), 0);
+    assert_eq!(current(), "Three", "wraps around");
+    assert_eq!(SiSyncDeleteButtonBank(h, ptr(&mut wide("Three")[0])), 0);
+    assert_eq!(current(), "");
+    assert_eq!(SiSyncNextButtonBank(h), 0);
+    assert_eq!(SiSyncNextButtonBank(h), 0);
+    assert_eq!(current(), "Two");
+    assert_eq!(
+        SiSyncSetCurrentButtonBankGroup(
+            h,
+            ptr(&mut wide("Group")[0]),
+            ptr(&mut wide("Grouped")[0])
+        ),
+        0
+    );
+    assert_eq!(current(), "Grouped");
+    let mut v = 0f32;
+    assert_eq!(SiSyncGetLEDIntensityOverall(h, ptr(&mut v)), 0);
+    assert_eq!(v, 1.0);
+    assert_eq!(SiSyncSetLEDIntensityOverall(h, 0.25), 0);
+    assert_eq!(SiSyncSetLCDBacklightIntensityOverall(h, 0.5), 0);
+    assert_eq!(SiSyncGetLEDIntensityOverall(h, ptr(&mut v)), 0);
+    assert_eq!(v, 0.25);
+    assert_eq!(SiSyncGetLCDBacklightIntensityOverall(h, ptr(&mut v)), 0);
+    assert_eq!(v, 0.5);
+    assert_eq!(SiSetLEDs(h, 0), 0);
+    assert_eq!(SiGrabSet_GrabType(h, 6), 0);
+    assert_eq!(SiGrabRemove_GrabType(h, 6), 0);
+    assert_eq!(SiSyncSetCurrentButtonBank(h, ptr(&mut wide("Bank")[0])), 0);
+}
+
 fn motion_handler(
     f: unsafe extern "C" fn(*mut OpenData, *mut SiGetEventData, *mut SiSpwEvent, *mut u8) -> i32,
 ) -> Handlers {

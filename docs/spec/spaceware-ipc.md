@@ -245,6 +245,22 @@ With the HID frame of FINDINGS §9.1 (X right, Y towards the user, Z down) this 
 - A query (sync item 2) goes out on every focus gain and grab. After an OPEN it follows about 50 ms later, to the connection that has the focus.
 - The Rotate button sends two filter sets on press: filter 1 (translation) = 1, then filter 2 (rotation) toggled.
 
+### 6.6 Grab types, LEDs and banks [observed]
+
+s80trans only parses these requests and hands them to the core through a callback table that `UdTransInit` (`T80:0x18000cc00`) copies in. The core is 3DxService.exe 17.9.26171.3006 (SHA-256 `a7debf2ded0b85fa2f6961dde0956803564507199fb0667f7faab61fd1470479`) and, for the device, HIDDev.dll 10.8.26171.3006 (SHA-256 `d7b4c5612834db49606881908cf956262b50404ce0cd152635e69bd29a1b8c58`).
+
+- **Grab types.** A connection has one flag per type (`0x14002fc20` prints them). The names, from `0x1400268d0`: 0 None, 1 Soft, 2 AppHard, 3 AppSoft, 4 PostFilterListener, 5 Filter, 6 Listener, 7 Hard. Grab (0x78) is "set type 3" and Release (0x79) is "remove type 3" (`T80:0x180008930`); the `exclusive` argument of 0x78 is passed on beside it. 0x89/0x8A set and remove any type. A Filter grabber gets events first and hands each back with 0x8B; 3DxService stalls the device meanwhile ("GrabFilter: Stalling device event reading").
+- **0x88 attach** gives a second process a new handle that shares the grabs of the grabber, for one process id or for all of its connections ("UdCtlGrabAttach_ProcessID … new AppHdl attached to all connections for processID").
+- **LEDs (0x83).** `UdDevSetLEDs(dev, mask)` keeps only `mask != 0`. `0x180033ab0` then writes the 2-byte **output report `{0x04, on}`** with `WriteFile` (interrupt pipe). `on` is 1, or 3 on PID 0xC633 while a device flag at +0xEAC is clear; 0 turns the LED off. PID 0xC63C goes to `0x180033cd0` instead, which sends colour commands 0x24/0x25 (not decoded).
+- **Banks.** `UdSyncHandleSyncCommand` (`0x140123080`) logs and handles more items than siappdll sends: 0x17 inject button event, 0x21/0x22 create/delete axis bank, 0x24/0x25 previous/next axis bank, 0x26/0x27 create/delete application bank, 0x29/0x2A previous/next application bank. Create button bank (0x1A) adds the bank to every device's bank chain of the application's profile (`0x14012ff00`). Next (0x1E, `0x14006f1e0`) and previous step through that chain per device. A current bank that is not in the chain falls back to the profile's default ("CButtonBankChain: … didn't find ButtonBank %s. Using Default").
+- **LED/LCD intensity (0x2F/0x30)** are device settings (`LEDIntensity` and `LCDIntensity` in the device's config, written as integers); the SiSync value is `f32`.
+
+What rmservice does (`bins/rmservice/src/server.rs`):
+- grab types 1, 2, 3 and 7 take the device; the newest such grab wins, and the foreground rule applies when none is left. Types 4, 5 and 6 are recorded only (listeners and filters are not served yet), and 0x8B is ignored. 0x88 fails with status 1.
+- SiSetLEDs writes report `{4, mask != 0}` when the state changes, and `{4, 1}` again when that client closes. PID 0xC63C gets nothing.
+- banks: the chain is the banks the client created, in order (profiles come in Phase 7). Next and previous wrap around; from a bank outside the chain they go to the first or last. Deleting the current bank empties it. 0x2E stores the group and sets the bank.
+- LED and LCD intensity are kept per server, starting at 1.0 [inferred default].
+
 ## 7. SiSync packet [observed `S64:0x180022e20` (get), `S64:0x180023160` (set); item layouts from every `SiSync*` export, `S64:0x180049660..0x180049ca0`]
 
 ### 7.1 Request
