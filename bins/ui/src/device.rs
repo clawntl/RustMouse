@@ -705,15 +705,8 @@ impl Picture {
         let area = ui.max_rect().shrink(EDGE);
         let free = free.shrink(EDGE);
         let size = device.bounds.size();
-        // As large as fits. If a key can be chosen, the part without keys may
-        // be behind the card, so that the keys are larger.
-        let clear = if selected.is_some() {
-            device.used
-        } else {
-            size.y
-        };
-        let scale = (area.height() / size.y)
-            .min(free.height() / clear)
+        // As large as fits.
+        let scale = (free.height() / size.y)
             .min(area.width() / size.x)
             // The small ones would be out of proportion.
             .min(
@@ -723,15 +716,7 @@ impl Picture {
                     420.0
                 } / size.y,
             );
-        let top = if size.y * scale <= free.height() {
-            free.center().y - size.y * scale / 2.0
-        } else {
-            free.center().y - clear * scale / 2.0
-        };
-        let top = top
-            .min(area.bottom() - size.y * scale)
-            .max(area.top())
-            .round();
+        let top = (free.center().y - size.y * scale / 2.0).round();
         let left = (area.center().x - size.x * scale / 2.0).round();
         let rect = Rect::from_min_size(pos2(left, top), size * scale);
         let place = |p: Point| rect.min + (pos(p) - device.bounds.min) * scale;

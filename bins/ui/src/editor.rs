@@ -465,11 +465,16 @@ impl Editor {
                     self.item = None;
                     self.forget();
                 }
+            }
+        });
+        ui.horizontal(|ui| {
+            let count = menu.items.len();
+            if let Some(i) = self.item {
                 for (title, to) in [
                     ("Move back", (i + count - 1) % count),
                     ("Move on", (i + 1) % count),
                 ] {
-                    if tidy_ui::button(ui, title, Button::Quiet).clicked() {
+                    if tidy_ui::button(ui, title, Button::Normal).clicked() {
                         menu.items.swap(i, to);
                         self.item = Some(to);
                     }

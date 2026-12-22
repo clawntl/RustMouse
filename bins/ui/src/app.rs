@@ -457,9 +457,9 @@ impl Window {
             settings,
             ..
         } = self;
-        tidy_ui::stage(
+        tidy_ui::beside(
             ui,
-            SPEEDS,
+            CARD,
             |ui, free| {
                 picture.show(ui, free, device, None, |_| Default::default());
             },
@@ -527,9 +527,9 @@ impl Window {
         let mut same = own.is_none();
         let mut shown = own.unwrap_or(general);
         let (picture, device) = (&mut self.picture, self.device);
-        tidy_ui::stage(
+        tidy_ui::beside(
             ui,
-            SPEEDS,
+            CARD,
             |ui, free| {
                 picture.show(ui, free, device, None, |_| Default::default());
             },
@@ -545,7 +545,7 @@ impl Window {
     fn buttons(&mut self, ui: &mut Ui, app: &str, profile: Option<&'static Profile>) {
         // Both parts change `self`; one after the other.
         let window = std::cell::RefCell::new(self);
-        tidy_ui::stage(
+        tidy_ui::beside(
             ui,
             CARD,
             |ui, free| window.borrow_mut().device(ui, free, app, profile),
@@ -771,9 +771,8 @@ impl Window {
     }
 }
 
-/// Widths of the cards.
-const CARD: f32 = 460.0;
-const SPEEDS: f32 = 820.0;
+/// Width of the cards at the right.
+const CARD: f32 = 412.0;
 
 /// The controls for one set of speeds. `same` is for an application, which may
 /// have the same as all.
@@ -800,70 +799,56 @@ fn speeds(ui: &mut Ui, speed: &mut Speed, same: Option<&mut bool>) {
         on = !*same;
     }
     ui.add_enabled_ui(on, |ui| {
-        let halves = |ui: &mut Ui, add: &mut dyn FnMut(&mut Ui, usize)| {
-            ui.spacing_mut().item_spacing.x = 40.0;
-            ui.columns(2, |sides| {
-                for (i, ui) in sides.iter_mut().enumerate() {
-                    ui.spacing_mut().item_spacing.x = 8.0;
-                    add(ui, i);
+        for (i, name) in AXES.into_iter().enumerate() {
+            if i > 0 {
+                ui.add_space(6.0);
+            }
+            let mut way = match (speed.off[i], speed.reversed[i]) {
+                (true, _) => Way::Off,
+                (_, true) => Way::Reverse,
+                _ => Way::Normal,
+            };
+            let (reversed, moves) = (speed.reversed[i], !speed.off[i]);
+            let mut changed = false;
+            tidy_ui::picture_field(
+                ui,
+                |ui, rect| pictures::motion(ui, rect, i, reversed, moves),
+                name,
+                |ui| {
+                    let ways = [
+                        (Way::Normal, "Normal"),
+                        (Way::Reverse, "Reverse"),
+                        (Way::Off, "Off"),
+                    ];
+                    changed = tidy_ui::segments(ui, &mut way, &ways);
+                },
+                |ui| {
+                    ui.add_enabled_ui(moves, |ui| {
+                        tidy_ui::slider(ui, name, &mut speed.axes[i], SPEED)
+                    });
+                },
+            );
+            if changed {
+                speed.off[i] = way == Way::Off;
+                if way != Way::Off {
+                    speed.reversed[i] = way == Way::Reverse;
                 }
-            });
-        };
-        for line in 0..3 {
-            ui.add_space(if line == 0 { 4.0 } else { 14.0 });
-            halves(ui, &mut |ui, side| {
-                let i = side * 3 + line;
-                let name = AXES[i];
-                let mut way = match (speed.off[i], speed.reversed[i]) {
-                    (true, _) => Way::Off,
-                    (_, true) => Way::Reverse,
-                    _ => Way::Normal,
-                };
-                let (reversed, moves) = (speed.reversed[i], !speed.off[i]);
-                let mut changed = false;
-                tidy_ui::picture_field(
-                    ui,
-                    |ui, rect| pictures::motion(ui, rect, i, reversed, moves),
-                    name,
-                    |ui| {
-                        let ways = [
-                            (Way::Normal, "Normal"),
-                            (Way::Reverse, "Reverse"),
-                            (Way::Off, "Off"),
-                        ];
-                        changed = tidy_ui::segments(ui, &mut way, &ways);
-                    },
-                    |ui| {
-                        ui.add_enabled_ui(moves, |ui| {
-                            tidy_ui::slider(ui, name, &mut speed.axes[i], SPEED)
-                        });
-                    },
-                );
-                if changed {
-                    speed.off[i] = way == Way::Off;
-                    if way != Way::Off {
-                        speed.reversed[i] = way == Way::Reverse;
-                    }
-                }
-            });
+            }
         }
-        ui.add_space(12.0);
+        ui.add_space(6.0);
         tidy_ui::rule(ui);
-        ui.add_space(2.0);
-        halves(ui, &mut |ui, side| {
-            let name = ["Overall speed", "One direction at a time"][side];
-            tidy_ui::row(ui, name, "", |ui| {
-                if side == 0 {
-                    tidy_ui::slider(ui, name, &mut speed.overall, SPEED);
-                } else {
-                    tidy_ui::switch(ui, name, &mut speed.dominant)
-                        .on_hover_text("Only the strongest movement counts");
-                    let changed = *speed != Speed::default();
-                    if tidy_ui::button_enabled(ui, changed, "Reset", Button::Normal).clicked() {
-                        *speed = Speed::default();
-                    }
-                }
-            });
+        let name = "Overall speed";
+        tidy_ui::row(ui, name, "", |ui| {
+            tidy_ui::slider(ui, name, &mut speed.overall, SPEED)
+        });
+        let name = "One direction at a time";
+        tidy_ui::row(ui, name, "", |ui| {
+            tidy_ui::switch(ui, name, &mut speed.dominant)
+                .on_hover_text("Only the strongest movement counts");
+            let changed = *speed != Speed::default();
+            if tidy_ui::button_enabled(ui, changed, "Reset", Button::Normal).clicked() {
+                *speed = Speed::default();
+            }
         });
     });
 }
@@ -1055,7 +1040,7 @@ mod tests {
             let folder = std::env::temp_dir().join(name);
             let path = folder.join("settings.json");
             let window = Harness::builder()
-                .with_size([1100.0, 820.0])
+                .with_size([1100.0, 860.0])
                 .build_ui_state(
                     move |ui, w: &mut Option<Window>| match w {
                         Some(w) => w.frame(ui),
