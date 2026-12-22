@@ -19,9 +19,18 @@ use std::path::{Path, PathBuf};
 use rustmouse_appext::{DIRECTORY, image_data};
 use rustmouse_hid::VirtualKey;
 use windows_sys::Win32::Foundation::{FreeLibrary, HMODULE};
+use windows_sys::Win32::Graphics::Gdi::{
+    BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, DeleteObject, GetDC, GetDIBits, ReleaseDC,
+};
 use windows_sys::Win32::System::LibraryLoader::{
     FindResourceW, LOAD_LIBRARY_AS_DATAFILE, LOAD_LIBRARY_AS_IMAGE_RESOURCE, LoadLibraryExW,
     LoadResource, LockResource, SizeofResource,
+};
+use windows_sys::Win32::System::Registry::{
+    HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW,
+};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    DestroyIcon, GetIconInfo, ICONINFO, PrivateExtractIconsW,
 };
 
 use crate::commands::sent_file;
@@ -55,6 +64,96 @@ pub fn preview(app: Option<&Profile>, items: &[(String, Option<Action>)]) -> Vec
         .collect()
 }
 
+/// The icon of an application's program, by its name in the settings: `size`
+/// squared pixels, RGBA, not premultiplied.
+pub fn application(name: &str, size: u32) -> Option<Vec<u8>> {
+    let path = installed(name).or_else(|| registered(name))?;
+    let path = wide(path.to_str()?);
+    // The function reads exactly this many characters.
+    let mut file = [0; 260];
+    file.get_mut(..path.len())?.copy_from_slice(&path);
+    let side = i32::try_from(size).ok()?;
+    let mut icon = std::ptr::null_mut();
+    // SAFETY: `file` ends with a zero, and one icon is asked for and written.
+    let count = unsafe {
+        let id = std::ptr::null_mut();
+        PrivateExtractIconsW(file.as_ptr(), 0, side, side, &mut icon, id, 1, 0)
+    };
+    if count != 1 || icon.is_null() {
+        return None;
+    }
+    let mut pixels = vec![0u8; size as usize * size as usize * 4];
+    // SAFETY: all-zero is valid for both, plain data with null handles.
+    let (mut parts, mut info): (ICONINFO, BITMAPINFO) = unsafe { std::mem::zeroed() };
+    info.bmiHeader = BITMAPINFOHEADER {
+        biSize: size_of::<BITMAPINFOHEADER>() as u32,
+        biWidth: side,
+        // From the top down.
+        biHeight: -side,
+        biPlanes: 1,
+        biBitCount: 32,
+        ..info.bmiHeader
+    };
+    // SAFETY: `icon` is valid until it is destroyed; its bitmaps are ours to
+    // delete, once each; `pixels` has room for `size` lines of the format in
+    // `info`, which has no colour table.
+    let lines = unsafe {
+        let mut lines = 0;
+        if GetIconInfo(icon, &mut parts) != 0 {
+            let dc = GetDC(std::ptr::null_mut());
+            let to = pixels.as_mut_ptr().cast();
+            if !parts.hbmColor.is_null() {
+                lines = GetDIBits(dc, parts.hbmColor, 0, size, to, &mut info, DIB_RGB_COLORS);
+                DeleteObject(parts.hbmColor);
+            }
+            DeleteObject(parts.hbmMask);
+            ReleaseDC(std::ptr::null_mut(), dc);
+        }
+        DestroyIcon(icon);
+        lines
+    };
+    for p in pixels.chunks_exact_mut(4) {
+        p.swap(0, 2);
+    }
+    // Without transparency it is an old one, whose mask is not worth it.
+    (lines == side && pixels.chunks_exact(4).any(|p| p[3] != 0)).then_some(pixels)
+}
+
+/// Where a program is, if its installer has told Windows.
+fn registered(name: &str) -> Option<PathBuf> {
+    if !name.ends_with(".exe") {
+        return None;
+    }
+    let key = wide(&format!(
+        r"Software\Microsoft\Windows\CurrentVersion\App Paths\{name}"
+    ));
+    [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE]
+        .into_iter()
+        .find_map(|root| {
+            let mut text = [0u16; 260];
+            let mut size = size_of_val(&text) as u32;
+            // SAFETY: `key` ends with a zero, and `size` is the size of
+            // `text` in bytes.
+            let error = unsafe {
+                let (value, kind) = (std::ptr::null(), std::ptr::null_mut());
+                let to = text.as_mut_ptr().cast();
+                RegGetValueW(
+                    root,
+                    key.as_ptr(),
+                    value,
+                    RRF_RT_REG_SZ,
+                    kind,
+                    to,
+                    &mut size,
+                )
+            };
+            let length = text.iter().position(|&c| c == 0)?;
+            let path = String::from_utf16(&text[..length]).ok()?;
+            let path = PathBuf::from(path.trim_matches('"'));
+            (error == 0 && path.exists()).then_some(path)
+        })
+}
+
 /// Where an application is installed, if it is one whose files have icons.
 fn installed(title: &str) -> Option<PathBuf> {
     let folder = |name| std::env::var_os(name).map(PathBuf::from);
@@ -64,6 +163,16 @@ fn installed(title: &str) -> Option<PathBuf> {
         entries.map(|e| e.path()).collect()
     };
     let found = match title {
+        "KiCad" => {
+            let mut versions = inside(programs.join("KiCad"));
+            // The newest.
+            versions.sort();
+            versions
+                .into_iter()
+                .rev()
+                .map(|f| f.join(r"bin\kicad.exe"))
+                .collect()
+        }
         "OrcaSlicer" => vec![programs.join(r"OrcaSlicer\orca-slicer.exe")],
         "Fusion" => inside(folder("LOCALAPPDATA")?.join(r"Autodesk\webdeploy\production"))
             .into_iter()

@@ -20,6 +20,10 @@ eframe = { version = "0.38.1", default-features = false, features = ["accesskit"
 rmservice = { path = "../rmservice" }
 rustmouse-hid = { path = "../../crates/hid" }
 rustmouse-radial = { path = "../../crates/radial" }
+# Draws the pictures of the devices.
+resvg = { version = "0.50.0", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 tidy-ui = { git = "https://github.com/clawntl/tidy-ui" }
 windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
 

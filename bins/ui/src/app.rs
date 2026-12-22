@@ -2,23 +2,16 @@
 
 use std::path::PathBuf;
 
-use eframe::egui::{self, Ui};
+use eframe::egui::{self, Align, Layout, Rect, Ui};
 use rmservice::commands::{self, Command};
 use rmservice::profile::{self, PROFILES, Profile};
-use rmservice::settings::{Does, SPEED, Settings, Speed, key_name};
+use rmservice::settings::{Does, Look, SPEED, Settings, Speed, key_name};
 use rustmouse_hid::VirtualKey;
-use tidy_ui::{Button, Row, size};
+use tidy_ui::{Button, Choice, Glyph, Icon, Row};
 
+use crate::device::{self, Device, Picture};
 use crate::editor::{self, Editor};
-use crate::preview::Preview;
-
-/// The keys of a SpaceMouse Pro, as they are printed on it.
-const PRO: [VirtualKey; 15] = {
-    use VirtualKey::*;
-    [
-        Menu, Fit, Top, Right, Front, RollCw, K1, K2, K3, K4, Esc, Alt, Shift, Ctrl, Rotate,
-    ]
-};
+use crate::pictures::{self, Pictures};
 
 /// Which page is open.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,19 +39,38 @@ pub struct Window {
     tab: Tab,
     bank: String,
     key: VirtualKey,
-    all_keys: bool,
     new_app: String,
     commands: Vec<Command>,
     editor: Editor,
-    preview: Preview,
+    pictures: Pictures,
+    /// The device in the pages, and its picture.
+    device: &'static Device,
+    picture: Picture,
     had_focus: bool,
     /// The file is there, but not as this program writes it.
     unreadable: bool,
     /// Draw a page to this file and exit: frames so far, and the file.
-    picture: Option<(u32, String)>,
+    file: Option<(u32, String)>,
+    /// Clicked before that, one after the other.
+    clicks: Vec<egui::Pos2>,
 }
 
 impl Window {
+    /// Shows a device instead of the SpaceMouse Pro.
+    pub fn with_device(mut self, device: Option<&'static Device>) -> Self {
+        self.device = device.unwrap_or(self.device);
+        self
+    }
+
+    /// In this look, instead of the one in the settings.
+    pub fn with_look(mut self, look: Option<Look>) -> Self {
+        if let Some(look) = look {
+            self.settings.look = look;
+            self.saved.look = look;
+        }
+        self
+    }
+
     pub fn new(ctx: &egui::Context, path: Option<PathBuf>, picture: Option<Vec<String>>) -> Self {
         tidy_ui::theme::install(ctx);
         let mut window = Self {
@@ -70,19 +82,21 @@ impl Window {
             tab: Tab::Buttons,
             bank: String::new(),
             key: VirtualKey::Menu,
-            all_keys: false,
             new_app: String::new(),
             commands: Vec::new(),
             editor: Editor::default(),
-            preview: Preview::default(),
+            pictures: Pictures::default(),
+            device: device::of_model("SpaceMouse Pro").unwrap_or(&device::all()[0]),
+            picture: Picture::default(),
             had_focus: false,
             unreadable: false,
-            picture: None,
+            file: None,
+            clicks: Vec::new(),
         };
         window.load();
         if let Some(args) = picture {
             let mut args = args.into_iter();
-            window.picture = args.next().map(|file| (0, file));
+            window.file = args.next().map(|file| (0, file));
             match args.next().as_deref() {
                 None | Some("general") => {}
                 Some("other") => window.open(Page::App(String::new())),
@@ -101,6 +115,15 @@ impl Window {
                     .into_iter()
                     .find(named)
                     .unwrap_or(window.key);
+            }
+            if let Some(item) = args.next().filter(|i| !i.is_empty()) {
+                window.editor.open_menu(item.parse().ok());
+            }
+            for at in args {
+                let (x, y) = at.split_once(',').unwrap_or_default();
+                if let (Ok(x), Ok(y)) = (x.parse(), y.parse()) {
+                    window.clicks.push(egui::pos2(x, y));
+                }
             }
         }
         window
@@ -157,36 +180,49 @@ impl Window {
     }
 
     fn sidebar(&mut self, ui: &mut Ui) {
-        tidy_ui::group(ui, "General");
         let mut open = None;
-        let mut entry = |ui: &mut Ui, page: Page, name: &str| {
-            let selected = self.page == page;
-            let row = Row {
-                name,
-                selected,
-                ..Row::default()
-            };
-            if tidy_ui::list_row(ui, row).clicked() && !selected {
-                open = Some(page);
-            }
-        };
-        entry(ui, Page::General, "All applications");
-        tidy_ui::group(ui, "Applications");
-        for p in &PROFILES {
-            entry(ui, Page::App(p.title.into()), p.title);
-        }
-        for name in self.settings.apps.keys() {
-            if !name.is_empty() && !PROFILES.iter().any(|p| p.title == name) {
-                entry(ui, Page::App(name.clone()), name);
-            }
-        }
-        entry(ui, Page::App(String::new()), "Everything else");
+        let mut names: Vec<&str> = PROFILES.iter().map(|p| p.title).collect();
+        let added = self.settings.apps.keys().map(String::as_str);
+        names.extend(added.filter(|n| !n.is_empty() && profile_named(n).is_none()));
+        // The field for another one stays below the list.
+        let height = ui.available_height() - 104.0;
+        egui::ScrollArea::vertical()
+            .max_height(height)
+            .show(ui, |ui| {
+                tidy_ui::groove(ui, |ui| {
+                    let mut entry = |ui: &mut Ui, page: Page, name: &str, icon: Icon| {
+                        let selected = self.page == page;
+                        let row = Row {
+                            name,
+                            icon: Some(icon),
+                            selected,
+                            ..Row::default()
+                        };
+                        if tidy_ui::list_row(ui, row).clicked() && !selected {
+                            open = Some(page);
+                        }
+                    };
+                    let grid = Glyph::Grid.into();
+                    entry(ui, Page::General, "All applications", grid);
+                    for name in names {
+                        let icon = self.pictures.app(ui.ctx(), name);
+                        entry(ui, Page::App(name.into()), name, icon);
+                    }
+                    let icon = self.pictures.app(ui.ctx(), "");
+                    entry(ui, Page::App(String::new()), "Everything else", icon);
+                });
+            });
         tidy_ui::group(ui, "Add an application");
-        let field = tidy_ui::text_field(ui, &mut self.new_app, "name.exe", size::FIELD);
-        let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-        let name = exe_name(&self.new_app);
-        let add = tidy_ui::button_enabled(ui, name.is_some(), "Add", Button::Normal).clicked();
-        if let Some(name) = name.filter(|_| add || enter) {
+        let (enter, add) = ui
+            .horizontal(|ui| {
+                let field = tidy_ui::text_field(ui, &mut self.new_app, "name.exe", 124.0);
+                let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                let ready = exe_name(&self.new_app).is_some();
+                let add = tidy_ui::button_enabled(ui, ready, "Add", Button::Normal);
+                (enter, add.clicked())
+            })
+            .inner;
+        if let Some(name) = exe_name(&self.new_app).filter(|_| add || enter) {
             // One with a profile has a page already.
             let name = rmservice::settings::app_name(&name, "");
             if profile_named(&name).is_none() {
@@ -201,11 +237,36 @@ impl Window {
     }
 
     fn general(&mut self, ui: &mut Ui) {
-        let hint = "Speeds for every application that does not have its own.";
-        let speed = &mut self.settings.speed;
-        tidy_ui::heading_with(ui, "All applications", hint, |ui| reset_speeds(ui, speed));
-        speeds(ui, speed);
-        tidy_ui::note(ui, DIRECT);
+        let hint = "Speeds for every application that does not have its own. OrcaSlicer, \
+                    SolidCraft and others that read the device themselves have their own settings.";
+        tidy_ui::heading_with(ui, "All applications", hint, |ui| {
+            let devices: Vec<_> = device::all()
+                .iter()
+                .map(|d| Choice {
+                    value: d.name.clone(),
+                    name: &d.name,
+                    icon: None,
+                })
+                .collect();
+            let mut name = self.device.name.clone();
+            if tidy_ui::dropdown(ui, "Device", &mut name, &devices, 220.0) {
+                self.device = device::of_model(&name).unwrap_or(self.device);
+            }
+        });
+        let Self {
+            picture,
+            device,
+            settings,
+            ..
+        } = self;
+        tidy_ui::stage(
+            ui,
+            SPEEDS,
+            |ui, free| {
+                picture.show(ui, free, device, None, |_| Default::default());
+            },
+            |ui| speeds(ui, &mut settings.speed, None),
+        );
     }
 
     fn application(&mut self, ui: &mut Ui, app: &str) {
@@ -236,10 +297,25 @@ impl Window {
                 return;
             }
         }
-        if !app.is_empty() && app != "OrcaSlicer" {
-            let tabs = [(Tab::Buttons, "Buttons and menus"), (Tab::Speed, "Speed")];
-            tidy_ui::tabs(ui, &mut self.tab, &tabs);
-        }
+        ui.horizontal(|ui| {
+            if !app.is_empty() && app != "OrcaSlicer" {
+                let tabs = [(Tab::Buttons, "Buttons and menus"), (Tab::Speed, "Speed")];
+                tidy_ui::segments(ui, &mut self.tab, &tabs);
+                ui.add_space(8.0);
+            }
+            if let Some(p) = profile.filter(|p| p.banks.len() > 1)
+                && self.tab == Tab::Buttons
+            {
+                let banks: Vec<(String, &str)> = p
+                    .banks
+                    .iter()
+                    .map(|(bank, _)| ((*bank).into(), bank_title(p, bank)))
+                    .collect();
+                if tidy_ui::segments(ui, &mut self.bank, &banks) {
+                    self.editor = Editor::default();
+                }
+            }
+        });
         match self.tab {
             Tab::Buttons => self.buttons(ui, app, profile),
             Tab::Speed => self.speed(ui, app),
@@ -251,82 +327,67 @@ impl Window {
         let own = self.settings.apps.get(app).and_then(|a| a.speed);
         let mut same = own.is_none();
         let mut shown = own.unwrap_or(general);
-        tidy_ui::card(ui, None, |ui| {
-            let name = "Same as all applications";
-            tidy_ui::row(ui, name, "", |ui| tidy_ui::switch(ui, name, &mut same));
-        });
-        ui.add_enabled_ui(!same, |ui| speeds(ui, &mut shown));
+        let (picture, device) = (&mut self.picture, self.device);
+        tidy_ui::stage(
+            ui,
+            SPEEDS,
+            |ui, free| {
+                picture.show(ui, free, device, None, |_| Default::default());
+            },
+            |ui| speeds(ui, &mut shown, Some(&mut same)),
+        );
         let new = (!same).then_some(shown);
         if own != new {
             self.settings.apps.entry(app.into()).or_default().speed = new;
         }
-        if profile_named(app).is_none() {
-            tidy_ui::note(ui, DIRECT);
-        }
     }
 
+    /// The device with the card for the chosen key, or the key's menu.
     fn buttons(&mut self, ui: &mut Ui, app: &str, profile: Option<&'static Profile>) {
-        if let Some(p) = profile.filter(|p| p.banks.len() > 1) {
-            let banks: Vec<(String, &str)> = p
-                .banks
-                .iter()
-                .map(|(bank, _)| ((*bank).into(), bank_title(p, bank)))
-                .collect();
-            if tidy_ui::tabs(ui, &mut self.bank, &banks) {
-                self.editor = Editor::default();
-            }
-        }
-        let chosen = (app.to_owned(), self.bank.clone(), self.key.value());
-        // Both sides change `self`; one after the other.
+        // Both parts change `self`; one after the other.
         let window = std::cell::RefCell::new(self);
-        tidy_ui::columns(
+        tidy_ui::stage(
             ui,
-            chosen,
-            |ui| window.borrow_mut().keys(ui, app, profile),
-            |ui| window.borrow_mut().key_page(ui, app, profile),
+            CARD,
+            |ui, free| window.borrow_mut().device(ui, free, app, profile),
+            |ui| window.borrow_mut().key_card(ui, app, profile),
         );
     }
 
-    /// The list of keys with what they do.
-    fn keys(&mut self, ui: &mut Ui, app: &str, profile: Option<&'static Profile>) {
-        let keys: &[_] = if self.all_keys {
-            &VirtualKey::ALL
-        } else {
-            &PRO
-        };
-        for &key in keys {
-            let does = self.does(app, profile, key);
-            let row = Row {
-                name: key_title(key),
-                detail: &self.describe(app, does.as_ref(), key),
-                selected: self.key == key,
-                changed: self.own(app, key).is_some(),
-            };
-            if tidy_ui::list_row(ui, row).clicked() {
-                self.key = key;
-                self.editor = Editor::default();
-            }
+    fn device(&mut self, ui: &mut Ui, free: Rect, app: &str, profile: Option<&'static Profile>) {
+        let does = self.does(app, profile, self.key);
+        if self.device.keys_known()
+            && self.editor.in_menu(does.as_ref())
+            && let Some(Does::Menu(menu)) = does
+        {
+            return self.editor.menu(ui, free, profile, &menu);
         }
-        let name = "Show keys of other models";
-        tidy_ui::row(ui, name, "", |ui| {
-            tidy_ui::switch(ui, name, &mut self.all_keys)
+        let mut picture = std::mem::take(&mut self.picture);
+        let clicked = picture.show(ui, free, self.device, Some(self.key), |key| {
+            let does = self.does(app, profile, key);
+            let changed = self.own(app, key).is_some();
+            (self.describe(app, does.as_ref(), key), changed)
         });
-    }
-
-    fn key_page(&mut self, ui: &mut Ui, app: &str, profile: Option<&'static Profile>) {
-        let key = self.key;
-        let own = self.own(app, key).is_some();
-        let title = match key_title(key) {
-            n if n.parse::<u8>().is_ok() => format!("Button {n}"),
-            name => format!("{name} button"),
-        };
-        let reset = tidy_ui::heading_with(ui, &title, "", |ui| {
-            tidy_ui::button_enabled(ui, own, "Use default", Button::Normal).clicked()
-        });
-        if reset {
-            self.set(app, key, None);
+        self.picture = picture;
+        if let Some(key) = clicked.filter(|&k| k != self.key) {
+            self.key = key;
             self.editor = Editor::default();
         }
+    }
+
+    fn key_card(&mut self, ui: &mut Ui, app: &str, profile: Option<&'static Profile>) {
+        if !self.device.keys_known() {
+            tidy_ui::title(ui, &self.device.name);
+            let text = if self.device.has_cap() {
+                "RustMouse does not know yet which signal belongs to which button of this \
+                 model, so they cannot be set up. The cap works, with the speeds."
+            } else {
+                "RustMouse does not change the buttons and keys of this model yet."
+            };
+            tidy_ui::note(ui, text);
+            return;
+        }
+        let key = self.key;
         let before = self.does(app, profile, key);
         let mut does = before.clone();
         let bank = self.bank.clone();
@@ -335,18 +396,21 @@ impl Window {
             .iter()
             .filter(|c| c.bank == bank || c.bank.is_empty())
             .collect();
-        // Only a connected application has views and commands.
-        let connected = !app.is_empty() && app != "OrcaSlicer";
+        let default = self.default(profile, app, key);
         let context = editor::Context {
             profile,
             commands: &commands,
-            connected,
+            // Only a connected application has views and commands.
+            connected: !app.is_empty() && app != "OrcaSlicer",
             untouched: untouched(app, key),
+            default: default.clone(),
+            own: self.own(app, key).is_some(),
         };
-        self.editor.key(ui, &context, &mut does, &mut self.preview);
+        let title = button_title(key);
+        self.editor
+            .key(ui, &context, &title, &mut does, &mut self.pictures);
         if does != before {
             // Back to what it was: nothing to remember.
-            let default = self.default(profile, app, key);
             self.set(app, key, does.filter(|d| Some(d) != default.as_ref()));
         }
     }
@@ -422,11 +486,11 @@ impl Window {
 
     /// Saves the picture once the page has settled.
     fn take_picture(&mut self, ctx: &egui::Context) {
-        let Some((frames, file)) = &mut self.picture else {
+        let Some((frames, file)) = &mut self.file else {
             return;
         };
         *frames += 1;
-        if *frames == 8 {
+        if *frames == 12 + 8 * self.clicks.len() as u32 {
             let (file, window) = (file.clone(), ctx.clone());
             let done = egui::ScreenshotCallback::new(move |image| {
                 if let Err(e) = std::fs::write(&file, crate::preview::bitmap(&image)) {
@@ -445,6 +509,21 @@ impl eframe::App for Window {
         self.frame(ui);
     }
 
+    fn raw_input_hook(&mut self, _: &egui::Context, input: &mut egui::RawInput) {
+        let Some((frames, _)) = self.file else { return };
+        if let Some(&pos) = self.clicks.get(frames as usize / 8) {
+            input.events.push(egui::Event::PointerMoved(pos));
+            if let pressed @ (4 | 5) = frames % 8 {
+                input.events.push(egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: pressed == 4,
+                    modifiers: Default::default(),
+                });
+            }
+        }
+    }
+
     fn on_exit(&mut self, _: Option<&eframe::glow::Context>) {
         if self.settings != self.saved {
             self.save();
@@ -456,6 +535,14 @@ impl Window {
     fn frame(&mut self, ui: &mut Ui) {
         let ctx = &ui.ctx().clone();
         self.take_picture(ctx);
+        let look = match self.settings.look {
+            Look::System => egui::ThemePreference::System,
+            Look::Light => egui::ThemePreference::Light,
+            Look::Dark => egui::ThemePreference::Dark,
+        };
+        if ctx.options(|o| o.theme_preference) != look {
+            ctx.set_theme(look);
+        }
         // Another window may have changed the file meanwhile.
         let focus = ctx.input(|i| i.focused);
         if focus && !std::mem::replace(&mut self.had_focus, focus) && self.settings == self.saved {
@@ -463,9 +550,19 @@ impl Window {
         }
         self.had_focus = focus;
         tidy_ui::sidebar(ui, |ui| self.sidebar(ui));
-        tidy_ui::footer(ui, |ui| match &self.error {
-            Some(e) => tidy_ui::error(ui, e),
-            None => tidy_ui::note(ui, "Changes are saved and used at once."),
+        tidy_ui::footer(ui, |ui| {
+            match &self.error {
+                Some(e) => tidy_ui::error(ui, e),
+                None => tidy_ui::note(ui, "Changes are saved and used at once."),
+            };
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let looks = [
+                    (Look::System, "Like Windows"),
+                    (Look::Light, "Light"),
+                    (Look::Dark, "Dark"),
+                ];
+                tidy_ui::segments(ui, &mut self.settings.look, &looks);
+            });
         });
         tidy_ui::page(ui, |ui| match self.page.clone() {
             Page::General => self.general(ui),
@@ -478,63 +575,99 @@ impl Window {
     }
 }
 
-fn reset_speeds(ui: &mut Ui, speed: &mut Speed) {
-    let changed = *speed != Speed::default();
-    if tidy_ui::button_enabled(ui, changed, "Reset", Button::Normal).clicked() {
-        *speed = Speed::default();
-    }
-}
+/// Widths of the cards.
+const CARD: f32 = 460.0;
+const SPEEDS: f32 = 780.0;
 
-/// The controls for one set of speeds.
-fn speeds(ui: &mut Ui, speed: &mut Speed) {
-    const AXES: [(&str, &str); 6] = [
-        ("Left / right", "Push the cap sideways"),
-        ("Up / down", "Pull the cap up or press it down"),
-        ("Forward / back", "Push the cap away or towards you"),
-        ("Tilt", "Tip the cap forwards or backwards"),
-        ("Spin", "Twist the cap like a knob"),
-        ("Roll", "Tip the cap to the left or right"),
+/// The controls for one set of speeds. `same` is for an application, which may
+/// have the same as all.
+fn speeds(ui: &mut Ui, speed: &mut Speed, same: Option<&mut bool>) {
+    const AXES: [&str; 6] = [
+        "Left / right",
+        "Up / down",
+        "Forward / back",
+        "Tilt",
+        "Spin",
+        "Roll",
     ];
-    egui::ScrollArea::vertical().show(ui, |ui| {
-        tidy_ui::card(ui, None, |ui| {
-            tidy_ui::row(ui, "Overall speed", "", |ui| {
-                tidy_ui::slider(ui, "Overall speed", &mut speed.overall, SPEED)
+    #[derive(Clone, PartialEq)]
+    enum Way {
+        Normal,
+        Reverse,
+        Off,
+    }
+
+    let mut on = true;
+    if let Some(same) = same {
+        let name = "Same as all applications";
+        tidy_ui::row(ui, name, "", |ui| tidy_ui::switch(ui, name, same));
+        on = !*same;
+    }
+    ui.add_enabled_ui(on, |ui| {
+        let halves = |ui: &mut Ui, add: &mut dyn FnMut(&mut Ui, usize)| {
+            ui.spacing_mut().item_spacing.x = 24.0;
+            ui.columns(2, |sides| {
+                for (i, ui) in sides.iter_mut().enumerate() {
+                    ui.spacing_mut().item_spacing.x = 8.0;
+                    add(ui, i);
+                }
             });
-            tidy_ui::rule(ui);
-            let (name, hint) = (
-                "One direction at a time",
-                "Only the strongest movement counts",
-            );
-            tidy_ui::row(ui, name, hint, |ui| {
-                tidy_ui::switch(ui, name, &mut speed.dominant)
-            });
-        });
-        for (title, axes) in [("Moving", 0..3), ("Turning", 3..6)] {
-            tidy_ui::card(ui, Some(title), |ui| {
-                for i in axes {
-                    if i % 3 != 0 {
-                        tidy_ui::rule(ui);
-                    }
-                    let (name, hint) = AXES[i];
-                    tidy_ui::row(ui, name, hint, |ui| {
-                        let mut on = !speed.off[i];
-                        tidy_ui::switch(ui, name, &mut on);
-                        speed.off[i] = !on;
-                        ui.add_enabled_ui(on, |ui| {
-                            let ways = [(false, "Normal"), (true, "Reverse")];
-                            tidy_ui::segments(ui, &mut speed.reversed[i], &ways);
-                            tidy_ui::slider(ui, name, &mut speed.axes[i], SPEED);
+        };
+        for line in 0..3 {
+            halves(ui, &mut |ui, side| {
+                let i = side * 3 + line;
+                let name = AXES[i];
+                let mut way = match (speed.off[i], speed.reversed[i]) {
+                    (true, _) => Way::Off,
+                    (_, true) => Way::Reverse,
+                    _ => Way::Normal,
+                };
+                let (reversed, moves) = (speed.reversed[i], !speed.off[i]);
+                let mut changed = false;
+                tidy_ui::picture_field(
+                    ui,
+                    |ui, rect| pictures::motion(ui, rect, i, reversed, moves),
+                    name,
+                    |ui| {
+                        let ways = [
+                            (Way::Normal, "Normal"),
+                            (Way::Reverse, "Reverse"),
+                            (Way::Off, "Off"),
+                        ];
+                        changed = tidy_ui::segments(ui, &mut way, &ways);
+                    },
+                    |ui| {
+                        ui.add_enabled_ui(moves, |ui| {
+                            tidy_ui::slider(ui, name, &mut speed.axes[i], SPEED)
                         });
-                    });
+                    },
+                );
+                if changed {
+                    speed.off[i] = way == Way::Off;
+                    if way != Way::Off {
+                        speed.reversed[i] = way == Way::Reverse;
+                    }
                 }
             });
         }
+        tidy_ui::rule(ui);
+        halves(ui, &mut |ui, side| {
+            let name = ["Overall speed", "One direction at a time"][side];
+            tidy_ui::row(ui, name, "", |ui| {
+                if side == 0 {
+                    tidy_ui::slider(ui, name, &mut speed.overall, SPEED);
+                } else {
+                    tidy_ui::switch(ui, name, &mut speed.dominant)
+                        .on_hover_text("Only the strongest movement counts");
+                    let changed = *speed != Speed::default();
+                    if tidy_ui::button_enabled(ui, changed, "Reset", Button::Normal).clicked() {
+                        *speed = Speed::default();
+                    }
+                }
+            });
+        });
     });
 }
-
-/// Applications the speeds do not reach.
-const DIRECT: &str = "OrcaSlicer, SolidCraft and other applications that read the SpaceMouse \
-                      themselves have their own speed settings; these do not change them.";
 
 fn profile_named(app: &str) -> Option<&'static Profile> {
     PROFILES.iter().find(|p| p.title == app)
@@ -572,8 +705,16 @@ fn bank_title(profile: &Profile, bank: &'static str) -> &'static str {
     }
 }
 
+/// A key by name.
+pub fn button_title(key: VirtualKey) -> String {
+    match key_title(key) {
+        n if n.parse::<u8>().is_ok() => format!("Button {n}"),
+        name => format!("{name} button"),
+    }
+}
+
 /// A key as it is printed on the device.
-fn key_title(key: VirtualKey) -> &'static str {
+pub fn key_title(key: VirtualKey) -> &'static str {
     use VirtualKey::*;
     match key {
         Menu => "Menu",
@@ -675,7 +816,7 @@ mod tests {
             let folder = std::env::temp_dir().join(name);
             let path = folder.join("settings.json");
             let window = Harness::builder()
-                .with_size([1060.0, 1100.0])
+                .with_size([1100.0, 820.0])
                 .build_ui_state(
                     move |ui, w: &mut Option<Window>| match w {
                         Some(w) => w.frame(ui),
@@ -702,7 +843,9 @@ mod tests {
 
         /// Chooses another kind of action.
         fn kind(&mut self, name: &str) {
-            self.window.get_by_role(Role::ComboBox).click();
+            self.window
+                .get_by_role_and_label(Role::ComboBox, "Action")
+                .click();
             self.window.run();
             self.click(name);
         }
@@ -735,12 +878,8 @@ mod tests {
             let fields = t.window.get_all_by_role(Role::TextInput);
             fields.last().unwrap().type_text("meas");
         };
-        t.window
-            .get_all_by_role(Role::TextInput)
-            .last()
-            .unwrap()
-            .focus();
-        t.window.run();
+        // The search field has the focus.
+        t.click("Command");
         search(&t);
         t.window.run();
         t.click("Measure");
@@ -749,7 +888,7 @@ mod tests {
         t.click("Part");
         assert_eq!(t.saved("SolidWorks", "swDocPART", "K4"), None);
         t.click("Drawing");
-        t.click("Use default");
+        t.click("Reset");
         assert_eq!(four(&t), None);
     }
 
@@ -757,9 +896,10 @@ mod tests {
     fn a_menu_changed_in_its_picture() {
         let mut t = Test::new("menu");
         t.click("OrcaSlicer");
+        t.click("Edit menu");
         // The item at the top.
         let picture = t.window.get_by_label("Radial menu").rect();
-        let at = picture.center() - egui::vec2(0.0, 130.0);
+        let at = picture.center() - egui::vec2(0.0, 0.29 * picture.height());
         t.window
             .input_mut()
             .events
@@ -807,6 +947,8 @@ mod tests {
         assert!(own.dominant && own.reversed[0] && !s.speed.dominant);
         t.click("Remove");
         assert!(Settings::load(&path).unwrap().apps.is_empty());
+        t.click("Light");
+        assert_eq!(Settings::load(&path).unwrap().look, Look::Light);
     }
 
     #[test]

@@ -25,6 +25,26 @@ pub struct Settings {
     pub speed: Speed,
     /// By [`app_name`].
     pub apps: BTreeMap<String, App>,
+    /// Of the settings window. The server does not use it.
+    #[serde(skip_serializing_if = "Look::is_system")]
+    pub look: Look,
+}
+
+/// Dark or light.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Look {
+    /// Like Windows.
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+impl Look {
+    fn is_system(&self) -> bool {
+        *self == Self::System
+    }
 }
 
 /// How motion is changed on its way to applications.

@@ -1,6 +1,6 @@
 //! Pictures of radial menus, drawn like the real ones.
 
-use eframe::egui::{self, ColorImage, Sense, TextureHandle, Ui, Vec2};
+use eframe::egui::{self, ColorImage, Rect, Sense, TextureHandle, Ui, Vec2};
 use rmservice::icons;
 use rmservice::profile::Profile;
 use rmservice::settings::MenuText;
@@ -15,10 +15,11 @@ pub struct Preview {
 }
 
 impl Preview {
-    /// Shows a menu; a click on an item selects it.
+    /// Shows a menu in the middle of `area`; a click on an item selects it.
     pub fn show(
         &mut self,
         ui: &mut Ui,
+        area: Rect,
         profile: Option<&Profile>,
         menu: &MenuText,
         selected: &mut Option<usize>,
@@ -41,11 +42,14 @@ impl Preview {
             self.menu = Some((menu.clone(), shown));
             self.picture = None;
         }
-        let side = 2.0 * (OUTER + MARGIN);
-        let (rect, response) = ui.allocate_exact_size(Vec2::splat(side), Sense::click());
+        // As large as the real one, if there is room.
+        let real = 2.0 * (OUTER + MARGIN);
+        let side = real.min(area.width()).min(area.height()).max(100.0);
+        let rect = Rect::from_center_size(area.center(), Vec2::splat(side));
+        let response = ui.interact(rect, ui.scope_id().with("menu"), Sense::click());
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Radial menu"));
         let pointed = response.hover_pos().and_then(|p| {
-            let p = p - rect.center();
+            let p = (p - rect.center()) * real / side;
             let inside = (INNER..=OUTER).contains(&p.length());
             item_at(menu.items.len(), p.x, p.y).filter(|_| inside)
         });
@@ -53,9 +57,9 @@ impl Preview {
             *selected = pointed;
         }
         let light = pointed.or(*selected);
-        let scale = ui.ctx().pixels_per_point();
+        let scale = ui.ctx().pixels_per_point() * side / real;
         let old = self.picture.as_ref();
-        if old.is_none_or(|(l, s, _)| *l != light || *s != scale) {
+        if old.is_none_or(|(l, s, _)| (*l, *s) != (light, scale)) {
             let menu = &self.menu.as_ref().expect("made above").1;
             match render(menu, Theme::system(), scale, light) {
                 Ok((mut pixels, size)) => {
@@ -73,10 +77,10 @@ impl Preview {
                 }
             }
         }
-        if let Some((_, _, texture)) = &self.picture {
-            let all = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+        if let Some((.., texture)) = &self.picture {
+            let white = egui::Color32::WHITE;
             ui.painter()
-                .image(texture.id(), rect, all, egui::Color32::WHITE);
+                .image(texture.id(), rect, crate::pictures::whole(), white);
         }
     }
 }

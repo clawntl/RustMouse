@@ -8,15 +8,22 @@
 //! Its look comes from the `tidy-ui` crate alone, so that updating that crate
 //! restyles it.
 //!
-//! `--settings <file>` works on another file. In debug builds, `--picture
-//! <file.bmp> <page> [bank] [key]` draws a page into a picture and exits.
+//! `--settings <file>` works on another file, `--device <model>` shows another
+//! device than the connected one, and `--look <light|dark>` is for this once.
+//! In debug builds, `--picture <file.bmp> <page> [bank|speed] [key] [item]
+//! [x,y]...` draws a page into a picture and exits; `item` opens the key's
+//! menu, and the points are clicked.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 #[cfg(windows)]
 mod app;
 #[cfg(windows)]
+mod device;
+#[cfg(windows)]
 mod editor;
+#[cfg(windows)]
+mod pictures;
 #[cfg(windows)]
 mod preview;
 #[cfg(windows)]
@@ -29,9 +36,19 @@ fn main() -> eframe::Result {
     let mut args = std::env::args().skip(1);
     let mut path = rmservice::settings::path();
     let mut picture = None;
+    let mut device = None;
+    let mut look = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--settings" => path = args.next().map(Into::into),
+            "--device" => device = args.next().and_then(|name| device::of_model(&name)),
+            "--look" => {
+                look = match args.next().as_deref() {
+                    Some("light") => Some(rmservice::settings::Look::Light),
+                    Some("dark") => Some(rmservice::settings::Look::Dark),
+                    _ => None,
+                }
+            }
             "--picture" if cfg!(debug_assertions) => picture = Some(args.by_ref().collect()),
             _ => eprintln!("rustmouse-settings: unknown option {arg}"),
         }
@@ -41,8 +58,8 @@ fn main() -> eframe::Result {
     }
     let viewport = eframe::egui::ViewportBuilder::default()
         .with_title(TITLE)
-        .with_inner_size([1060.0, 760.0])
-        .with_min_inner_size([860.0, 560.0]);
+        .with_inner_size([1100.0, 820.0])
+        .with_min_inner_size([1060.0, 680.0]);
     let viewport = if picture.is_some() {
         // Not over the user's work.
         viewport
@@ -59,7 +76,11 @@ fn main() -> eframe::Result {
     eframe::run_native(
         "rustmouse-settings",
         options,
-        Box::new(|cc| Ok(Box::new(app::Window::new(&cc.egui_ctx, path, picture)))),
+        Box::new(move |cc| {
+            let window = app::Window::new(&cc.egui_ctx, path, picture);
+            let device = device.or_else(device::connected);
+            Ok(Box::new(window.with_device(device).with_look(look)))
+        }),
     )
 }
 
@@ -70,10 +91,25 @@ fn main() {
 
 #[cfg(all(test, windows))]
 mod tests {
-    /// Colours, fonts and shapes belong into `tidy-ui`. Only the picture of a
-    /// radial menu (`preview.rs`) is painted here.
+    /// Colours, fonts and shapes belong into `tidy-ui`. Only pictures
+    /// are painted here, with colours of its theme: devices (`device.rs`),
+    /// motions (`pictures.rs`) and radial menus (`preview.rs`).
     #[test]
     fn the_look_is_left_to_the_kit() {
+        for (file, code) in [
+            ("device.rs", include_str!("device.rs")),
+            ("pictures.rs", include_str!("pictures.rs")),
+        ] {
+            for own in [
+                "from_rgb(",
+                "Color32::from_",
+                "FontId",
+                "Visuals",
+                "RichText",
+            ] {
+                assert!(!code.contains(own), "{file} uses {own}");
+            }
+        }
         for (file, code) in [
             ("app.rs", include_str!("app.rs")),
             ("editor.rs", include_str!("editor.rs")),

@@ -22,6 +22,7 @@ mod win;
 
 #[cfg(windows)]
 pub use draw::{Theme, render};
+pub use icon::draw as draw_icon;
 #[cfg(windows)]
 pub use win::open;
 
