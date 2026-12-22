@@ -435,8 +435,8 @@ impl Window {
     }
 
     fn general(&mut self, ui: &mut Ui) {
-        let hint = "Speeds for every application that does not have its own. OrcaSlicer, \
-                    SolidCraft and others that read the device themselves have their own settings.";
+        let hint = "Speeds for every application without its own. OrcaSlicer and SolidCraft have \
+                    their own settings.";
         tidy_ui::heading_with(ui, "All applications", hint, |ui| {
             let devices: Vec<_> = device::all()
                 .iter()
@@ -515,6 +515,7 @@ impl Window {
                 }
             }
         });
+        ui.add_space(14.0);
         match self.tab {
             Tab::Buttons => self.buttons(ui, app, profile),
             Tab::Speed => self.speed(ui, app),
@@ -772,7 +773,7 @@ impl Window {
 }
 
 /// Width of the cards at the right.
-const CARD: f32 = 412.0;
+const CARD: f32 = 428.0;
 
 /// The controls for one set of speeds. `same` is for an application, which may
 /// have the same as all.
@@ -801,7 +802,7 @@ fn speeds(ui: &mut Ui, speed: &mut Speed, same: Option<&mut bool>) {
     ui.add_enabled_ui(on, |ui| {
         for (i, name) in AXES.into_iter().enumerate() {
             if i > 0 {
-                ui.add_space(6.0);
+                ui.add_space(18.0);
             }
             let mut way = match (speed.off[i], speed.reversed[i]) {
                 (true, _) => Way::Off,
@@ -835,8 +836,9 @@ fn speeds(ui: &mut Ui, speed: &mut Speed, same: Option<&mut bool>) {
                 }
             }
         }
-        ui.add_space(6.0);
+        ui.add_space(16.0);
         tidy_ui::rule(ui);
+        ui.add_space(4.0);
         let name = "Overall speed";
         tidy_ui::row(ui, name, "", |ui| {
             tidy_ui::slider(ui, name, &mut speed.overall, SPEED)
@@ -1040,7 +1042,7 @@ mod tests {
             let folder = std::env::temp_dir().join(name);
             let path = folder.join("settings.json");
             let window = Harness::builder()
-                .with_size([1100.0, 860.0])
+                .with_size([1200.0, 950.0])
                 .build_ui_state(
                     move |ui, w: &mut Option<Window>| match w {
                         Some(w) => w.frame(ui),

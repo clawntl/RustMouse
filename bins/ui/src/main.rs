@@ -61,8 +61,8 @@ fn main() -> eframe::Result {
     }
     let viewport = eframe::egui::ViewportBuilder::default()
         .with_title(TITLE)
-        .with_inner_size([1100.0, 860.0])
-        .with_min_inner_size([1060.0, 740.0]);
+        .with_inner_size([1200.0, 950.0])
+        .with_min_inner_size([1120.0, 740.0]);
     let viewport = if picture.is_some() {
         // Not over the user's work.
         viewport
