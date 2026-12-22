@@ -2,7 +2,7 @@
 
 An open-source replacement, written in Rust, for the 3Dconnexion 3DxWare driver on Windows. It runs SpaceMouse devices without any of 3Dconnexion's software.
 
-> **Status: works, but not released yet.** There is no download. Our SolidWorks add-in works, but moving parts with it has not been tried, and the installer has not been tried on a computer with the real 3DxWare. See [what is left](docs/PLAN.md#5-what-is-left).
+> **Status: works, but not released yet.** There is no download. Our SolidWorks add-in works, but the installer has not been tried on a computer with the real 3DxWare. See [what is left](docs/PLAN.md#5-what-is-left).
 
 ## What works
 
@@ -10,7 +10,7 @@ Tested by hand with a SpaceMouse Pro, before RustMouse became one background pro
 
 | Application | Works through |
 |---|---|
-| SolidWorks | Magellan window messages. Tested with 3Dconnexion's own add-in installed. Ours moves the view and runs the view keys in SolidWorks; moving parts in assemblies is written but not yet tried there |
+| SolidWorks | Magellan window messages. Tested with 3Dconnexion's own add-in installed. Ours moves the view and the selected part of an assembly, and runs the view keys, in SolidWorks |
 | Fusion | `siappdll.dll` |
 | KiCad | `TDxNavLib.dll` |
 | Onshape, in a browser | the browser bridge, once it is set up in the settings window |
