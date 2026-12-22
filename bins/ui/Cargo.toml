@@ -24,8 +24,8 @@ rustmouse-radial = { path = "../../crates/radial" }
 resvg = { version = "0.50.0", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tidy-ui = { git = "https://github.com/clawntl/tidy-ui" }
-tidy-update-ui = { git = "https://github.com/clawntl/tidy-ui" }
+tidy-ui = { git = "https://github.com/clawntl/tidy-kit" }
+tidy-update-ui = { git = "https://github.com/clawntl/tidy-kit" }
 windows-sys = { version = "0.101.0", features = [
     "Win32_Foundation",
     "Win32_Graphics_Dwm",
