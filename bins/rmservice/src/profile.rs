@@ -815,7 +815,7 @@ mod tests {
 
     #[test]
     fn commands() {
-        let p = find("nlserver.exe", "Onshape").unwrap();
+        let p = find("3DxService.exe", "Onshape").unwrap();
         assert_eq!(p.action("Part Studio", K1), Some(cmd("newSketch")));
         assert_eq!(p.action("Sketch", K4), Some(cmd("extrude")));
         assert_eq!(p.action("Part Studio", VirtualKey::K5), None);

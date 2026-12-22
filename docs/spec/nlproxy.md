@@ -185,16 +185,15 @@ Deliberate differences from stock:
 - Calls into the page wait for its SUBSCRIBE (§3.1).
 - Only icons that the page sends as data are used. Icon types 1 and 2 name files on this computer, and a web page has no business with those.
 - A page has at most 16 controllers, a message at most 32 MB, and there are at most 128 connections.
-- It exits after 10 minutes without a connection (`--stay`: never).
 
 **Origins.** Any Origin is accepted and echoed. A page gets nothing but the device's motion and buttons, and only while it says that it has the focus and its browser is in front.
 
-**Certificates** (`src/cert.rs`). `nlserver --setup` makes them, keeps them in `%LOCALAPPDATA%\RustMouse\web`, and adds the CA to the current user's Root store; Windows asks first. `--remove` undoes both.
+**Certificates** (`src/cert.rs`). `3DxService.exe --set-up-web` (the button in the settings window) makes them, keeps them in `%LOCALAPPDATA%\RustMouse\web`, and adds the CA to the current user's Root store; Windows asks first. `--remove-web` undoes both.
 - The CA is limited to 127.51.68.120 by a critical name constraint.
 - Its private key is never written to disk and is gone once it has signed the one server certificate, so nobody can sign another.
 - They last five years.
-- Nothing is written to Firefox's own database. Firefox and its relatives take the user's trusted CAs from Windows if `security.enterprise_roots.enabled` is on, but only when they start, so a browser that was open during `--setup` must be restarted. Seen with Waterfox 153.9.0, where Onshape then worked without any other setting (owner-tested live, 2026-12-22).
+- Nothing is written to Firefox's own database. Firefox and its relatives take the user's trusted CAs from Windows if `security.enterprise_roots.enabled` is on, but only when they start, so a browser that was open during that must be restarted. Seen with Waterfox 153.9.0, where Onshape then worked without any other setting (owner-tested live, 2026-12-22).
 
 Error replies use the stock bridge's URIs (`wamp.error.*`, `com.3dconnexion.wamp.error.unknown_connexion`: `N`, strings). [unknown] Which one stock uses when.
 
-[open] Who starts the bridge. A browser cannot, and nothing may be resident. docs/PLAN.md has rmservice start it when web support is on, which helps only while rmservice runs. This belongs to the installer's phase.
+**Where it runs** (`src/host.rs`). In RustMouse's server, `rmservice`, on threads of its own; there is no separate program (owner's decision, 2026-12-22). It listens as soon as there is a certificate, and stops when that goes. An error or a panic in it ends only the bridge, which tries again after 30 seconds; applications do not notice. The server starts with Windows, so a browser finds the bridge. Checked on the dev machine: it listens on both ports next to the SpaceWare, Magellan and SolidCraft sides, and `--quit` ends all of it. Not yet tried live with Onshape in this form.

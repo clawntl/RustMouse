@@ -28,6 +28,9 @@ pub struct Settings {
     /// The light of the device.
     #[serde(skip_serializing_if = "is_default")]
     pub light: Light,
+    /// The server does not start with Windows (`startup`).
+    #[serde(skip_serializing_if = "is_default")]
+    pub manual_start: bool,
     /// Of the settings window. The server does not use it.
     #[serde(skip_serializing_if = "is_default")]
     pub look: Look,

@@ -85,17 +85,25 @@ foreach ($bits in 'System32', 'SysWOW64') {
     & "$env:windir\$bits\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command $device
     Assert "a program in $bits can use TDxInput" ($LASTEXITCODE -eq 0)
 }
-Assert 'nothing starts with Windows' ((Get-Item $run).Property -notcontains 'RustMouse')
+$mine = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+function Get-Start { (Get-ItemProperty $mine -ErrorAction SilentlyContinue).RustMouse }
+Assert 'the installer itself starts nothing with Windows' (-not (Get-Start))
 
 # An update while the server runs.
 $ours = Start-Process "$folder\3DxService.exe" '--stay' -PassThru -WindowStyle Hidden
 Start-Sleep 2
 Assert 'the server runs' (-not $ours.HasExited)
+Assert 'it starts with Windows' ((Get-Start) -eq "`"$folder\3DxService.exe`" --stay")
+New-Item "$env:APPDATA\RustMouse" -ItemType Directory -Force | Out-Null
+Set-Content "$env:APPDATA\RustMouse\settings.json" '{"manual_start": true}'
+Start-Sleep 4
+Assert 'the user can switch that off' (-not (Get-Start))
+Set-Content "$env:APPDATA\RustMouse\settings.json" '{}'
+Start-Sleep 4
+Assert 'and on again' ([bool](Get-Start))
 Invoke-Setup $Setup "--silent --no-start --log=$log"
 Assert 'an update has ended it' $ours.HasExited
 
-New-Item "$env:APPDATA\RustMouse" -ItemType Directory -Force | Out-Null
-Set-Content "$env:APPDATA\RustMouse\settings.json" '{}'
 Invoke-Setup "$folder\uninstall.exe" '--silent'
 foreach ($bits in 'System32', 'SysWOW64') {
     foreach ($dll in 'siappdll', 'spwini', 'TDxNavLib') {
@@ -104,6 +112,7 @@ foreach ($bits in 'System32', 'SysWOW64') {
 }
 Assert 'TDxInput is not registered' (-not (Test-Path $inUse))
 Assert 'the registry keys are gone' (-not (Test-Path 'HKLM:\SOFTWARE\3Dconnexion') -and -not (Test-Path 'HKLM:\SOFTWARE\WOW6432Node\3Dconnexion'))
+Assert 'it no longer starts with Windows' (-not (Get-Start))
 Assert 'the settings are gone' (-not (Test-Path "$env:APPDATA\RustMouse"))
 foreach ($i in 1..80) { if (-not (Test-Path $folder)) { break }; Start-Sleep -Milliseconds 250 }
 Assert 'the folder is gone' (-not (Test-Path $folder))

@@ -39,6 +39,8 @@ pub enum Input {
     Bridge(crate::bridge::News),
     /// An event for the client that has the device, made by an action.
     Event(rustmouse_spw_proto::event::Event),
+    /// The user has chosen Quit.
+    Quit,
 }
 
 /// Running device threads; stops them on drop.

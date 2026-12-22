@@ -10,7 +10,7 @@ x86=${2:?folder with the 32-bit DLLs}
 to="$(dirname "$0")/../package"
 mkdir -p "$to/x64" "$to/x86"
 cp "$x64/rmservice.exe" "$to/3DxService.exe"
-cp "$x64/nlserver.exe" "$x64/remove3dx.exe" "$to/"
+cp "$x64/remove3dx.exe" "$to/"
 for dll in siappdll spwini TDxNavLib TDxInput; do
   cp "$x64/$dll.dll" "$to/x64/"
   cp "$x86/$dll.dll" "$to/x86/"

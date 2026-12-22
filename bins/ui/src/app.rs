@@ -2,7 +2,9 @@
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+use std::process::Child;
 use std::rc::Rc;
+use std::time::Duration;
 
 use eframe::egui::{self, Rect, Ui};
 use rmservice::commands::{self, Command};
@@ -10,6 +12,7 @@ use rmservice::profile::{self, PROFILES, Profile};
 use rmservice::settings::{
     self, Does, Light, Look, Press, Program, SPEED, Settings, Speed, key_name,
 };
+use rmservice::startup;
 use rustmouse_hid::VirtualKey;
 use tidy_store::Store;
 use tidy_ui::{Button, Choice, Glyph, Icon, Row, Status};
@@ -84,6 +87,8 @@ pub struct Window {
     connected: Vec<&'static str>,
     watched: Option<std::sync::mpsc::Receiver<Vec<&'static str>>>,
     had_focus: bool,
+    /// Sets up web pages, or undoes it.
+    web: Option<Child>,
 }
 
 impl Window {
@@ -92,6 +97,13 @@ impl Window {
     /// With `watch`, it follows which devices are connected.
     pub fn live(mut self, ctx: &egui::Context, restart: Restart, watch: bool) -> Self {
         self.live = true;
+        // After the installation, an update, or Quit.
+        if startup::installed()
+            && !self.store.value.manual_start
+            && let Err(e) = startup::run_server(&["--stay"])
+        {
+            self.error = Some(format!("RustMouse's server does not start: {e}"));
+        }
         let watched = || windows::watch_devices(ctx.clone(), self.connected.clone());
         self.watched = watch.then(watched);
         self.restart = Some(restart);
@@ -160,6 +172,7 @@ impl Window {
             connected: Vec::new(),
             watched: None,
             had_focus: false,
+            web: None,
         };
         // Which page to show, for pictures: see `main.rs`.
         let mut args = page.into_iter();
@@ -405,6 +418,15 @@ impl Window {
                 tidy_ui::segments(ui, &mut self.store.value.look, &looks);
             });
         });
+        tidy_ui::card(ui, Some("Windows and browsers"), |ui| {
+            let hint = "Most applications only find the device while RustMouse runs";
+            tidy_ui::row(ui, "Start with Windows", hint, |ui| {
+                let mut on = !self.store.value.manual_start;
+                tidy_ui::switch(ui, "Start with Windows", &mut on);
+                self.store.value.manual_start = !on;
+            });
+            self.web(ui);
+        });
         tidy_ui::card(ui, Some("Device"), |ui| {
             let hint = "Automatic keeps it on, unless an application turns it off";
             tidy_ui::row(ui, "Status light", hint, |ui| {
@@ -430,6 +452,44 @@ impl Window {
                     }
                 }
             });
+        });
+    }
+
+    /// The certificate for web pages such as Onshape.
+    fn web(&mut self, ui: &mut Ui) {
+        if let Some(child) = &mut self.web {
+            let failed = match child.try_wait() {
+                Ok(None) => None,
+                Ok(Some(status)) => Some(!status.success()),
+                Err(_) => Some(true),
+            };
+            if let Some(failed) = failed {
+                self.web = None;
+                if failed {
+                    let error = "Web pages are not set up: Windows did not add the certificate";
+                    self.error = Some(error.into());
+                }
+            }
+            ui.ctx().request_repaint_after(Duration::from_millis(300));
+        }
+        let ready = startup::web_is_set_up();
+        let hint = match ready {
+            true => "Ready. Restart browsers that were open during the setup",
+            false => "Needs a certificate for this computer. Windows asks you to allow it",
+        };
+        tidy_ui::row(ui, "Web pages such as Onshape", hint, |ui| {
+            let (text, option) = match ready {
+                true => ("Turn off", "--remove-web"),
+                false => ("Set up", "--set-up-web"),
+            };
+            let button = tidy_ui::button_enabled(ui, self.web.is_none(), text, Button::Normal);
+            // Not from tests or pictures.
+            if button.clicked() && self.live {
+                match startup::run_server(&[option]) {
+                    Ok(child) => self.web = Some(child),
+                    Err(e) => self.error = Some(format!("RustMouse's server does not start: {e}")),
+                }
+            }
         });
     }
 
@@ -972,7 +1032,7 @@ fn updates(api: Option<String>) -> Updates {
     let repo = "clawntl/RustMouse";
     let version = env!("CARGO_PKG_VERSION");
     let mut app = update::App::new(repo, "rustmouse-settings", version);
-    app.files = ["3DxService.exe", "nlserver.exe"].map(String::from).into();
+    app.files = vec!["3DxService.exe".into()];
     app.api = api.unwrap_or(app.api);
     Updates::new("RustMouse", app)
 }
@@ -1339,6 +1399,8 @@ mod tests {
         t.click("Off");
         let s = Settings::load(&path).unwrap();
         assert_eq!((s.look, s.light), (Look::Light, Light::Off));
+        t.click("Start with Windows");
+        assert!(Settings::load(&path).unwrap().manual_start);
         t.click("Updates");
         t.click("Preview");
         t.click("Check for updates automatically");

@@ -35,7 +35,7 @@ pub fn provider() -> rustls::crypto::CryptoProvider {
 /// The stock ones last two years; after that the user has to agree again.
 const VALID: Duration = Duration::days(5 * 365);
 
-const CA: &str = "ca.crt";
+pub(crate) const CA: &str = "ca.crt";
 const SERVER: &str = "server.crt";
 const KEY: &str = "server.key";
 

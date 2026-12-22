@@ -2673,6 +2673,7 @@ dependencies = [
  "flate2",
  "rustmouse-appext",
  "rustmouse-hid",
+ "rustmouse-nlserver",
  "rustmouse-radial",
  "rustmouse-spw-proto",
  "serde",
@@ -2680,7 +2681,9 @@ dependencies = [
  "tidy-store",
  "tracing",
  "tracing-subscriber",
+ "windows-registry",
  "windows-sys 0.101.0",
+ "winresource",
 ]
 
 [[package]]
@@ -2885,7 +2888,6 @@ dependencies = [
  "tokio-rustls",
  "tokio-tungstenite",
  "tracing",
- "tracing-subscriber",
  "windows-sys 0.101.0",
 ]
 

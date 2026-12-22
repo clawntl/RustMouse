@@ -1799,6 +1799,11 @@ impl Server {
         self.pump_motion(now, p);
     }
 
+    /// The name of the device, if one is connected.
+    pub fn device_name(&self) -> Option<&str> {
+        self.connected.then_some(&*self.device.name)
+    }
+
     /// A device arrived.
     pub fn device_added(&mut self, device: Device, p: &mut impl Platform) {
         tracing::info!(name = device.name, pid = device.pid, "device connected");

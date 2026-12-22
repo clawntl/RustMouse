@@ -69,7 +69,8 @@ use crate::server::{
     Link, MenuControl, Platform, Reply, STATUS_NO_REPLY, STATUS_SHORT, Server, ToApp,
 };
 use crate::settings::Settings;
-use crate::{commands, icons};
+use crate::tray::Tray;
+use crate::{commands, icons, startup};
 
 /// How often to look for dead clients and whether the server is still needed.
 const SWEEP: u64 = 1000;
@@ -396,6 +397,35 @@ impl SettingsFile {
     }
 }
 
+/// Has the installed server start with Windows, or not. If so, it also stays
+/// when nobody needs it.
+fn start_with_windows(options: &mut Options, on: bool) {
+    // Tests have a prefix.
+    if options.prefix.is_empty() && startup::installed() {
+        startup::set(on);
+        if on {
+            options.idle_exit = None;
+        }
+    }
+}
+
+/// Opens the settings window.
+pub(crate) fn open_settings_window() {
+    // Next to this program.
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let exe = exe.with_file_name("rustmouse-settings.exe");
+    match std::process::Command::new(&exe).spawn() {
+        // SAFETY: takes any process id. It lets the window come to the
+        // front, or bring one that is open there.
+        Ok(child) => unsafe {
+            AllowSetForegroundWindow(child.id());
+        },
+        Err(e) => tracing::error!(%e, exe = %exe.display(), "cannot open the settings"),
+    }
+}
+
 /// The process at the other end of a connection on this computer.
 fn client_pid(stream: &TcpStream) -> Option<u32> {
     const AF_INET: u32 = 2;
@@ -709,19 +739,7 @@ impl Platform for WinPlatform {
     }
 
     fn open_settings(&mut self) {
-        // Next to this program.
-        let Ok(exe) = std::env::current_exe() else {
-            return;
-        };
-        let exe = exe.with_file_name("rustmouse-settings.exe");
-        match std::process::Command::new(&exe).spawn() {
-            // SAFETY: takes any process id. It lets the window come to the
-            // front, or bring one that is open there.
-            Ok(child) => unsafe {
-                AllowSetForegroundWindow(child.id());
-            },
-            Err(e) => tracing::error!(%e, exe = %exe.display(), "cannot open the settings"),
-        }
+        open_settings_window();
     }
 
     fn menu(&mut self, control: MenuControl) {
@@ -1065,6 +1083,7 @@ pub struct Service {
     sender: InputSender,
     rpc: Option<Endpoint>,
     bridge: Option<bridge::Listener>,
+    tray: Option<Tray>,
     _instance: Handle,
 }
 
@@ -1145,8 +1164,16 @@ impl Service {
             sender,
             rpc,
             bridge,
+            tray: None,
             _instance: instance,
         })
+    }
+
+    /// Shows the icon next to the clock.
+    pub fn show_tray(&mut self) {
+        self.tray = Tray::start(self.sender())
+            .inspect_err(|e| tracing::error!(%e, "no icon next to the clock"))
+            .ok();
     }
 
     /// Where device input goes in.
@@ -1217,7 +1244,11 @@ impl Service {
         let p = &mut self.platform;
         let mut settings = SettingsFile::new(self.options.settings.clone());
         if let Some(s) = settings.changed() {
+            start_with_windows(&mut self.options, !s.manual_start);
             self.server.set_settings(s, p);
+        } else if settings.seen.is_none() {
+            // No file yet. One that cannot be read changes nothing.
+            start_with_windows(&mut self.options, true);
         }
         let (mut last_sweep, mut last_client, mut calls) = (0, 0, 0);
         let mut last_keep = 0;
@@ -1279,7 +1310,14 @@ impl Service {
                     Input::Bridge(News::Closed(n)) => self.server.clients_died(&[n], now, p),
                     Input::Event(event) => self.server.event(&event, p),
                     Input::Menu(number, choice) => self.server.menu_closed(number, choice, p),
+                    Input::Quit => {
+                        tracing::info!("quit by the user");
+                        return Ok(());
+                    }
                 }
+            }
+            if let Some(tray) = &mut self.tray {
+                tray.show_device(self.server.device_name());
             }
             self.server.tick(now, p);
             if self.server.quit_requested() {
@@ -1294,6 +1332,7 @@ impl Service {
                     std::thread::spawn(commands::keep);
                 }
                 if let Some(s) = settings.changed() {
+                    start_with_windows(&mut self.options, !s.manual_start);
                     self.server.set_settings(s, p);
                 }
                 let dead = p.dead_links();

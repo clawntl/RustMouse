@@ -114,9 +114,9 @@ fn left_file(profile: &Profile, kind: &str) -> Option<PathBuf> {
     files.into_iter().map(|f| f.path()).find(|path| {
         let head = head(path).unwrap_or_default().to_ascii_lowercase();
         let exe = |name: &str| {
-            // Pages connect through the bridge.
+            // Pages connect through the bridge, in the installed server.
             let name = if name == "Onshape" {
-                "nlserver.exe"
+                "3DxService.exe"
             } else {
                 name
             };

@@ -233,8 +233,8 @@ impl Icons {
 
     fn of_process(exe: &Path, pid: u32) -> Self {
         let name = exe.file_name().unwrap_or_default().to_string_lossy();
-        // Pages connect through the bridge.
-        let page = name.eq_ignore_ascii_case("nlserver.exe");
+        // Pages connect through the bridge, which is in this process.
+        let page = pid == std::process::id();
         let app = profile::find(if page { "Onshape" } else { &name }, "");
         Self::from(app, exe, images_file(pid))
     }

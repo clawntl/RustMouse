@@ -1,12 +1,23 @@
 //! RustMouse server, installed as `3DxService.exe`.
 //!
-//! Started on demand by the first client and exits when idle. Options, for
-//! development: `--stay` (never exit when idle). The installer uses `--quit`,
-//! which ends the running server.
+//! It serves applications, web pages (`nlserver`), and shows an icon next to
+//! the clock. Once installed it starts with Windows, unless the user has
+//! switched that off: then the first client starts it, and it ends when idle.
+//!
+//! - `--stay`: never ends when idle.
+//! - `--quit`: ends the running server, for the installer.
+//! - `--set-up-web`: makes the certificate for web pages and has the user's
+//!   browsers trust it. Windows asks.
+//! - `--remove-web`: undoes that.
+//! - `--remove`: the same, and it no longer starts with Windows, for the
+//!   uninstaller.
 //!
 //! Logs to `%LOCALAPPDATA%\RustMouse\logs\rmservice.log`, at `info` unless
 //! `RUSTMOUSE_LOG` names another level (`off`, `error`, `warn`, `info`,
 //! `debug`, `trace`).
+
+// Without a console window when it starts with Windows.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 #[cfg(windows)]
 fn init_log() {
@@ -33,6 +44,38 @@ fn init_log() {
         .init();
 }
 
+/// The browser bridge, which only the 64-bit server has.
+#[cfg(all(windows, target_arch = "x86_64"))]
+use nlserver::host as web;
+
+#[cfg(all(windows, not(target_arch = "x86_64")))]
+mod web {
+    pub fn start() -> std::io::Result<()> {
+        Ok(())
+    }
+    pub fn set_up() -> Result<(), &'static str> {
+        Err("only the 64-bit server serves web pages")
+    }
+    pub fn remove() -> Result<(), &'static str> {
+        Ok(())
+    }
+    pub fn is_bridge_thread() -> bool {
+        false
+    }
+}
+
+/// The exit code for something done at once.
+#[cfg(windows)]
+fn done<E: std::fmt::Display>(result: Result<(), E>) -> std::process::ExitCode {
+    match result {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("rmservice: {e}");
+            std::process::ExitCode::FAILURE
+        }
+    }
+}
+
 #[cfg(windows)]
 fn main() -> std::process::ExitCode {
     use rmservice::win::{Error, Options, Service};
@@ -48,6 +91,12 @@ fn main() -> std::process::ExitCode {
     for arg in std::env::args().skip(1) {
         match arg.as_str() {
             "--stay" => options.idle_exit = None,
+            "--set-up-web" => return done(web::set_up()),
+            "--remove-web" => return done(web::remove()),
+            "--remove" => {
+                rmservice::startup::set(false);
+                return done(web::remove());
+            }
             "--quit" => {
                 return match rmservice::win::quit(&options.prefix, Duration::from_secs(10)) {
                     true => ExitCode::SUCCESS,
@@ -61,7 +110,7 @@ fn main() -> std::process::ExitCode {
         }
     }
     // Before the log is opened: a second instance must not truncate it.
-    let service = match Service::new(options) {
+    let mut service = match Service::new(options) {
         Ok(s) => s,
         Err(e) => {
             eprintln!("rmservice: {e}");
@@ -78,8 +127,15 @@ fn main() -> std::process::ExitCode {
     std::panic::set_hook(Box::new(move |info| {
         tracing::error!("{info}");
         print(info);
-        std::process::abort();
+        // The bridge ends alone, and starts again.
+        if !web::is_bridge_thread() {
+            std::process::abort();
+        }
     }));
+    service.show_tray();
+    if let Err(e) = web::start() {
+        tracing::error!(%e, "no browser bridge");
+    }
     match service.run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
