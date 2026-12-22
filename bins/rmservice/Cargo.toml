@@ -3,7 +3,7 @@ name = "rmservice"
 description = "RustMouse server, installed as 3DxService.exe: device I/O, SpaceWare IPC server, profiles, tray"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
+rust-version = "1.95"
 license.workspace = true
 repository.workspace = true
 publish = false
@@ -25,6 +25,8 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 [target."cfg(windows)".dependencies]
 flate2 = "1"
 windows-registry = "0.101"
+tidy-tray = { git = "https://github.com/clawntl/tidy-kit" }
+tidy-ui = { git = "https://github.com/clawntl/tidy-kit" }
 windows-sys = { version = "0.101.0", features = [
     "Wdk_Foundation",
     "Win32_Foundation",
@@ -43,13 +45,15 @@ windows-sys = { version = "0.101.0", features = [
     "Win32_UI_Accessibility",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
-    "Win32_UI_HiDpi",
     "Win32_UI_WindowsAndMessaging",
 ] }
 
 # The browser bridge is part of the server, which is a 64-bit program.
 [target.'cfg(all(windows, target_arch = "x86_64"))'.dependencies]
 rustmouse-nlserver = { path = "../nlserver" }
+
+[target."cfg(windows)".dev-dependencies]
+png = "0.18"
 
 [build-dependencies]
 winresource = "0.1"

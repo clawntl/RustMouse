@@ -92,14 +92,14 @@ pub fn parse(text: &str) -> Option<Vec<KeyStroke>> {
         'modifiers: loop {
             for (name, vk) in MODIFIERS {
                 let start = rest.get(..name.len()).unwrap_or("");
-                if start.eq_ignore_ascii_case(name) {
-                    if let Some(r) = rest[name.len()..].trim_start().strip_prefix('+') {
-                        rest = r.trim_start();
-                        if !held.contains(&vk) {
-                            held.push(vk);
-                        }
-                        continue 'modifiers;
+                if start.eq_ignore_ascii_case(name)
+                    && let Some(r) = rest[name.len()..].trim_start().strip_prefix('+')
+                {
+                    rest = r.trim_start();
+                    if !held.contains(&vk) {
+                        held.push(vk);
                     }
+                    continue 'modifiers;
                 }
             }
             break;

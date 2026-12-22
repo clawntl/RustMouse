@@ -1335,10 +1335,10 @@ impl Server {
     }
 
     fn query(&mut self, handle: Option<u64>, at: u64) {
-        if let Some(h) = handle {
-            if !self.queries.iter().any(|q| q.1 == h) {
-                self.queries.push((at, h));
-            }
+        if let Some(h) = handle
+            && !self.queries.iter().any(|q| q.1 == h)
+        {
+            self.queries.push((at, h));
         }
     }
 
@@ -1511,10 +1511,11 @@ impl Server {
     /// a second one.
     fn key_down(&mut self, key: VirtualKey, now: u64, p: &mut impl Platform) {
         if let Some(w) = self.waiting.take() {
-            if w.key == key && w.up {
-                if let Some(action) = self.extra_action(key, Press::Double, p) {
-                    return self.extra_down(key, action, p);
-                }
+            if w.key == key
+                && w.up
+                && let Some(action) = self.extra_action(key, Press::Double, p)
+            {
+                return self.extra_down(key, action, p);
             }
             // Another key: the first was a short press.
             self.short(w, now, p);

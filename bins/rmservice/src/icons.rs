@@ -132,11 +132,11 @@ pub fn of_file(path: &Path, index: i32, size: u32) -> Option<Vec<u8>> {
         DestroyIcon(icon);
         lines
     };
-    for p in pixels.chunks_exact_mut(4) {
+    for p in pixels.as_chunks_mut::<4>().0 {
         p.swap(0, 2);
     }
     // Without transparency it is an old one, whose mask is not worth it.
-    (lines == side && pixels.chunks_exact(4).any(|p| p[3] != 0)).then_some(pixels)
+    (lines == side && pixels.as_chunks::<4>().0.iter().any(|p| p[3] != 0)).then_some(pixels)
 }
 
 /// Where a program is, if its installer has told Windows.

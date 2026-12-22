@@ -50,10 +50,10 @@ pub fn known(profile: &Profile) -> Vec<Command> {
                 _ => &[],
             };
             for action in of_menu.iter().map(|i| &i.1).chain([action]) {
-                if let Action::Command(id) = action {
-                    if let Some(e) = tables::of(profile.title).find(|e| e.id == *id) {
-                        add(e, bank);
-                    }
+                if let Action::Command(id) = action
+                    && let Some(e) = tables::of(profile.title).find(|e| e.id == *id)
+                {
+                    add(e, bank);
                 }
             }
         }

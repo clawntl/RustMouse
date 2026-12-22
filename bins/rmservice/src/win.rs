@@ -69,7 +69,7 @@ use crate::server::{
     Link, MenuControl, Platform, Reply, STATUS_NO_REPLY, STATUS_SHORT, Server, ToApp,
 };
 use crate::settings::Settings;
-use crate::tray::Tray;
+use crate::tray::{Chosen, Tray};
 use crate::{commands, icons, startup};
 
 /// How often to look for dead clients and whether the server is still needed.
@@ -251,7 +251,7 @@ impl Mapping {
 
     /// The u32 at `offset`, shared with other processes.
     fn atomic(&self, offset: usize) -> &AtomicU32 {
-        assert!(offset % 4 == 0 && offset + 4 <= self.size);
+        assert!(offset.is_multiple_of(4) && offset + 4 <= self.size);
         // SAFETY: in bounds and aligned (views are page-aligned); the memory
         // is mapped as long as `self` lives, and AtomicU32 allows concurrent
         // modification.
@@ -410,7 +410,7 @@ fn start_with_windows(options: &mut Options, on: bool) {
 }
 
 /// Opens the settings window.
-pub(crate) fn open_settings_window() {
+fn open_settings_window() {
     // Next to this program.
     let Ok(exe) = std::env::current_exe() else {
         return;
@@ -458,7 +458,9 @@ fn client_pid(stream: &TcpStream) -> Option<u32> {
     // A count, then rows of state, local address and port, remote address and
     // port, and process (MIB_TCPROW_OWNER_PID).
     let (&count, rows) = table.split_first()?;
-    rows.chunks_exact(6)
+    rows.as_chunks::<6>()
+        .0
+        .iter()
         .take(count as usize)
         .find(|row| (row[2] & 0xFFFF, row[4] & 0xFFFF) == (theirs, ours))
         .map(|row| row[5])
@@ -1171,7 +1173,12 @@ impl Service {
 
     /// Shows the icon next to the clock.
     pub fn show_tray(&mut self) {
-        self.tray = Tray::start(self.sender())
+        let sender = self.sender();
+        let chosen = move |chosen| match chosen {
+            Chosen::Settings => open_settings_window(),
+            Chosen::Quit => sender.send(Input::Quit),
+        };
+        self.tray = Tray::start(self.options.settings.clone(), chosen)
             .inspect_err(|e| tracing::error!(%e, "no icon next to the clock"))
             .ok();
     }
@@ -1348,11 +1355,11 @@ impl Service {
                 if self.server.connections() > 0 || self.channel.has_clients() || last_client == 0 {
                     last_client = now;
                 }
-                if let Some(limit) = self.options.idle_exit {
-                    if now - last_client >= limit.as_millis() as u64 {
-                        tracing::info!("idle, exiting");
-                        break;
-                    }
+                if let Some(limit) = self.options.idle_exit
+                    && now - last_client >= limit.as_millis() as u64
+                {
+                    tracing::info!("idle, exiting");
+                    break;
                 }
             }
         }

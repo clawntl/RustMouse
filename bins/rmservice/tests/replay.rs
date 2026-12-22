@@ -207,12 +207,13 @@ fn replay(name: &str, exe: &'static str) -> usize {
         if r.kind == "evt" {
             // The Rotate button shows up as a pair of filter events; press it
             // here too, because it changes what later gets return.
-            if let Ok(Event::Sync(packet)) = Event::decode(&r.data) {
-                if packet.opcode == Opcode::Set && packet.args[..8] == [1, 0, 0, 0, 1, 0, 0, 0] {
-                    let now = r.num("t") as u64;
-                    s.button(VirtualKey::Rotate, true, now, &mut p);
-                    s.button(VirtualKey::Rotate, false, now, &mut p);
-                }
+            if let Ok(Event::Sync(packet)) = Event::decode(&r.data)
+                && packet.opcode == Opcode::Set
+                && packet.args[..8] == [1, 0, 0, 0, 1, 0, 0, 0]
+            {
+                let now = r.num("t") as u64;
+                s.button(VirtualKey::Rotate, true, now, &mut p);
+                s.button(VirtualKey::Rotate, false, now, &mut p);
             }
         }
         if r.kind != "req" {
@@ -785,15 +786,14 @@ fn profiles_match_stock() {
                 if (q.opcode, q.item) == (Opcode::Set, item::CURRENT_BANK) {
                     bank = wstr_at(&q.args, 0).unwrap();
                 }
-            } else if r.kind == "evt" {
-                if let Ok(Event::App {
+            } else if r.kind == "evt"
+                && let Ok(Event::App {
                     pressed: 1,
                     action_id,
                 }) = Event::decode(&r.data)
-                {
-                    let key = command_key(app, &bank, &action_id);
-                    found.push(key.value() - VirtualKey::K1.value() + 1);
-                }
+            {
+                let key = command_key(app, &bank, &action_id);
+                found.push(key.value() - VirtualKey::K1.value() + 1);
             }
         }
         assert_eq!(found, keys, "{name}");
