@@ -230,6 +230,8 @@ Otherwise `period` is the time since that client's last motion or zero event, or
 
 Alt, Shift and Ctrl produce no event: the server turns them into keystrokes itself.
 
+**RustMouse** (`bins/rmservice/src/profile.rs`). Esc, Alt, Shift and Ctrl press the real keyboard keys with `SendInput` in every application, for as long as the device key is down. Keys 1–4 send the application's own commands as type-10 events, chosen by its executable or connection name and its current button bank. There are profiles for Onshape, SolidWorks, KiCad and Fusion; the recorded sessions check them (`profiles_match_stock`). Where stock opens a radial menu on key 2 or 3, RustMouse sends one of that menu's commands until it has menus. OrcaSlicer has no connection, so while its window is in front its keys become its keyboard shortcuts, as in its stock profile. Other applications get keys 1–4 as before. Windows does not let `SendInput` reach a program that runs as administrator unless the server does too.
+
 ### 6.4 Axis frame [observed in `T80:0x18000dc50`]
 
 s80trans builds motion events by copying the profile engine's `HIDMultiAxis_X/Y/Z/Rx/Ry/Rz` action values into `mData[0..5]`. The sender (`T80:0x18000d390`) then converts types 2 and 0x15 to the SiApp frame: `mData[1] = −Z, mData[2] = −Y`, and the same for the rotations [observed]:

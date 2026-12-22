@@ -39,6 +39,10 @@ use windows_sys::Win32::System::Threading::{
 };
 use windows_sys::Win32::System::WindowsProgramming::PUBLIC_OBJECT_BASIC_INFORMATION;
 use windows_sys::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+    INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC, MapVirtualKeyW,
+    SendInput,
+};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, EVENT_SYSTEM_FOREGROUND,
     FindWindowW, GetForegroundWindow, GetWindowThreadProcessId, HWND_BROADCAST, IsWindow, MSG,
@@ -49,6 +53,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 use crate::device::{Input, Monitor};
 use crate::magellan;
+use crate::profile::KeyStroke;
 use crate::rpc::Endpoint;
 use crate::server::{Link, Platform, Reply, STATUS_NO_REPLY, STATUS_SHORT, Server, ToApp};
 
@@ -506,6 +511,41 @@ impl Platform for WinPlatform {
     fn send_magellan(&mut self, hwnd: u64, message: ToApp) {
         self.magellan.send(hwnd, message);
     }
+
+    fn type_keys(&mut self, keys: &[KeyStroke]) {
+        let inputs: Vec<INPUT> = keys
+            .iter()
+            .map(|&(key, down)| INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 {
+                    ki: KEYBDINPUT {
+                        wVk: key,
+                        // Some programs look only at the scan code.
+                        // SAFETY: plain call without pointers.
+                        wScan: unsafe { MapVirtualKeyW(key.into(), MAPVK_VK_TO_VSC) } as u16,
+                        dwFlags: if down { 0 } else { KEYEVENTF_KEYUP },
+                        time: 0,
+                        dwExtraInfo: 0,
+                    },
+                },
+            })
+            .collect();
+        // SAFETY: `inputs` holds that many INPUTs of the size given.
+        let sent = unsafe {
+            SendInput(
+                inputs.len() as u32,
+                inputs.as_ptr(),
+                size_of::<INPUT>() as i32,
+            )
+        };
+        if sent as usize != inputs.len() {
+            tracing::warn!(e = %io::Error::last_os_error(), "SendInput failed");
+        }
+    }
+
+    fn exe_name(&mut self, pid: u32) -> String {
+        process_info(pid).0
+    }
 }
 
 /// The global request buffer and its two semaphores.
@@ -890,6 +930,7 @@ impl Service {
     pub fn run(mut self) -> Result<(), Error> {
         self.announce();
         let result = self.serve();
+        self.server.release_keyboard(&mut self.platform);
         self.say_goodbye();
         result
     }

@@ -22,6 +22,8 @@ use rustmouse_spw_proto::magellan::{
 use rustmouse_spw_proto::sync::{Opcode, SyncPacket, SyncReply, item, server_hash_code, wstr_at};
 use rustmouse_spw_proto::{Command, DecodeError, HandleWidth, OpenTarget, Reader, Writer};
 
+use crate::profile::{self, KeyStroke, Profile};
+
 /// Motion events are at least this far apart (stock: about 16 ms).
 const MOTION_INTERVAL: u64 = 16;
 /// A device report this close to the next motion slot is sent at once, so
@@ -110,6 +112,10 @@ pub trait Platform {
     fn open_magellan(&mut self, hwnd: u64) -> Option<Link>;
     /// Sends something to a Magellan app's window.
     fn send_magellan(&mut self, hwnd: u64, message: ToApp);
+    /// Types on the keyboard, in whatever window has the keyboard focus.
+    fn type_keys(&mut self, keys: &[KeyStroke]);
+    /// Executable name of a process; empty if unknown.
+    fn exe_name(&mut self, pid: u32) -> String;
 }
 
 /// What the server sends to a Magellan app (`docs/spec/magellan.md`).
@@ -230,6 +236,10 @@ struct Conn {
     /// A Magellan app can turn its connection off (command 0x6C35).
     enabled: bool,
     style: ButtonStyle,
+    profile: Option<&'static Profile>,
+    /// Commands whose key is down, so that the release names the same
+    /// command even if the bank changed in between.
+    commands: Vec<(VirtualKey, &'static str)>,
     /// Classic button state (`bData` "current").
     button_mask: u32,
     last_event: u64,
@@ -398,6 +408,8 @@ pub struct Server {
     next_motion: u64,
     /// Keys whose press went to `focused`.
     held: Vec<VirtualKey>,
+    /// Keyboard keys held down for the user, by device key.
+    typed: Vec<(VirtualKey, u16)>,
     /// wParam counter: advances on motion and zero events, server-wide.
     counter: u8,
     quit: bool,
@@ -428,6 +440,7 @@ impl Server {
             moving: None,
             next_motion: 0,
             held: Vec::new(),
+            typed: Vec::new(),
             counter: 0,
             quit: false,
         }
@@ -735,10 +748,12 @@ impl Server {
                 ButtonStyle::Classic
             };
             let hash = server_hash_code(link.exe.as_bytes(), hwnd as u32);
+            let profile = profile::find(&link.exe, "");
             self.next_handle += 0x10;
             let handle = self.next_handle;
             self.conns.push(Conn {
                 magellan: true,
+                profile,
                 ..Conn::new(
                     handle,
                     link.map_num,
@@ -802,6 +817,7 @@ impl Server {
             OpenTarget::Port(_) => 0,
         };
         let hash = server_hash_code(link.exe.as_bytes(), req.hwnd as u32);
+        let profile = profile::find(&link.exe, &req.app_name);
         self.conns.push(Conn::new(
             handle,
             map_num,
@@ -812,6 +828,9 @@ impl Server {
             hash,
             style,
         ));
+        if let Some(c) = self.conns.last_mut() {
+            c.profile = profile;
+        }
         self.refocus(now, p);
         // OPEN re-queries whoever has the focus (`kicad` trace), or the new
         // client if nobody has it. Never before the client can listen.
@@ -1226,6 +1245,21 @@ impl Server {
 
     /// A button changed.
     pub fn button(&mut self, key: VirtualKey, pressed: bool, now: u64, p: &mut impl Platform) {
+        if let Some(k) = profile::keyboard_key(key) {
+            // Like the keyboard's own: held down as long as the device key,
+            // whatever window comes to the front meanwhile. Clients get no
+            // event (`3dxtest-buttons` trace).
+            let down = self.typed.iter().position(|t| t.0 == key);
+            match (down, pressed) {
+                (None, true) => self.typed.push((key, k)),
+                (Some(i), false) => {
+                    self.typed.remove(i);
+                }
+                _ => return,
+            }
+            p.type_keys(&[(k, pressed)]);
+            return;
+        }
         match (self.held.iter().position(|&k| k == key), pressed) {
             (None, true) => self.held.push(key),
             (Some(i), false) => {
@@ -1236,6 +1270,13 @@ impl Server {
             _ => return,
         }
         self.key_event(key, pressed, now, p);
+    }
+
+    /// Lets go of the keyboard keys held down for the user.
+    pub fn release_keyboard(&mut self, p: &mut impl Platform) {
+        for (_, k) in std::mem::take(&mut self.typed) {
+            p.type_keys(&[(k, false)]);
+        }
     }
 
     /// Sends an event to the client that has the device.
@@ -1251,7 +1292,15 @@ impl Server {
                 self.key_to(l, key, pressed, p);
             }
         }
-        let Some(handle) = self.focused else { return };
+        let Some(handle) = self.focused else {
+            if pressed {
+                let exe = p.exe_name(self.foreground);
+                if let Some(keys) = profile::keystrokes(&exe, key) {
+                    p.type_keys(&keys);
+                }
+            }
+            return;
+        };
         if key == VirtualKey::Rotate {
             if pressed {
                 self.toggle_rotation(handle, now, p);
@@ -1264,6 +1313,23 @@ impl Server {
     /// A key event in the form this connection asked for.
     fn key_to(&mut self, handle: u64, key: VirtualKey, pressed: bool, p: &mut impl Platform) {
         let Some(c) = self.conn(handle) else { return };
+        let down = c.commands.iter().position(|d| d.0 == key);
+        let command = match (pressed, down) {
+            (true, _) => c.profile.and_then(|f| f.command(&c.bank, key)),
+            (false, Some(i)) => Some(c.commands.remove(i).1),
+            (false, None) => None,
+        };
+        if let Some(command) = command {
+            if pressed {
+                c.commands.push((key, command));
+            }
+            let event = Event::App {
+                pressed: pressed.into(),
+                action_id: command.into(),
+            };
+            self.send_app(handle, event, p);
+            return;
+        }
         let event = match c.style {
             ButtonStyle::V3dCmd => v3dcmd(key).map(|function| Event::Cmd {
                 pressed: pressed.into(),
@@ -1336,6 +1402,7 @@ impl Server {
         while let Some(&key) = self.held.first() {
             self.button(key, false, now, p);
         }
+        self.release_keyboard(p);
     }
 
     // ----- time -----
@@ -1402,6 +1469,8 @@ impl Conn {
             magellan: false,
             enabled: true,
             style,
+            profile: None,
+            commands: Vec::new(),
             button_mask: 0,
             last_event: 0,
             axes_mask: TRANSLATION | ROTATION,

@@ -4,6 +4,7 @@
 //!   buttons). No Windows API, no `unsafe`; time and I/O are passed in.
 //! - [`device`]: HID reader threads with hot-plug.
 //! - [`magellan`]: the hidden window for Magellan apps.
+//! - [`profile`]: what the keys do in each application.
 //! - [`rpc`]: the RPC endpoint CATIA finds that window with.
 //! - [`win`]: kernel objects, windows and the main loop.
 //!
@@ -16,6 +17,7 @@ pub mod server;
 pub mod device;
 #[cfg(windows)]
 pub mod magellan;
+pub mod profile;
 #[cfg(windows)]
 pub mod rpc;
 #[cfg(windows)]

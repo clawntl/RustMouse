@@ -161,9 +161,9 @@ The answer to the challenge also depends on the ANSI user name, so the app and t
 `bins/rmservice` serves both (`magellan.rs`, `rpc.rs`); there is no broker service.
 
 - Each server listens on its session's endpoint. The first one also takes the common endpoint and forwards calls from other sessions to their server. If its owner exits, another server takes it over within about a second. A forwarded call carries an object UUID of ours, so that it is answered where it arrives.
-- Buttons go to `SLDWORKS.EXE` as V3DCMDs and to every other app as button messages, as in the traces. Stock decides by application profile (Phase 10).
+- Buttons go to `SLDWORKS.EXE` as V3DCMDs and to every other app as button messages, as in the traces. Stock decides by application profile (Phase 10). Keys 1–4 go to SolidWorks as its own commands, by document type (`rmservice/src/profile.rs`).
 - `WM_COPYDATA` is sent from its own thread with a 2 s limit, so an app that hangs does not stop the server.
 - Registered apps and RPC calls keep the server running; it exits when idle, as for the SpaceWare transport.
 - **Open:** these apps never start the driver. Stock relies on its Run key, which RustMouse does not use. The server announces itself with 0x6C38 when it starts, so SolidWorks can be running already; how it gets started is for the installer phase.
 
-**Tests:** `bins/rmservice/tests/replay.rs` replays the Cube3D and SolidWorks traces and compares every message except the profile's application actions, the end of motion that the traces leave out, and the zero sample SolidWorks got when it registered. `tests/ipc.rs` runs CATIA's start sequence on a private endpoint. Forwarding between two login sessions is not tested, and neither is CATIA itself.
+**Tests:** `bins/rmservice/tests/replay.rs` replays the Cube3D and SolidWorks traces and compares every message except the end of motion that the traces leave out, and the zero sample SolidWorks got when it registered. `tests/ipc.rs` runs CATIA's start sequence on a private endpoint. Forwarding between two login sessions is not tested, and neither is CATIA itself.

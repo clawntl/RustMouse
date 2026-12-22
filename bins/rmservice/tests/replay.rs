@@ -4,12 +4,13 @@
 
 use std::collections::HashMap;
 
+use rmservice::profile;
 use rmservice::server::{Device, FromApp, Link, Platform, Reply, Server, ToApp};
 use rustmouse_hid::{Axes, VirtualKey};
 use rustmouse_spw_proto::command::{DeviceInfoReply, DriverInfoReply, OpenReply, OpenRequest};
 use rustmouse_spw_proto::event::{Event, SpwEvent, kind};
 use rustmouse_spw_proto::magellan::{self, Motion, command, message};
-use rustmouse_spw_proto::sync::{Opcode, item};
+use rustmouse_spw_proto::sync::{Opcode, SyncPacket, item, wstr_at};
 use rustmouse_spw_proto::{Command, HandleWidth};
 
 struct Rec {
@@ -62,6 +63,7 @@ struct Fake {
     closed: Vec<u32>,
     reports: Vec<Vec<u8>>,
     magellan: Vec<(u64, ToApp)>,
+    typed: Vec<(u16, bool)>,
 }
 
 const PID: u32 = 4242;
@@ -77,6 +79,7 @@ impl Fake {
             closed: Vec::new(),
             reports: Vec::new(),
             magellan: Vec::new(),
+            typed: Vec::new(),
         }
     }
 
@@ -117,6 +120,12 @@ impl Platform for Fake {
     }
     fn send_magellan(&mut self, hwnd: u64, message: ToApp) {
         self.magellan.push((hwnd, message));
+    }
+    fn type_keys(&mut self, keys: &[(u16, bool)]) {
+        self.typed.extend(keys);
+    }
+    fn exe_name(&mut self, _pid: u32) -> String {
+        self.exe.into()
     }
 }
 
@@ -311,7 +320,7 @@ fn replay_events(name: &str, exe: &'static str) {
                     s.tick(now, &mut p);
                 }
             }
-            // The app's own actions come from its profile (Phase 10).
+            // An action of the installed profile (`profiles_match_stock`).
             Event::App { .. } => continue,
         }
         let mut ours = p.events();
@@ -696,6 +705,96 @@ fn bad_requests() {
     assert_ne!(OpenReply::decode(&d, HandleWidth::Eight).unwrap().status, 0);
 }
 
+// ----- profiles -----
+
+/// The key that sends command `id` in `app` while `bank` is active.
+fn command_key(app: &str, bank: &str, id: &str) -> VirtualKey {
+    let profile = profile::find(app, "").unwrap();
+    let sends = |k: &VirtualKey| profile.command(bank, *k) == Some(id);
+    let key = VirtualKey::ALL.into_iter().find(sends);
+    key.unwrap_or_else(|| panic!("{app} {bank}: no key for {id}"))
+}
+
+/// Commands the stock server sent for keys, in the banks the apps had set.
+#[test]
+fn profiles_match_stock() {
+    for (name, app, keys) in [
+        // Stock has a radial menu on key 2 here, with extrude in it.
+        ("nlserver-onshape", "Onshape", &[1, 2, 4][..]),
+        ("kicad", "kicad.exe", &[1, 2, 3, 4]),
+        ("fusion", "Fusion360.exe", &[1, 2, 3, 4]),
+    ] {
+        let (mut bank, mut found) = (String::new(), Vec::new());
+        for r in load(name) {
+            if r.kind == "req" && r.num("cmd") == Command::SyncSet as i64 {
+                let q = SyncPacket::decode(&r.data[8..]).unwrap();
+                if (q.opcode, q.item) == (Opcode::Set, item::CURRENT_BANK) {
+                    bank = wstr_at(&q.args, 0).unwrap();
+                }
+            } else if r.kind == "evt" {
+                if let Ok(Event::App {
+                    pressed: 1,
+                    action_id,
+                }) = Event::decode(&r.data)
+                {
+                    let key = command_key(app, &bank, &action_id);
+                    found.push(key.value() - VirtualKey::K1.value() + 1);
+                }
+            }
+        }
+        assert_eq!(found, keys, "{name}");
+    }
+}
+
+#[test]
+fn keys_become_commands() {
+    let (mut s, mut p) = (server(), Fake::new("SLDWORKS.exe"));
+    s.set_foreground(PID, 0, &mut p);
+    let register = FromApp::Command(command::REGISTER_WINDOW, 0x100);
+    s.magellan(register, 1000, &mut p);
+    let set_bank = |s: &mut Server, p: &mut Fake, bank: &str| {
+        let q = SyncPacket {
+            hash_code: rustmouse_spw_proto::sync::server_hash_code(b"SLDWORKS.exe", 0x100),
+            opcode: Opcode::Set,
+            item: item::CURRENT_BANK,
+            args: rustmouse_spw_proto::codec::utf16z(bank),
+        };
+        s.magellan(FromApp::Packet(q.encode()), 1000, p);
+    };
+    set_bank(&mut s, &mut p, "swDocPART");
+    p.magellan.clear();
+    s.button(VirtualKey::K1, true, 1100, &mut p);
+    // The command may change the bank; the release still names it.
+    set_bank(&mut s, &mut p, "swDocDRAWING");
+    s.button(VirtualKey::K1, false, 1200, &mut p);
+    let sent: Vec<_> = p.magellan.drain(..).map(|m| m.1).collect();
+    let action = |data: &[u8]| ToApp::CopyData(magellan::COPYDATA_APP_ACTION, data.to_vec());
+    let pressed = action(b"\x01\0\0\0APP_45\0");
+    let released = action(b"\0\0\0\0APP_45\0");
+    assert_eq!(sent, [pressed, released]);
+}
+
+#[test]
+fn keyboard_keys() {
+    let (mut s, mut p) = (server(), Fake::new("orca-slicer.exe"));
+    // Held while another window comes to the front, like a real one.
+    s.button(VirtualKey::Shift, true, 1000, &mut p);
+    s.button(VirtualKey::Shift, true, 1001, &mut p);
+    s.set_foreground(PID, 1100, &mut p);
+    s.button(VirtualKey::Shift, false, 1200, &mut p);
+    s.button(VirtualKey::Shift, false, 1201, &mut p);
+    assert_eq!(std::mem::take(&mut p.typed), [(0xA0, true), (0xA0, false)]);
+    // Let go when the server stops.
+    s.button(VirtualKey::Ctrl, true, 1300, &mut p);
+    s.release_keyboard(&mut p);
+    s.release_keyboard(&mut p);
+    assert_eq!(std::mem::take(&mut p.typed), [(0xA2, true), (0xA2, false)]);
+    // An app without a connection gets its shortcuts.
+    s.button(VirtualKey::K1, true, 1400, &mut p);
+    s.button(VirtualKey::K1, false, 1410, &mut p);
+    assert_eq!(p.typed, [(0x4D, true), (0x4D, false)]);
+}
+
 // ----- Magellan apps -----
 
 /// Replays what a stock Magellan app sent, plus the device input behind what
@@ -731,6 +830,7 @@ fn replay_magellan(name: &str, exe: &'static str) -> usize {
     }
     let (mut compared, mut moving) = (0, false);
     let (mut clock, mut last_motion) = (0, 0);
+    let mut bank = String::new();
     // Messages ours sent that the trace has not shown yet.
     let mut early: Vec<ToApp> = Vec::new();
     for r in &recs[1..] {
@@ -753,7 +853,13 @@ fn replay_magellan(name: &str, exe: &'static str) -> usize {
         }
         if r.kind == "in" {
             let m = match msg {
-                None => FromApp::Packet(r.data.clone()),
+                None => {
+                    let q = SyncPacket::decode(&r.data).unwrap();
+                    if q.item == item::CURRENT_BANK {
+                        bank = wstr_at(&q.args, 0).unwrap();
+                    }
+                    FromApp::Packet(r.data.clone())
+                }
                 Some(message::COMMAND) => FromApp::Command(w, l),
                 Some(m) => FromApp::Sync(m, w, l as u32),
             };
@@ -763,11 +869,14 @@ fn replay_magellan(name: &str, exe: &'static str) -> usize {
         let stock = match msg {
             None => {
                 let tag = r.num("copy_data") as u64;
+                let pressed = r.data[0] != 0;
                 if tag == magellan::COPYDATA_APP_ACTION {
-                    continue; // from the app's profile (Phase 10)
+                    let id = std::str::from_utf8(&r.data[4..r.data.len() - 1]).unwrap();
+                    s.button(command_key(exe, &bank, id), pressed, now, &mut p);
+                } else {
+                    let key = VirtualKey::from_u32(u32::from(r.data[4])).unwrap();
+                    s.button(key, pressed, now, &mut p);
                 }
-                let key = VirtualKey::from_u32(u32::from(r.data[4])).unwrap();
-                s.button(key, r.data[0] != 0, now, &mut p);
                 ToApp::CopyData(tag, r.data.clone())
             }
             Some(message::MOTION) => {
