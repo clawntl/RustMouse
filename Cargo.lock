@@ -2675,6 +2675,7 @@ dependencies = [
  "rustmouse-appext",
  "rustmouse-hid",
  "rustmouse-nlserver",
+ "rustmouse-options",
  "rustmouse-radial",
  "rustmouse-spw-proto",
  "serde",
@@ -2895,6 +2896,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rustmouse-options"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tidy-store",
+]
+
+[[package]]
 name = "rustmouse-pair"
 version = "0.0.0"
 
@@ -2928,6 +2938,21 @@ dependencies = [
  "rustmouse-hid",
  "rustmouse-spw-proto",
  "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "rustmouse-solidworks"
+version = "0.0.0"
+dependencies = [
+ "rmservice",
+ "rustmouse-dllexports",
+ "rustmouse-hid",
+ "rustmouse-options",
+ "rustmouse-siapp",
+ "rustmouse-siappdll",
+ "rustmouse-spw-proto",
+ "windows 0.101.0",
+ "windows-core 0.101.0",
 ]
 
 [[package]]

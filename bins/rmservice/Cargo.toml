@@ -14,6 +14,7 @@ workspace = true
 [dependencies]
 rustmouse-appext = { path = "../../crates/appext" }
 rustmouse-hid = { path = "../../crates/hid" }
+rustmouse-options = { path = "../../crates/options" }
 rustmouse-radial = { path = "../../crates/radial" }
 rustmouse-spw-proto = { path = "../../crates/spw-proto" }
 serde = { version = "1", features = ["derive"] }

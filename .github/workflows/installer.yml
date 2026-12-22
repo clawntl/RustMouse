@@ -14,7 +14,7 @@ jobs:
       matrix:
         include:
           - target: x86_64-pc-windows-msvc
-            crates: -p rustmouse-ui -p rmservice -p remove3dx -p rustmouse-siappdll -p rustmouse-spwini -p rustmouse-tdxnavlib -p rustmouse-tdxinput
+            crates: -p rustmouse-ui -p rmservice -p remove3dx -p rustmouse-siappdll -p rustmouse-spwini -p rustmouse-tdxnavlib -p rustmouse-tdxinput -p rustmouse-solidworks
           - target: i686-pc-windows-msvc
             crates: -p rustmouse-siappdll -p rustmouse-spwini -p rustmouse-tdxnavlib -p rustmouse-tdxinput
     env:

@@ -1,4 +1,7 @@
 # IDs and names from the AppCommand_* actions of 3DxWare 10.9.14's SolidWorks.xml (it sends no list; four names changed that were there twice or unclear); icons by their name in swStyleBlueu.dll of R2027x.
+swDocASSEMBLY	RustMouse_MoveParts	Move Selected Part / View	own:move
+swDocASSEMBLY	RustMouse_CentreHere	Centre of Rotation Here	own:point
+swDocPART	RustMouse_CentreHere	Centre of Rotation Here	own:point
 	APP_0	Open	app:STANDARD_OPEN
 	APP_1	New	app:STANDARD_NEW
 	APP_2	Save	app:STANDARD_SAVE

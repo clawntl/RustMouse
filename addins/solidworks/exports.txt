@@ -1,0 +1,5 @@
+# RustMouseSW.dll exports: ordinal name (x86 __stdcall argument bytes).
+1 DllCanUnloadNow 0
+2 DllGetClassObject 12
+3 DllRegisterServer 0
+4 DllUnregisterServer 0

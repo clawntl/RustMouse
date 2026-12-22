@@ -1,6 +1,6 @@
 # The SolidWorks add-in
 
-What 3Dconnexion's add-in for SolidWorks does. This is the behaviour our own add-in (Phase 11) has to reproduce.
+What 3Dconnexion's add-in for SolidWorks does. This is the behaviour our own add-in (Phase 11) has to reproduce; how it differs is in §10.
 
 Source: static analysis of `3DxSolidWorks\TDxSW64.dll` 3.8.0.21825 (3DxWare 10.9.14, SHA-256 `653dd997f464d7a98afc84f4144b6b4e124a6e2507955f3aa92325483a949e3d`). Addresses are RVAs in that file. Interface and method names come from SolidWorks' own type library, `sldworks.tlb` of SOLIDWORKS 3DEXPERIENCE R2027x, matched by vtable offset. Everything is **[static]** unless marked otherwise. **[trace]** was seen in the recording made with `tools/oracle/swtrace.js` (§9).
 
@@ -10,7 +10,7 @@ Source: static analysis of `3DxSolidWorks\TDxSW64.dll` 3.8.0.21825 (3DxWare 10.9
 - SolidWorks finds it at `HKLM\SOFTWARE\SolidWorks\AddIns\{CLSID}`: default DWORD 1, `Title`, `Description`, and `DesktopAddinType` and `3DExperienceAddinType` = 2.
 - Whether it starts with SolidWorks is the user's setting: `HKCU\SOFTWARE\SolidWorks\AddInsStartup\{CLSID}`, default DWORD 1 or 0 **[observed]**.
 
-Our add-in needs a CLSID of its own, so that it can never be confused with a stock one that is still installed.
+Our add-in has a CLSID of its own, so that it can never be confused with a stock one that is still installed: `{1B514D2C-5C78-4873-A30B-3D05EB48E1E3}`.
 
 ## 2. Connection to the driver
 
@@ -171,4 +171,28 @@ It gives the driver the list of commands per document type, with names and pictu
 6. A drawing: pan and zoom.
 7. The cursor over the feature tree: move the cap.
 
-Done on 2026-12-22 but for "Move selected objects" and keys 1–4, with copies of SolidWorks' samples (`sldBenchmarking\Macro`: `cavity.sldprt`, `pipingassembly.sldasm`, `cavity.slddrw`) and RustMouse's server. The recording is `oracle/solidworks-motion.trace` (not in the repository); an extract becomes the golden test of our add-in's arithmetic.
+Done on 2026-12-22 but for "Move selected objects" and keys 1–4, with copies of SolidWorks' samples (`sldBenchmarking\Macro`: `cavity.sldprt`, `pipingassembly.sldasm`, `cavity.slddrw`) and RustMouse's server. The recording is `oracle/solidworks-motion.trace` (not in the repository); an extract of 57 movements is the golden test of our add-in's arithmetic (`addins/solidworks/tests/movements.txt`).
+
+## 10. Our add-in
+
+`addins/solidworks` (`RustMouseSW.dll`, Rust). Its arithmetic is checked against the recording, and the built DLL runs in a stand-in for SolidWorks with our siappdll and server (`tests/session.rs`). **It has not been tried in SolidWorks yet.**
+
+How it is made:
+
+- It uses SolidWorks' automation interface by the names of its members, with nothing of SolidWorks' type library built in.
+- The device comes over SpaceWare (`siappdll.dll`), not the Magellan messages. z of the translation and rotation are turned to give the numbers of §2.
+- While the stock add-in is loaded in the same SolidWorks, it does nothing.
+- Only the newest movement is drawn when SolidWorks is slow, as with the stock one.
+- Options are the part `solidworks` of RustMouse's `settings.json` (`crates/options`), which it reads when a movement begins. The settings window has them on SolidWorks' page.
+
+What it does differently, on purpose:
+
+- **Moving parts** is in the settings window, and can be switched by a key or menu item (command `RustMouse_MoveParts`). A part in a subassembly moves the whole subassembly; the stock add-in refuses it. If the selected part is fixed, fully constrained or not the only selection, the view moves. A part moves as far on the screen as the view would; the stock add-in does not take the view's scale into account.
+- Zooming and turning at once does not make the view drift (§4.1).
+- Commands `APP_n` go through `ISldWorks.RunCommand`, and the standard views through `ShowNamedView2`, instead of internal menu numbers.
+- The keys that save and recall views keep them until SolidWorks ends, not in the document, and show no box.
+- The centre of rotation is marked by a small window above the view, not drawn into it. In perspective it is not shown.
+- The search for the centre stops after 0.2 seconds. Components whose boxes the ray does not meet are not searched.
+- A point under the cursor is set as the centre by the command `RustMouse_CentreHere`; used beside the model, or with Fit, the centre is automatic again.
+
+What it leaves out: `KeepInView`, `MoveDrawingViews`, `ScaleConstant`, `StopPartDetach`, `MoreAccurate` and `DisableDynamicHighlight` (all but `ScaleConstant` off by default there), an axis of rotation (§4.2), the held zoom keys (0x2A–0x31, which our server never sends), its own menu and toolbar in SolidWorks (RustMouse's settings window and radial menus do that), and the list of commands for the driver (our server has its own list).

@@ -15,3 +15,5 @@ for dll in siappdll spwini TDxNavLib TDxInput; do
   cp "$x64/$dll.dll" "$to/x64/"
   cp "$x86/$dll.dll" "$to/x86/"
 done
+# SolidWorks only exists for 64 bits.
+cp "$x64/RustMouseSW.dll" "$to/x64/"

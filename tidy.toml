@@ -26,7 +26,8 @@ all_users = true
 # Applications load these by name.
 system32 = ["x64/siappdll.dll", "x64/spwini.dll", "x64/TDxNavLib.dll"]
 syswow64 = ["x86/siappdll.dll", "x86/spwini.dll", "x86/TDxNavLib.dll"]
-register = ["x64/TDxInput.dll", "x86/TDxInput.dll"]
+# The last one is our add-in for SolidWorks, which finds it by the registry.
+register = ["x64/TDxInput.dll", "x86/TDxInput.dll", "x64/RustMouseSW.dll"]
 quit = ["3DxService.exe"]
 # Takes its certificate out of the user's trusted ones, and its start with
 # Windows out of the registry.

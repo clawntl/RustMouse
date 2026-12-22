@@ -9,6 +9,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use rustmouse_hid::VirtualKey;
+pub use rustmouse_options::{SolidWorks, path};
 use serde::{Deserialize, Serialize};
 
 use crate::profile::{self, Action, Click, Menu, Motion, Profile};
@@ -37,6 +38,9 @@ pub struct Settings {
     /// Also of the window.
     #[serde(skip_serializing_if = "is_default")]
     pub updates: Updates,
+    /// Of our add-in in SolidWorks, which reads them itself.
+    #[serde(skip_serializing_if = "is_default")]
+    pub solidworks: SolidWorks,
 }
 
 fn is_default<T: Default + PartialEq>(value: &T) -> bool {
@@ -343,12 +347,6 @@ pub fn app_name(exe: &str, app: &str) -> String {
         Some(p) => p.title.into(),
         None => exe.to_ascii_lowercase(),
     }
-}
-
-/// `%APPDATA%\RustMouse\settings.json`.
-pub fn path() -> Option<PathBuf> {
-    let folder = tidy_store::Folders::new("RustMouse").settings()?;
-    Some(folder.join("settings.json"))
 }
 
 impl Settings {

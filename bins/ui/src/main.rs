@@ -15,7 +15,7 @@
 //!
 //! `--screenshot <file.png>` draws the window into a picture and exits
 //! ([`tidy_app::Shot`]), after any `--click <x>,<y>`. `--page <page>
-//! [bank|speed] [key] [item]`, as the last option, opens that page; `item`
+//! [bank|speed|options] [key] [item]`, as the last option, opens that page; `item`
 //! opens the key's menu.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]

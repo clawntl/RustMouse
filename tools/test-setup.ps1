@@ -88,6 +88,15 @@ foreach ($bits in 'System32', 'SysWOW64') {
     & "$env:windir\$bits\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command $device
     Assert "a program in $bits can use TDxInput" ($LASTEXITCODE -eq 0)
 }
+$addin = '{1B514D2C-5C78-4873-A30B-3D05EB48E1E3}'
+$addins = "HKLM:\SOFTWARE\SolidWorks\AddIns\$addin"
+$startup = "HKCU:\SOFTWARE\SolidWorks\AddInsStartup\$addin"
+Assert 'SolidWorks finds our add-in' ((Get-ItemProperty $addins).Title -eq 'RustMouse')
+Assert 'and starts it' ((Get-Item $startup).GetValue('') -eq 1)
+# In another program, which would keep the file from being deleted.
+$make = "[Activator]::CreateInstance([Type]::GetTypeFromCLSID('$addin')) | Out-Null; if (-not `$?) { exit 1 }"
+& "$env:windir\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command $make
+Assert 'it can be made' ($LASTEXITCODE -eq 0)
 # TDxInput has started the server.
 Start-Process "$folder\3DxService.exe" '--quit' -WindowStyle Hidden
 foreach ($i in 1..80) { if (-not (Get-Process 3DxService -ErrorAction SilentlyContinue)) { break }; Start-Sleep -Milliseconds 250 }
@@ -116,6 +125,7 @@ foreach ($bits in 'System32', 'SysWOW64') {
     }
 }
 Assert 'TDxInput is not registered' (-not (Test-Path $inUse))
+Assert 'nothing is left for SolidWorks' (-not (Test-Path 'HKLM:\SOFTWARE\SolidWorks') -and -not (Test-Path 'HKCU:\SOFTWARE\SolidWorks'))
 Assert 'the registry keys are gone' (-not (Test-Path 'HKLM:\SOFTWARE\3Dconnexion') -and -not (Test-Path 'HKLM:\SOFTWARE\WOW6432Node\3Dconnexion'))
 Assert 'it no longer starts with Windows' (-not (Get-Start))
 Assert 'the settings are gone' (-not (Test-Path "$env:APPDATA\RustMouse"))

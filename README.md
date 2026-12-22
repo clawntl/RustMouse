@@ -2,7 +2,7 @@
 
 An open-source replacement, written in Rust, for the 3Dconnexion 3DxWare driver on Windows. It runs SpaceMouse devices without any of 3Dconnexion's software.
 
-> **Status: works, but not released yet.** There is no download. The SolidWorks add-in is still missing, and the installer has not been tried on a computer with the real 3DxWare. See [what is left](docs/PLAN.md#5-what-is-left).
+> **Status: works, but not released yet.** There is no download. Our SolidWorks add-in is written but not yet tried in SolidWorks, and the installer has not been tried on a computer with the real 3DxWare. See [what is left](docs/PLAN.md#5-what-is-left).
 
 ## What works
 
@@ -10,7 +10,7 @@ Tested by hand with a SpaceMouse Pro, before RustMouse became one background pro
 
 | Application | Works through |
 |---|---|
-| SolidWorks | Magellan window messages. Tested with 3Dconnexion's own add-in installed; ours is not written yet |
+| SolidWorks | Magellan window messages. Tested with 3Dconnexion's own add-in installed. Ours, which also moves parts in assemblies, is written but not yet tried in SolidWorks |
 | Fusion | `siappdll.dll` |
 | KiCad | `TDxNavLib.dll` |
 | Onshape, in a browser | the browser bridge, once it is set up in the settings window |
@@ -62,7 +62,7 @@ This makes the background program, `rmservice.exe` (installed as `3DxService.exe
 | `bins/nlserver` | the browser bridge, a library that runs inside `rmservice` |
 | `bins/remove3dx` | removes 3DxWare; without options it only lists what it finds |
 | `crates` | shared libraries: protocols, device reports, navigation, radial menus |
-| `addins` | the SolidWorks add-in (not started) |
+| `addins` | the SolidWorks add-in |
 | `docs` | [plan](docs/PLAN.md), [findings](docs/FINDINGS.md) and [specifications](docs/spec/README.md) |
 | `tools` | recording and comparing with the original driver, and making the installer |
 

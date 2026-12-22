@@ -39,6 +39,8 @@ enum Page {
 enum Tab {
     Buttons,
     Speed,
+    /// Of our own add-in in the application.
+    Options,
 }
 
 /// The parts of the page for RustMouse itself.
@@ -188,10 +190,10 @@ impl Window {
             Some(app) => window.open(Page::App(app.into())),
         }
         if let Some(bank) = args.next() {
-            if bank == "speed" {
-                window.tab = Tab::Speed;
-            } else {
-                window.bank = bank;
+            match bank.as_str() {
+                "speed" => window.tab = Tab::Speed,
+                "options" => window.tab = Tab::Options,
+                _ => window.bank = bank,
             }
         }
         if let Some(key) = args.next() {
@@ -540,7 +542,8 @@ impl Window {
             .value
             .apps
             .get(app)
-            .is_some_and(|a| *a != Default::default());
+            .is_some_and(|a| *a != Default::default())
+            || app == SOLIDWORKS && self.store.value.solidworks != Default::default();
         let own = profile.is_none() && !app.is_empty();
         let title = title_of(&self.store.value, app);
         let hint = match app {
@@ -552,6 +555,9 @@ impl Window {
                 "In SolidCraft, turn on \"Navigate with a device app on this computer\" under \
                  Preferences, Input, 3D mouse. Until then only buttons 1 to 4 work from here."
             }
+            SOLIDWORKS if self.tab == Tab::Options => {
+                "For RustMouse's add-in in SolidWorks, from the next movement on."
+            }
             app if own => app,
             _ => "",
         };
@@ -561,6 +567,9 @@ impl Window {
         });
         if reset {
             self.store.value.apps.remove(app);
+            if app == SOLIDWORKS {
+                self.store.value.solidworks = Default::default();
+            }
             self.editor = Editor::default();
             if own {
                 self.open(Page::General);
@@ -569,7 +578,10 @@ impl Window {
         }
         ui.horizontal(|ui| {
             if !app.is_empty() && !profile.is_some_and(|p| p.reads_device) {
-                let tabs = [(Tab::Buttons, "Buttons and menus"), (Tab::Speed, "Speed")];
+                let mut tabs = vec![(Tab::Buttons, "Buttons and menus"), (Tab::Speed, "Speed")];
+                if app == SOLIDWORKS {
+                    tabs.push((Tab::Options, "Options"));
+                }
                 tidy_ui::segments(ui, &mut self.tab, &tabs);
                 ui.add_space(8.0);
             }
@@ -590,6 +602,11 @@ impl Window {
         match self.tab {
             Tab::Buttons => self.buttons(ui, app, profile),
             Tab::Speed => self.speed(ui, app),
+            Tab::Options => {
+                tidy_ui::appear(ui, "card", "options", |ui| {
+                    solidworks(ui, &mut self.store.value.solidworks);
+                });
+            }
         }
     }
 
@@ -987,6 +1004,68 @@ fn profile_of(page: &Page) -> Option<&'static Profile> {
         Page::General | Page::Settings => None,
         Page::App(app) => profile_named(app),
     }
+}
+
+/// Its page has options for our add-in.
+const SOLIDWORKS: &str = "SolidWorks";
+
+fn solidworks(ui: &mut Ui, options: &mut settings::SolidWorks) {
+    let row = |ui: &mut Ui, name: &str, hint: &str, on: &mut bool| {
+        tidy_ui::row(ui, name, hint, |ui| tidy_ui::switch(ui, name, on));
+    };
+    tidy_ui::card(ui, Some("Assemblies"), |ui| {
+        let hint = "The part you have selected moves instead of the view, if it is free to";
+        row(ui, "Move the selected part", hint, &mut options.move_parts);
+        let hint = "Otherwise only sideways and up and down";
+        row(
+            ui,
+            "Move parts into the depth",
+            hint,
+            &mut options.parts_depth,
+        );
+        let hint = "Slow in large assemblies";
+        row(ui, "Stop at other parts", hint, &mut options.collisions);
+        if options.collisions {
+            row(ui, "Sound at a collision", "", &mut options.collision_sound);
+        }
+        let hint = "SolidWorks' SmartMates, for parts you move";
+        row(
+            ui,
+            "Mate parts automatically",
+            hint,
+            &mut options.smart_mates,
+        );
+    });
+    tidy_ui::card(ui, Some("View"), |ui| {
+        let hint = "What is in the middle of the window. Otherwise the middle of the model";
+        row(
+            ui,
+            "Automatic centre of rotation",
+            hint,
+            &mut options.auto_centre,
+        );
+        let hint = "While the view turns";
+        row(
+            ui,
+            "Show the centre of rotation",
+            hint,
+            &mut options.show_centre,
+        );
+        let hint = "Such as the feature tree, instead of moving the view";
+        row(
+            ui,
+            "Scroll the list under the cursor",
+            hint,
+            &mut options.scroll_trees,
+        );
+        let hint = "Lift the cap to zoom, push it forward or back to move up and down";
+        row(
+            ui,
+            "Swap zoom and up/down in drawings",
+            hint,
+            &mut options.swap_drawing,
+        );
+    });
 }
 
 /// The page of all applications without one.
@@ -1394,6 +1473,12 @@ mod tests {
         assert!(own.dominant && own.reversed[0] && !s.speed.dominant);
         t.click("Remove");
         assert!(Settings::load(&path).unwrap().apps.is_empty());
+        t.click("SolidWorks");
+        t.click("Options");
+        t.click("Move the selected part");
+        assert!(Settings::load(&path).unwrap().solidworks.move_parts);
+        t.click("Reset all");
+        assert!(!Settings::load(&path).unwrap().solidworks.move_parts);
         t.click("Settings");
         t.click("Light");
         t.click("Off");

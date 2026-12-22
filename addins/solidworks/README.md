@@ -1,3 +1,13 @@
-# solidworks add-in
+# SolidWorks add-in
 
-Not written yet (phase 11). What it has to do is in docs/spec/solidworks.md. See docs/PLAN.md section 2.3 for the host extension mechanism and language constraints.
+`RustMouseSW.dll`: moves views, drawings and, if the user wants, the selected part of an assembly with the 3D mouse, and runs the commands of its keys and menus. What 3Dconnexion's add-in does, and how this one differs, is in [docs/spec/solidworks.md](../../docs/spec/solidworks.md).
+
+**Not yet tried in SolidWorks.** `tests/movements.rs` compares its arithmetic with movements recorded in SolidWorks; `tests/session.rs` runs the DLL in a stand-in for SolidWorks.
+
+- `math.rs`: how a movement changes a view or a part. No Windows in it.
+- `object.rs`, `model.rs`: SolidWorks' objects, by the names of their members.
+- `addin.rs`: the device's events, and what they do.
+- `marker.rs`: the mark at the centre of rotation.
+- `com.rs`: the COM class and its registration.
+
+The installer registers it (`DllRegisterServer`): the class, `HKLM\SOFTWARE\SolidWorks\AddIns`, and for the user `HKCU\SOFTWARE\SolidWorks\AddInsStartup`. That needs an administrator. Nothing of SolidWorks is changed. Do not do it on the owner's computer without asking.
