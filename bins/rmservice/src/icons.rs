@@ -68,6 +68,27 @@ pub fn preview(app: Option<&Profile>, items: &[(String, Option<Action>)]) -> Vec
 /// squared pixels, RGBA, not premultiplied.
 pub fn application(name: &str, size: u32) -> Option<Vec<u8>> {
     let path = installed(name).or_else(|| registered(name))?;
+    let own = (name == "SolidWorks").then(|| yearless(&path, size));
+    own.flatten().or_else(|| of_file(&path, 0, size))
+}
+
+/// SolidWorks' icon without the year that its program's has: that of its
+/// shortcut in the 3DEXPERIENCE edition, or else of its exit program. Seen in
+/// R2027x.
+fn yearless(exe: &Path, size: u32) -> Option<Vec<u8>> {
+    let folder = exe.parent()?;
+    let shortcut = r"win_b64\resources\graphic\icons\SWXCSWK_AP_Shortcut.ico";
+    let shortcut = folder.parent()?.join(shortcut);
+    of_file(&shortcut, 0, size).or_else(|| {
+        let mut languages = std::fs::read_dir(folder.join("lang")).ok()?.flatten();
+        // By its resource ID.
+        languages.find_map(|l| of_file(&l.path().join("sldexitappresu.dll"), -128, size))
+    })
+}
+
+/// An icon of a program, a library or an icon file, by its index or its
+/// negative resource ID: `size` squared pixels, RGBA, not premultiplied.
+pub fn of_file(path: &Path, index: i32, size: u32) -> Option<Vec<u8>> {
     let path = wide(path.to_str()?);
     // The function reads exactly this many characters.
     let mut file = [0; 260];
@@ -77,7 +98,7 @@ pub fn application(name: &str, size: u32) -> Option<Vec<u8>> {
     // SAFETY: `file` ends with a zero, and one icon is asked for and written.
     let count = unsafe {
         let id = std::ptr::null_mut();
-        PrivateExtractIconsW(file.as_ptr(), 0, side, side, &mut icon, id, 1, 0)
+        PrivateExtractIconsW(file.as_ptr(), index, side, side, &mut icon, id, 1, 0)
     };
     if count != 1 || icon.is_null() {
         return None;

@@ -1029,7 +1029,7 @@ impl Service {
         let p = &mut self.platform;
         let mut settings = SettingsFile::new(self.options.settings.clone());
         if let Some(s) = settings.changed() {
-            self.server.set_settings(s);
+            self.server.set_settings(s, p);
         }
         let (mut last_sweep, mut last_client, mut calls) = (0, 0, 0);
         tracing::info!("server running");
@@ -1092,7 +1092,7 @@ impl Service {
             if now >= last_sweep + SWEEP {
                 last_sweep = now;
                 if let Some(s) = settings.changed() {
-                    self.server.set_settings(s);
+                    self.server.set_settings(s, p);
                 }
                 let dead = p.dead_links();
                 self.server.clients_died(&dead, now, p);

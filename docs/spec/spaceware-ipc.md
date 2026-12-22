@@ -273,7 +273,7 @@ What rmservice does (`bins/rmservice/src/server.rs`):
 - Listener (6) and PostFilterListener (4) get a copy of the focus's motion (paced like the focus's, each with its own filters and scales) and buttons; while a filter is in the way, PostFilterListeners get what it hands back instead.
 - a Filter (5) gets the focus's motion and button events instead of the focus; the newest filter wins. Until it answers with 0x8B the next events wait (newer motion replaces waiting motion). A nonzero response sends the returned event to the focus, zero drops it. A filter that closes or removes type 5 lets what it held through unchanged. Sync events (queries, filter states) are not filtered.
 - 0x88 opens a second event map on the grabber's window. The new handle's grabs apply only while the grabber (pid −1) or a connection of that process is the focus, and then they beat the focus's own.
-- SiSetLEDs writes report `{4, mask != 0}` when the state changes, and `{4, 1}` again when that client closes. PID 0xC63C gets nothing.
+- SiSetLEDs writes report `{4, mask != 0}` when the state changes, and `{4, 1}` again when that client closes. PID 0xC63C gets nothing. The user's setting (`light` in `settings.json`: on or off) counts more than the clients'.
 - banks: the chain is the banks the client created, in order (profiles come in Phase 7). Next and previous wrap around; from a bank outside the chain they go to the first or last. Deleting the current bank empties it. 0x2E stores the group and sets the bank.
 - LED and LCD intensity are kept per server, starting at 1.0 [inferred default].
 

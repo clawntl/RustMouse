@@ -620,6 +620,27 @@ fn leds() {
     assert_eq!(p.reports[4..], [[4, 0]]);
 }
 
+/// The user's choice counts more than the applications'.
+#[test]
+fn the_light_as_the_user_wants() {
+    let (mut s, mut p) = (server(), Fake::new("a.exe"));
+    let light = |to: &str| serde_json::from_str(&format!(r#"{{"light":"{to}"}}"#)).unwrap();
+    let a = open(&mut s, &mut p, 1000);
+    s.set_settings(light("off"), &mut p);
+    call(&mut s, &mut p, Command::SetLeds, a, &[1], 1100);
+    assert_eq!(p.reports, [[4, 0]]);
+    s.set_settings(light("on"), &mut p);
+    call(&mut s, &mut p, Command::SetLeds, a, &[0], 1200);
+    assert_eq!(p.reports[1..], [[4, 1]]);
+    // What the application wanted last counts again.
+    s.set_settings(Default::default(), &mut p);
+    assert_eq!(p.reports[2..], [[4, 0]]);
+    s.set_settings(light("off"), &mut p);
+    s.device_removed("test", 1300, &mut p);
+    s.device_added(spacemouse_pro(), &mut p);
+    assert_eq!(p.reports[3..], [[4, 0]]);
+}
+
 #[test]
 fn focus_loss_ends_motion_and_buttons() {
     let (mut s, mut p) = (server(), Fake::new("a.exe"));
@@ -892,18 +913,18 @@ fn user_settings() {
         },
         "notepad.exe": {"buttons": {"": {"Esc": "nothing"}}}
     }}"#;
-    s.set_settings(serde_json::from_str(settings).unwrap());
+    s.set_settings(serde_json::from_str(settings).unwrap(), &mut p);
     p.magellan.clear();
     s.motion([10, 0, 0, 50, 0, 0], 1100, &mut p);
     let moved = p.magellan.clone();
     // The same as twice the movement without the turn.
-    s.set_settings(Default::default());
+    s.set_settings(Default::default(), &mut p);
     s.motion([0; 6], 1200, &mut p);
     p.magellan.clear();
     s.motion([20, 0, 0, 0, 0, 0], 1300, &mut p);
     assert_eq!(moved, p.magellan);
     s.motion([0; 6], 1400, &mut p);
-    s.set_settings(serde_json::from_str(settings).unwrap());
+    s.set_settings(serde_json::from_str(settings).unwrap(), &mut p);
     p.magellan.clear();
 
     let press = |s: &mut Server, p: &mut Fake, key| {

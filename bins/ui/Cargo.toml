@@ -25,7 +25,16 @@ resvg = { version = "0.50.0", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tidy-ui = { git = "https://github.com/clawntl/tidy-ui" }
-windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+tidy-update-ui = { git = "https://github.com/clawntl/tidy-ui" }
+windows-sys = { version = "0.101.0", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Threading",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }
 
 [target."cfg(windows)".dev-dependencies]
 egui_kittest = "0.38.1"

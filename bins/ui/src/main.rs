@@ -10,7 +10,8 @@
 //!
 //! `--settings <file>` works on another file, `--device <model>` shows another
 //! device than the connected one, and `--look <light|dark>` is for this once.
-//! In debug builds, `--picture <file.bmp> <page> [bank|speed] [key] [item]
+//! In debug builds, `--releases <address>` looks for updates at a server of
+//! one's own instead of GitHub, and `--picture <file.bmp> <page> [bank|speed] [key] [item]
 //! [x,y]...` draws a page into a picture and exits; `item` opens the key's
 //! menu, and the points are clicked.
 
@@ -38,6 +39,7 @@ fn main() -> eframe::Result {
     let mut picture = None;
     let mut device = None;
     let mut look = None;
+    let mut releases = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--settings" => path = args.next().map(Into::into),
@@ -49,6 +51,7 @@ fn main() -> eframe::Result {
                     _ => None,
                 }
             }
+            "--releases" if cfg!(debug_assertions) => releases = args.next(),
             "--picture" if cfg!(debug_assertions) => picture = Some(args.by_ref().collect()),
             _ => eprintln!("rustmouse-settings: unknown option {arg}"),
         }
@@ -73,15 +76,30 @@ fn main() -> eframe::Result {
         viewport,
         ..Default::default()
     };
-    eframe::run_native(
+    let live = picture.is_none();
+    let restart = app::Restart::default();
+    let left = restart.clone();
+    let result = eframe::run_native(
         "rustmouse-settings",
         options,
         Box::new(move |cc| {
             let window = app::Window::new(&cc.egui_ctx, path, picture);
             let device = device.or_else(device::connected);
-            Ok(Box::new(window.with_device(device).with_look(look)))
+            let window = window.with_device(device).with_look(look);
+            let window = window.with_releases_at(&cc.egui_ctx, releases);
+            Ok(Box::new(match live {
+                true => window.live(left),
+                false => window,
+            }))
         }),
-    )
+    );
+    // Only now, or the new one would find this window and stop.
+    if let Some(updates) = restart.take()
+        && let Err(e) = updates.restart()
+    {
+        eprintln!("rustmouse-settings: {e}");
+    }
+    result
 }
 
 #[cfg(not(windows))]

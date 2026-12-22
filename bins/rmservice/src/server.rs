@@ -23,7 +23,7 @@ use rustmouse_spw_proto::sync::{Opcode, SyncPacket, SyncReply, item, server_hash
 use rustmouse_spw_proto::{Command, DecodeError, HandleWidth, OpenTarget, Reader, Writer};
 
 use crate::profile::{self, Action, KeyStroke, Menu, Profile};
-use crate::settings::{self, Settings};
+use crate::settings::{self, Light, Settings};
 
 /// Motion events are at least this far apart (stock: about 16 ms).
 const MOTION_INTERVAL: u64 = 16;
@@ -76,7 +76,7 @@ const FILTER_HEADER: usize = 20;
 /// it on (HIDDev.dll 10.8.26171.3006 `UdDevSetLEDs` and `0x180033ab0`,
 /// SHA-256 `d7b4c561…8c58`). PID 0xC63C takes colour commands instead,
 /// which are not decoded.
-fn led_report(pid: u16, on: bool) -> Option<[u8; 2]> {
+pub fn led_report(pid: u16, on: bool) -> Option<[u8; 2]> {
     (pid != 0xC63C).then_some([4, u8::from(on)])
 }
 
@@ -426,8 +426,11 @@ pub struct Server {
     grab_seq: u64,
     /// LED state last written to the device.
     led_on: bool,
-    /// Connection whose SiSetLEDs is in effect.
+    /// Connection whose SiSetLEDs is in effect, and whether it wants light.
     led_owner: Option<u64>,
+    led_wanted: bool,
+    /// What the user wants, which counts more.
+    light: Light,
     /// SiSync LED and LCD backlight intensity, device-wide.
     led_intensity: f32,
     lcd_intensity: f32,
@@ -472,6 +475,8 @@ impl Server {
             grab_seq: 0,
             led_on: true,
             led_owner: None,
+            led_wanted: true,
+            light: Light::default(),
             led_intensity: 1.0,
             lcd_intensity: 1.0,
             queries: Vec::new(),
@@ -490,8 +495,10 @@ impl Server {
     }
 
     /// Takes over the user's settings.
-    pub fn set_settings(&mut self, settings: Settings) {
+    pub fn set_settings(&mut self, settings: Settings, p: &mut impl Platform) {
+        self.light = settings.light;
         self.settings.update(settings);
+        self.show_led(p);
     }
 
     /// The deflection as a connection gets it.
@@ -629,7 +636,8 @@ impl Server {
                 let mask = args.u32()?;
                 if known.is_some() {
                     self.led_owner = known;
-                    self.set_led(mask != 0, p);
+                    self.led_wanted = mask != 0;
+                    self.show_led(p);
                 }
                 None
             }
@@ -934,7 +942,8 @@ impl Server {
         p.close_link(c.map_num);
         if self.led_owner == Some(handle) {
             self.led_owner = None;
-            self.set_led(true, p);
+            self.led_wanted = true;
+            self.show_led(p);
         }
         self.refocus(now, p);
     }
@@ -1152,7 +1161,13 @@ impl Server {
         }
     }
 
-    fn set_led(&mut self, on: bool, p: &mut impl Platform) {
+    /// Switches the light if it is not as it should be.
+    fn show_led(&mut self, p: &mut impl Platform) {
+        let on = match self.light {
+            Light::Applications => self.led_wanted,
+            Light::On => true,
+            Light::Off => false,
+        };
         if self.led_on == on {
             return;
         }
@@ -1548,10 +1563,9 @@ impl Server {
         self.device = device;
         self.connected = true;
         // A newly plugged device shows its LED; repeat what a client set.
-        self.led_on = true;
-        if self.led_owner.is_some() {
-            self.set_led(false, p);
-        }
+        // A user who wants it on gets it in any case.
+        self.led_on = self.light != Light::On;
+        self.show_led(p);
     }
 
     /// The device with this path went away: everything returns to rest.

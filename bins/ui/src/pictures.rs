@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
+use std::path::Path;
 
 use eframe::egui::{
     self, Color32, ColorImage, Context, Pos2, Rect, Shape, Stroke, TextureHandle, Ui, pos2, vec2,
@@ -35,18 +36,33 @@ fn pixels(ctx: &Context) -> u32 {
 }
 
 impl Pictures {
-    /// Of an application in the list.
-    pub fn app(&mut self, ctx: &Context, name: &str) -> Icon {
-        match name {
+    /// Of an application in the list, whose program may be known.
+    pub fn app(&mut self, ctx: &Context, name: &str, path: Option<&Path>) -> Icon {
+        let dark = Theme::of(ctx).dark;
+        let id = match name {
             "" => return Glyph::Window.into(),
-            // It runs in the browser.
-            "Onshape" => return Glyph::Globe.into(),
-            _ => {}
-        }
-        let found = self.apps.entry(name.into()).or_insert_with(|| {
+            // It runs in the browser: no program to read an icon from. The
+            // drawing has another grey on a dark background.
+            "Onshape" => format!("{name} {dark}"),
+            _ => name.into(),
+        };
+        let found = self.apps.entry(id).or_insert_with(|| {
             let size = pixels(ctx);
-            let rgba = icons::application(name, size)?;
-            let image = ColorImage::from_rgba_unmultiplied([size as usize; 2], &rgba);
+            let square = [size as usize; 2];
+            let image = if name == "Onshape" {
+                let file = include_bytes!("onshape.svg");
+                let mut bgra = rustmouse_radial::draw_icon(file, size, dark)?;
+                for p in bgra.as_chunks_mut::<4>().0 {
+                    p.swap(0, 2);
+                }
+                ColorImage::from_rgba_premultiplied(square, &bgra)
+            } else {
+                let of_file = |p| icons::of_file(p, 0, size);
+                let rgba = path
+                    .and_then(of_file)
+                    .or_else(|| icons::application(name, size))?;
+                ColorImage::from_rgba_unmultiplied(square, &rgba)
+            };
             Some(ctx.load_texture(name, image, egui::TextureOptions::LINEAR))
         });
         let image = found.as_ref().map(|t| Icon::Image(t.id()));

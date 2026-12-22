@@ -25,9 +25,49 @@ pub struct Settings {
     pub speed: Speed,
     /// By [`app_name`].
     pub apps: BTreeMap<String, App>,
+    /// The light of the device.
+    #[serde(skip_serializing_if = "is_default")]
+    pub light: Light,
     /// Of the settings window. The server does not use it.
-    #[serde(skip_serializing_if = "Look::is_system")]
+    #[serde(skip_serializing_if = "is_default")]
     pub look: Look,
+    /// Also of the window.
+    #[serde(skip_serializing_if = "is_default")]
+    pub updates: Updates,
+}
+
+fn is_default<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
+}
+
+/// Whether the device's light is on.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Light {
+    /// On, unless an application turns it off (SiSetLEDs).
+    #[default]
+    Applications,
+    On,
+    Off,
+}
+
+/// How the window looks for new versions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Updates {
+    /// Offer pre-releases as well.
+    pub preview: bool,
+    /// Look when the window opens.
+    pub automatic: bool,
+}
+
+impl Default for Updates {
+    fn default() -> Self {
+        Self {
+            preview: false,
+            automatic: true,
+        }
+    }
 }
 
 /// Dark or light.
@@ -39,12 +79,6 @@ pub enum Look {
     System,
     Light,
     Dark,
-}
-
-impl Look {
-    fn is_system(&self) -> bool {
-        *self == Self::System
-    }
 }
 
 /// How motion is changed on its way to applications.
@@ -111,6 +145,18 @@ pub struct App {
     /// By button bank, then by [`key_name`].
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub buttons: BTreeMap<String, BTreeMap<String, Does>>,
+    /// Of an application the user added.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub program: Option<Program>,
+}
+
+/// A program as the settings window shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Program {
+    /// For people.
+    pub name: String,
+    /// Where it was, for its icon.
+    pub path: PathBuf,
 }
 
 /// What a key or a menu item does, as text.

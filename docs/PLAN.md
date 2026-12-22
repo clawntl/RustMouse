@@ -112,7 +112,7 @@ Recorded traces become golden tests in `rustmouse-spw-proto`.
 | 9 | Magellan window messages + RPC endpoint in `rmservice` (no broker service) | yes | its callers work; nothing resident |
 | 10 | UI apps, actions, legacy-app helpers, our own profiles | yes | settings parity |
 | 11 | **Rust SolidWorks add-in** | yes | feature parity with the stock add-in with no 3DxWare installed |
-| 12 | Installer (MSI via cargo-wix): System32/SysWOW64 DLLs, COM registration, add-in registration, a way to start rmservice for apps that never launch it (Magellan apps, §8.1 of `docs/spec/magellan.md`); refuses if 3DxWare present; clean uninstall | – | fresh-VM install/uninstall test |
+| 12 | Installer (MSI via cargo-wix): System32/SysWOW64 DLLs, COM registration, add-in registration, a way to start rmservice for apps that never launch it (Magellan apps, §8.1 of `docs/spec/magellan.md`); refuses if 3DxWare present; clean uninstall. The MSI and its release on GitHub also feed the updater in the settings window (`tidy-update`: a public repository, tags like `v1.2.0`, a file like `rustmouse-1.2.0-windows-x64.msi`; `msiexec` does not start the window again by itself) | – | fresh-VM install/uninstall test |
 | 13 | Pairing, DFU (optional, low priority) | yes | per item; not needed for a complete RustMouse |
 
 Phases 1 and 2 are the critical path.
