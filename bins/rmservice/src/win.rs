@@ -52,6 +52,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::device::{Input, Monitor};
+use crate::icons;
 use crate::magellan;
 use crate::profile::KeyStroke;
 use crate::rpc::Endpoint;
@@ -342,6 +343,13 @@ impl WinPlatform {
 
 /// Executable base name of a process and a handle to wait on.
 fn process_info(pid: u32) -> (String, Option<Handle>) {
+    let (path, h) = process_path(pid);
+    let exe = path.rsplit('\\').next().unwrap_or_default().to_owned();
+    (exe, h)
+}
+
+/// Executable of a process, empty if unknown, and a handle to wait on.
+fn process_path(pid: u32) -> (String, Option<Handle>) {
     // SAFETY: plain call; failure returns null.
     let h = unsafe {
         OpenProcess(
@@ -362,8 +370,7 @@ fn process_info(pid: u32) -> (String, Option<Handle>) {
     } else {
         String::new()
     };
-    let exe = path.rsplit('\\').next().unwrap_or_default().to_owned();
-    (exe, Some(h))
+    (path, Some(h))
 }
 
 fn window_pid(hwnd: HWND) -> u32 {
@@ -551,12 +558,10 @@ impl Platform for WinPlatform {
 
     fn menu(&mut self, control: MenuControl) {
         match control {
-            MenuControl::Open(number, menu) => {
+            MenuControl::Open { number, menu, pid } => {
                 let sender = self.sender.clone();
-                let menu = rustmouse_radial::Menu {
-                    title: menu.title.into(),
-                    items: menu.items.iter().map(|i| i.0.into()).collect(),
-                };
+                let exe = process_path(pid).0;
+                let menu = move || icons::menu(menu, exe.as_ref(), pid);
                 let done = move |choice| sender.send(Input::Menu(number, choice));
                 self.open_menu.close();
                 self.open_menu = rustmouse_radial::open(menu, done);

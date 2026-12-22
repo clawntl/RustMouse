@@ -870,7 +870,7 @@ fn radial_menus() {
 
 fn number_of_last_open(p: &Fake) -> u32 {
     let open = |m: &MenuControl| match m {
-        MenuControl::Open(n, _) => Some(*n),
+        MenuControl::Open { number, .. } => Some(*number),
         MenuControl::Key(_) => None,
     };
     p.menus.iter().rev().find_map(open).unwrap()

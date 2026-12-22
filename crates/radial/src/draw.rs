@@ -7,8 +7,8 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 
 use windows::Win32::Foundation::RECT;
 use windows::Win32::Graphics::Direct2D::Common::{
-    D2D_SIZE_F, D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_FIGURE_BEGIN_FILLED,
-    D2D1_FIGURE_END_CLOSED, D2D1_GRADIENT_STOP, D2D1_PIXEL_FORMAT,
+    D2D_RECT_F, D2D_SIZE_F, D2D_SIZE_U, D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F,
+    D2D1_FIGURE_BEGIN_FILLED, D2D1_FIGURE_END_CLOSED, D2D1_GRADIENT_STOP, D2D1_PIXEL_FORMAT,
 };
 use windows::Win32::Graphics::Direct2D::*;
 use windows::Win32::Graphics::DirectWrite::*;
@@ -21,12 +21,18 @@ use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegG
 use windows::core::{Result, w};
 use windows_numerics::Vector2;
 
-use crate::{INNER, MARGIN, Menu, OUTER};
+use crate::{INNER, MARGIN, Menu, OUTER, icon};
 
 /// Half the space between two items.
 const GAP: f32 = 2.5;
+/// Height of the boxes texts are laid out in.
+const HEIGHT: f32 = 100.0;
 /// Rounding of the items' corners.
 const CORNER: f32 = 7.0;
+/// Width and height of an icon.
+const ICON: f32 = 34.0;
+/// Between an icon and its label.
+const SPACE: f32 = 4.0;
 
 /// 0xRRGGBB.
 type Rgb = u32;
@@ -80,13 +86,18 @@ impl Theme {
         theme
     }
 
-    /// Text that is readable on the accent colour.
-    fn on_accent(&self) -> Rgb {
-        if luminance(self.accent) > 0.6 {
-            0x101112
-        } else {
-            0xFFFFFF
-        }
+    fn is_dark(&self) -> bool {
+        luminance(self.item) < 0.5
+    }
+
+    /// The item under the pointer: a tint of the accent colour, so that text
+    /// and icons stay readable.
+    fn hover(&self) -> Rgb {
+        let (a, b) = (self.item.to_be_bytes(), self.accent.to_be_bytes());
+        u32::from_be_bytes([0, 1, 2, 3].map(|i| {
+            let (a, b) = (f32::from(a[i]), f32::from(b[i]));
+            (a + (b - a) * 0.24) as u8
+        }))
     }
 }
 
@@ -140,18 +151,31 @@ pub struct Canvas {
     write: IDWriteFactory,
     theme: Theme,
     menu: Menu,
+    /// The icons as premultiplied BGRA, and their size in pixels.
+    icons: Vec<Option<Vec<u8>>>,
+    icon_size: u32,
+    scale: f32,
 }
 
 impl Canvas {
     /// `scale` is pixels per unit at 96 dpi.
     pub fn new(menu: Menu, theme: Theme, scale: f32) -> Result<Self> {
         let size = (2.0 * (OUTER + MARGIN) * scale).ceil() as i32;
+        let icon_size = (ICON * scale).round() as u32;
+        let dark = theme.is_dark();
+        let icons = menu
+            .items
+            .iter()
+            .map(|i| icon::draw(i.icon.as_deref()?, icon_size, dark))
+            .collect();
         // SAFETY: plain creation calls; the objects are released in `drop`
         // or by their own types.
         unsafe {
             let factory: ID2D1Factory = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
             let target = factory.CreateDCRenderTarget(&D2D1_RENDER_TARGET_PROPERTIES {
-                r#type: D2D1_RENDER_TARGET_TYPE_DEFAULT,
+                // Starting the graphics card takes a third of a second; one small
+                // picture does not need it.
+                r#type: D2D1_RENDER_TARGET_TYPE_SOFTWARE,
                 pixelFormat: D2D1_PIXEL_FORMAT {
                     format: DXGI_FORMAT_B8G8R8A8_UNORM,
                     alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
@@ -196,6 +220,9 @@ impl Canvas {
                 write,
                 theme,
                 menu,
+                icons,
+                icon_size,
+                scale,
             })
         }
     }
@@ -242,15 +269,17 @@ impl Canvas {
                 None,
             )?;
             let (item, accent) = (brush(self.theme.item)?, brush(self.theme.accent)?);
-            let (text, on_accent) = (brush(self.theme.text)?, brush(self.theme.on_accent())?);
+            let (hovered, text) = (brush(self.theme.hover())?, brush(self.theme.text)?);
             let count = self.menu.items.len();
-            for (i, label) in self.menu.items.iter().enumerate() {
-                let (fill, ink) = if hover == Some(i) {
-                    (&accent, &on_accent)
-                } else {
-                    (&item, &text)
-                };
+            for (i, content) in self.menu.items.iter().enumerate() {
                 let shape = self.sector(middle, i, count)?;
+                let fill = if hover == Some(i) {
+                    // A rim: the same shape, a little larger.
+                    t.DrawGeometry(&shape, &accent, 2.0 * CORNER + 3.0, &rounded);
+                    &hovered
+                } else {
+                    &item
+                };
                 t.FillGeometry(&shape, fill, None);
                 // A thick outline with round joins makes round corners.
                 t.DrawGeometry(&shape, fill, 2.0 * CORNER, &rounded);
@@ -259,7 +288,7 @@ impl Canvas {
                     (INNER + OUTER) / 2.0 + 5.0,
                     TAU * i as f32 / count as f32,
                 );
-                self.label(label, at, item_width(count), 13.0, ink)?;
+                self.content(&content.label, self.icons[i].as_deref(), at, count, &text)?;
             }
             let hub = D2D1_ELLIPSE {
                 point: Vector2 {
@@ -272,7 +301,7 @@ impl Canvas {
             t.FillEllipse(&hub, &brush(self.theme.hub)?);
             let faint = brush(self.theme.faint)?;
             let (words, ink) = match hover.and_then(|i| self.menu.items.get(i)) {
-                Some(label) => (label, &text),
+                Some(item) => (&item.label, &text),
                 None => (&self.menu.title, &faint),
             };
             self.label(words, hub.point, 2.0 * INNER - 34.0, 13.5, ink)?;
@@ -365,6 +394,71 @@ impl Canvas {
         }
     }
 
+    /// The icon and the label of an item, one above the other.
+    fn content(
+        &self,
+        label: &str,
+        icon: Option<&[u8]>,
+        at: Vector2,
+        count: usize,
+        ink: &ID2D1SolidColorBrush,
+    ) -> Result<()> {
+        let width = item_width(count);
+        let Some(pixels) = icon else {
+            return self.label(label, at, width, 13.0, ink);
+        };
+        let text = self.layout(label, width, 12.0)?;
+        let mut metrics = DWRITE_TEXT_METRICS::default();
+        // SAFETY: `metrics` is writable.
+        unsafe { text.GetMetrics(&mut metrics)? };
+        let top = at.y - (ICON + SPACE + metrics.height) / 2.0;
+        // On whole pixels, so that it stays sharp.
+        let whole = |v: f32| (v * self.scale).round() / self.scale;
+        let side = self.icon_size as f32 / self.scale;
+        let (left, upper) = (whole(at.x - side / 2.0), whole(top));
+        let place = D2D_RECT_F {
+            left,
+            top: upper,
+            right: left + side,
+            bottom: upper + side,
+        };
+        let size = D2D_SIZE_U {
+            width: self.icon_size,
+            height: self.icon_size,
+        };
+        let properties = D2D1_BITMAP_PROPERTIES {
+            pixelFormat: D2D1_PIXEL_FORMAT {
+                format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
+            },
+            dpiX: 96.0,
+            dpiY: 96.0,
+        };
+        let middle = Vector2 {
+            x: at.x,
+            y: top + ICON + SPACE + metrics.height / 2.0,
+        };
+        // SAFETY: `pixels` has `icon_size` rows of `icon_size` 4-byte
+        // pixels, and Direct2D copies them.
+        unsafe {
+            let bitmap = self.target.CreateBitmap(
+                size,
+                Some(pixels.as_ptr().cast()),
+                4 * self.icon_size,
+                &properties,
+            )?;
+            self.target.DrawBitmap(
+                &bitmap,
+                Some(&place),
+                1.0,
+                D2D1_BITMAP_INTERPOLATION_MODE_LINEAR,
+                None,
+            );
+        }
+        self.text(&text, middle, width, ink);
+        Ok(())
+    }
+
     /// Text centred on a point, wrapped to `width`, smaller if a word would
     /// not fit.
     fn label(
@@ -375,12 +469,37 @@ impl Canvas {
         size: f32,
         ink: &ID2D1SolidColorBrush,
     ) -> Result<()> {
-        const HEIGHT: f32 = 100.0;
+        self.text(&self.layout(text, width, size)?, at, width, ink);
+        Ok(())
+    }
+
+    /// Draws a layout of this width with its middle at a point.
+    fn text(
+        &self,
+        layout: &IDWriteTextLayout,
+        at: Vector2,
+        width: f32,
+        ink: &ID2D1SolidColorBrush,
+    ) {
+        let origin = Vector2 {
+            x: at.x - width / 2.0,
+            y: at.y - HEIGHT / 2.0,
+        };
+        // SAFETY: called between BeginDraw and EndDraw, with objects of this
+        // target.
+        unsafe {
+            self.target
+                .DrawTextLayout(origin, layout, ink, D2D1_DRAW_TEXT_OPTIONS_NONE);
+        }
+    }
+
+    /// Text in the middle of a box `width` wide and [`HEIGHT`] high.
+    fn layout(&self, text: &str, width: f32, size: f32) -> Result<IDWriteTextLayout> {
         let text: Vec<u16> = text.encode_utf16().collect();
         let mut size = size;
         // SAFETY: NUL-terminated names; the layout copies the text.
         unsafe {
-            let layout = loop {
+            loop {
                 let format = self.write.CreateTextFormat(
                     w!("Segoe UI"),
                     None,
@@ -394,18 +513,11 @@ impl Canvas {
                 format.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER)?;
                 let layout = self.write.CreateTextLayout(&text, &format, width, HEIGHT)?;
                 if size <= 9.0 || layout.DetermineMinWidth()? <= width {
-                    break layout;
+                    return Ok(layout);
                 }
                 size -= 0.5;
-            };
-            let origin = Vector2 {
-                x: at.x - width / 2.0,
-                y: at.y - HEIGHT / 2.0,
-            };
-            self.target
-                .DrawTextLayout(origin, &layout, ink, D2D1_DRAW_TEXT_OPTIONS_NONE);
+            }
         }
-        Ok(())
     }
 }
 

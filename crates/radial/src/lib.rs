@@ -16,6 +16,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 
 #[cfg(windows)]
 mod draw;
+pub mod icon;
 #[cfg(windows)]
 mod win;
 
@@ -38,7 +39,15 @@ pub const REACH: f32 = OUTER * 1.7;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Menu {
     pub title: String,
-    pub items: Vec<String>,
+    pub items: Vec<Item>,
+}
+
+/// One item of a menu.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Item {
+    pub label: String,
+    /// An SVG or PNG file, made for a light background.
+    pub icon: Option<Vec<u8>>,
 }
 
 /// The item of `count` in the direction (`x` right, `y` down) from the

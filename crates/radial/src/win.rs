@@ -36,15 +36,19 @@ const FADE: Duration = Duration::from_millis(90);
 /// How often the pointer is looked at.
 const FRAME: u32 = 10;
 
-/// Shows `menu` at the mouse pointer. `done` gets the chosen item, or `None`,
-/// on the menu's thread once the menu is gone.
-pub fn open(menu: Menu, done: impl FnOnce(Option<usize>) + Send + 'static) -> Control {
+/// Shows the menu that `menu` makes at the mouse pointer. `done` gets the chosen item, or `None`,
+/// on the menu's thread once the menu is gone. `menu` runs on that thread
+/// too, so it may read files.
+pub fn open(
+    menu: impl FnOnce() -> Menu + Send + 'static,
+    done: impl FnOnce(Option<usize>) + Send + 'static,
+) -> Control {
     let control = Control::default();
     let theirs = control.clone();
     std::thread::spawn(move || {
         // `done` has to run whatever happens, or the key stays with a menu
         // that is gone.
-        let choice = match catch_unwind(AssertUnwindSafe(|| run(menu, &theirs))) {
+        let choice = match catch_unwind(AssertUnwindSafe(|| run(menu(), &theirs))) {
             Ok(Ok(choice)) => choice,
             Ok(Err(e)) => {
                 tracing::error!(%e, "radial menu failed");

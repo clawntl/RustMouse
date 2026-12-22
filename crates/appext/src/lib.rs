@@ -284,6 +284,40 @@ fn base64(data: &[u8]) -> String {
     out
 }
 
+fn unbase64(text: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(text.len() / 4 * 3);
+    let (mut bits, mut count) = (0u32, 0);
+    for c in text.bytes().filter(|c| !c.is_ascii_whitespace()) {
+        let digit = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            b'=' => break,
+            _ => return None,
+        };
+        bits = bits << 6 | u32::from(digit);
+        count += 6;
+        if count >= 8 {
+            count -= 8;
+            out.push((bits >> count) as u8);
+        }
+    }
+    Some(out)
+}
+
+/// The image file of command `id` in the text of an images file, if the app
+/// gave its bytes.
+pub fn image_data(document: &str, id: &str) -> Option<Vec<u8>> {
+    let id = format!("<AppCmdID>{id}</AppCmdID>");
+    let image = &document[document.find(&id)? + id.len()..];
+    let image = &image[..image.find("</AppImage>")?];
+    let data = &image[image.find("<Data")?..];
+    let data = &data[data.find('>')? + 1..];
+    unbase64(&data[..data.find('<')?])
+}
+
 /// The images file.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Images(Vec<Image>);
@@ -394,6 +428,33 @@ mod tests {
             assert_eq!(base64(data.as_bytes()), text);
         }
         assert_eq!(base64(&[0xFB, 0xFF, 0xFE]), "+//+");
+        for data in [&b""[..], b"a", b"ab", b"abc", &[0xFB, 0xFF, 0xFE, 0]] {
+            assert_eq!(unbase64(&base64(data)).unwrap(), data);
+        }
+        assert_eq!(unbase64("a-b"), None);
+    }
+
+    #[test]
+    fn image_of_a_command() {
+        let image = |id: &str, source| Image {
+            id: id.into(),
+            source,
+        };
+        let data = |d: &[u8]| ImageSource::Data {
+            data: d.into(),
+            index: 0,
+        };
+        let mut images = Images::default();
+        images.merge(vec![
+            image("none", ImageSource::None),
+            image("line", data(b"<svg/>")),
+            image("line2", data(b"other")),
+        ]);
+        let file = images.document(&info()).to_file();
+        assert_eq!(image_data(&file, "line").unwrap(), b"<svg/>");
+        assert_eq!(image_data(&file, "line2").unwrap(), b"other");
+        assert_eq!(image_data(&file, "none"), None);
+        assert_eq!(image_data(&file, "lin"), None);
     }
 
     #[test]

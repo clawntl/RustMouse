@@ -123,8 +123,13 @@ pub trait Platform {
 /// What happens to the radial menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuControl {
-    /// Opens a menu under this number, instead of the one that is open.
-    Open(u32, &'static Menu),
+    /// Opens a menu under this number, instead of the one that is open, for
+    /// the process `pid`.
+    Open {
+        number: u32,
+        menu: &'static Menu,
+        pid: u32,
+    },
     /// The key that opened it went down again, or up.
     Key(bool),
 }
@@ -1435,7 +1440,9 @@ impl Server {
             key,
             handle,
         });
-        p.menu(MenuControl::Open(number, menu));
+        let pid = handle.and_then(|h| Some(self.conn(h)?.pid));
+        let pid = pid.unwrap_or(self.foreground);
+        p.menu(MenuControl::Open { number, menu, pid });
     }
 
     /// Menu `number` is gone; `choice` is the chosen item. The command goes

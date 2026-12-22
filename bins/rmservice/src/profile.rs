@@ -598,6 +598,21 @@ impl Profile {
     }
 }
 
+/// Every menu, with the first name of its application; the one for
+/// applications without a profile has none.
+pub fn menus() -> impl Iterator<Item = (&'static str, &'static Menu)> {
+    let keys = |p: &'static Profile| p.banks.iter().flat_map(|b| b.1).map(|k| (p.names[0], k.1));
+    let menu = |(app, action)| match action {
+        Open(menu) => Some((app, menu)),
+        _ => None,
+    };
+    PROFILES
+        .iter()
+        .flat_map(keys)
+        .filter_map(menu)
+        .chain([("", &EDIT)])
+}
+
 /// What `key` does in an application that is not connected.
 pub fn unconnected(exe: &str, key: VirtualKey) -> Option<Action> {
     match find(exe, "") {
