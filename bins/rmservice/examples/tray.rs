@@ -1,11 +1,27 @@
 //! Draws the panel of the tray icon into pictures, without showing it:
-//! `tray <folder>`.
+//! `tray <folder>`. With `tray --show <settings.json>` the icon is next to the
+//! clock until Quit, without a server.
 
 #[cfg(windows)]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    use rmservice::tray::{Content, WIDTH};
+    use rmservice::tray::{Chosen, Content, Tray, WIDTH};
 
     let folder = std::env::args().nth(1).ok_or("tray <folder>")?;
+    if folder == "--show" {
+        let (tell, hear) = std::sync::mpsc::channel();
+        let settings = std::env::args().nth(2).map(Into::into);
+        let mut tray = Tray::start(settings, move |c| {
+            let _ = tell.send(c);
+        })?;
+        tray.show_device(Some("SpaceMouse Pro"));
+        for chosen in hear {
+            println!("{chosen:?}");
+            if chosen == Chosen::Quit {
+                break;
+            }
+        }
+        return Ok(());
+    }
     let folder = std::path::Path::new(&folder);
     for (name, dark, device) in [
         ("tray-dark", true, Some("SpaceMouse Pro")),
