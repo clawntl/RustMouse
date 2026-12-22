@@ -156,7 +156,7 @@ It gives the driver the list of commands per document type, with names and pictu
 
 ## 9. Recording it
 
-`tools/oracle/swtrace.js` (see `tools/oracle/README.md`). It needs the stock add-in, a running stock driver, and a model that contains nothing private, although the script records no names. What to do while it records, a few seconds each, with a pause between the steps:
+`tools/oracle/swtrace.js` (see `tools/oracle/README.md`). It needs the stock add-in, a running driver (RustMouse's will do, as the input is recorded too), and a model that contains nothing private, although the script records no names. What to do while it records, a few seconds each, with a pause between the steps:
 
 1. A part, all of it in view: each of the six axes on its own, both ways; then all together.
 2. Zoom in until the model is larger than the window; rotate. Zoom out until it is small; rotate.
