@@ -171,12 +171,14 @@ impl App {
     }
 
     fn write(&self, kind: Kind, document: &Element) -> Result<(), i32> {
-        std::fs::write(self.path(kind), document.to_file()).map_err(|_| err::FAILED)
+        let (path, text) = (self.path(kind), document.to_file());
+        patiently(|| std::fs::write(&path, &text)).map_err(|_| err::FAILED)
     }
 
     /// Takes over what the file says now, if it can be read.
     pub(crate) fn load_settings(&mut self) -> bool {
-        let file = std::fs::read_to_string(self.path(Kind::Settings)).ok();
+        let path = self.path(Kind::Settings);
+        let file = patiently(|| std::fs::read_to_string(&path)).ok();
         let Some(s) = file.as_deref().and_then(Settings::parse) else {
             return false;
         };
@@ -217,6 +219,22 @@ impl App {
         for kind in [Kind::Commands, Kind::Images, Kind::Settings] {
             // Most apps do not write all three.
             let _ = std::fs::remove_file(self.path(kind));
+        }
+    }
+}
+
+/// Tries again while another program has the file open, such as the server or
+/// a virus scanner. A setting that is not written would be lost: the next one
+/// starts from what the file says.
+fn patiently<T>(mut access: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+    let mut tries = 0;
+    loop {
+        match access() {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound && tries < 40 => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            done => return done,
         }
     }
 }
@@ -848,5 +866,28 @@ mod tests {
         assert!(!is_gone(std::process::id()));
         // Process ids are multiples of 4.
         assert!(is_gone(0xFFFF_FFF1));
+    }
+
+    #[test]
+    fn a_file_in_use_is_written_later() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let path = std::env::temp_dir().join(format!("siappdll-busy-{}", std::process::id()));
+        std::fs::write(&path, "old").unwrap();
+        let mut alone = std::fs::OpenOptions::new();
+        let held = alone.read(true).share_mode(0).open(&path).unwrap();
+        assert!(std::fs::write(&path, "new").is_err());
+        let other = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(30));
+            drop(held);
+        });
+        patiently(|| std::fs::write(&path, "new")).unwrap();
+        other.join().unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"new");
+        std::fs::remove_file(&path).unwrap();
+        assert!(
+            patiently(|| std::fs::read(&path)).is_err(),
+            "not there: no waiting"
+        );
     }
 }
