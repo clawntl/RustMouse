@@ -44,6 +44,7 @@ fn device_server(prefix: &str) -> InputSender {
         idle_exit: None,
         hid: false,
         foreground: None,
+        rpc: None,
     };
     let (tx, rx) = channel();
     std::thread::spawn(move || {

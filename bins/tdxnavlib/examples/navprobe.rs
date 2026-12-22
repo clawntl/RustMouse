@@ -448,6 +448,7 @@ mod probe {
             idle_exit: None,
             hid: false,
             foreground: None,
+            rpc: None,
         };
         std::thread::spawn(move || {
             let service = Service::new(server).unwrap();

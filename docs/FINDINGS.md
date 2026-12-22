@@ -207,7 +207,10 @@ Still [unknown]: the 0x2B V3DKey struct and SetTarget's four u32s, and the serve
 - **Mgl3DCtlrRPCService**:
   - "Magellan3DController RPC Service", using named pipes and MS-RPC (`I_RpcGetBuffer`, `RpcImpersonateClient`)
   - "Looking for driver RPC on endpoint: %s", `ChooseSessionRPCServer`, so it forwards to a per-session RPC endpoint in the driver
-  - its callers are [unknown]
+  - it serves the `ncalrpc` endpoint `Magellan3DController` and forwards each call to the caller's session; without the service `mwmtrans.dll` serves that endpoint itself. Interface and callers: [spec/magellan.md](spec/magellan.md) §8 [static]
+  - callers found: CATIA's `CATVisFoundation.dll` and the SolidWorks add-in's `TDxSW64.dll`
+  - on the dev machine it is set to start automatically but was stopped with exit code 1067 (it had crashed)
+  - RustMouse needs no such service: `rmservice` serves the endpoints
 
 ## 9. Supported devices (from `3dxhid.inf`) [observed]
 

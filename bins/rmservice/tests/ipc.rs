@@ -7,22 +7,30 @@ use std::ptr::{null, null_mut};
 use std::time::{Duration, Instant};
 
 use rmservice::device::Input;
+use rmservice::rpc::Client as RpcClient;
 use rmservice::server::Device;
 use rmservice::win::{Error, InputSender, Options, Service};
 use rustmouse_hid::VirtualKey;
 use rustmouse_spw_proto::command::{ANY_DEVICE, HandshakeReply, OpenReply, OpenRequest};
 use rustmouse_spw_proto::event::{Event, kind};
+use rustmouse_spw_proto::magellan::{self, Motion, command, message};
+use rustmouse_spw_proto::magellan_rpc::{procedure, protection, session_endpoint, user_magic};
 use rustmouse_spw_proto::ring::{self, Notification, NotifyKind, Ring};
 use rustmouse_spw_proto::{Command, HandleWidth, OpenTarget, names};
-use windows_sys::Win32::Foundation::{HANDLE, HWND, WAIT_OBJECT_0};
+use windows_sys::Win32::Foundation::{HANDLE, HWND, LPARAM, LRESULT, WAIT_OBJECT_0, WPARAM};
+use windows_sys::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows_sys::Win32::System::Memory::{
     FILE_MAP_WRITE, MEMORY_MAPPED_VIEW_ADDRESS, MapViewOfFile, OpenFileMappingW, UnmapViewOfFile,
 };
+use windows_sys::Win32::System::RemoteDesktop::ProcessIdToSessionId;
 use windows_sys::Win32::System::Threading::{
     OpenMutexW, OpenSemaphoreW, ReleaseMutex, ReleaseSemaphore, WaitForSingleObject,
 };
+use windows_sys::Win32::System::WindowsProgramming::GetUserNameA;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DestroyWindow, HWND_MESSAGE, MSG, PM_REMOVE, PeekMessageW,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, FindWindowW, HWND_MESSAGE,
+    MSG, PM_REMOVE, PeekMessageW, PostMessageW, RegisterClassW, RegisterWindowMessageW,
+    SendMessageW, WNDCLASSW,
 };
 
 fn wide(s: &str) -> Vec<u16> {
@@ -195,6 +203,7 @@ fn start(prefix: &str, idle: Duration) -> (InputSender, std::thread::JoinHandle<
         idle_exit: Some(idle),
         hid: false,
         foreground: None,
+        rpc: None,
     };
     let (tx, rx) = std::sync::mpsc::channel();
     let thread = std::thread::spawn(move || {
@@ -295,4 +304,222 @@ fn quit_command() {
     let c = Client::connect(&prefix);
     assert_eq!(c.call(4, &[0; 4], true), (1, vec![0; 4]));
     thread.join().unwrap();
+}
+
+thread_local! {
+    /// `WM_COPYDATA` the Magellan test window got: dwData and data.
+    static COPIES: std::cell::RefCell<Vec<(usize, Vec<u8>)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// # Safety
+/// Called by Windows with a valid window and message.
+unsafe extern "system" fn app_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    if m == magellan::WM_COPYDATA {
+        // SAFETY: Windows passes a COPYDATASTRUCT with cbData bytes.
+        let copy = unsafe {
+            let c = &*(l as *const COPYDATASTRUCT);
+            let d = std::slice::from_raw_parts(c.lpData.cast::<u8>(), c.cbData as usize);
+            (c.dwData, d.to_vec())
+        };
+        COPIES.with_borrow_mut(|v| v.push(copy));
+        return 1;
+    }
+    // SAFETY: forwards the arguments Windows passed in.
+    unsafe { DefWindowProcW(h, m, w, l) }
+}
+
+/// Starts up the way CATIA does (`CATVisFoundation.dll` `0x18014b1a0`,
+/// SHA-256 `32d7cc63…d75`): RPC first, then the window messages.
+#[test]
+fn catia_session() {
+    let prefix = format!("rmtest-m-{}-", std::process::id());
+    let endpoint = format!("{prefix}rpc");
+    let options = Options {
+        prefix: prefix.clone(),
+        idle_exit: Some(Duration::from_millis(1500)),
+        hid: false,
+        foreground: Some(std::process::id()),
+        rpc: Some(endpoint.clone()),
+        ..Options::default()
+    };
+    let (tx, rx) = std::sync::mpsc::channel();
+    let thread = std::thread::spawn(move || {
+        let service = Service::new(options).unwrap();
+        tx.send((service.sender(), service.magellan_hwnd() as usize))
+            .unwrap();
+        service.run().unwrap();
+    });
+    let (input, hidden) = rx.recv().unwrap();
+
+    let u32_at = |b: &[u8], i: usize| u32::from_le_bytes(b[4 * i..4 * i + 4].try_into().unwrap());
+    // Also with the calls marked as forwarded by another session's server,
+    // and on the endpoint such a server would call.
+    let mut session = 0;
+    let mut name = [0u8; 257];
+    let mut len = name.len() as u32;
+    // SAFETY: valid out pointers; `name` has `len` bytes.
+    unsafe {
+        assert_ne!(ProcessIdToSessionId(std::process::id(), &mut session), 0);
+        assert_ne!(GetUserNameA(name.as_mut_ptr(), &mut len), 0);
+    }
+    let magic = user_magic(&name[..len as usize - 1]);
+    for (to, forward) in [
+        (endpoint.clone(), false),
+        (endpoint.clone(), true),
+        (session_endpoint(&endpoint, session), true),
+    ] {
+        let rpc = RpcClient::connect(&to, forward).unwrap();
+        let window = rpc.call(procedure::DRIVER_WINDOW, &[]).unwrap();
+        assert_eq!(window, (hidden as u32).to_le_bytes());
+        let (x, y, z) = (0x2343_279Au32, 0x1234_5678, 0x9ABC_DEF0);
+        let challenge: Vec<u8> = [x, y, z].iter().flat_map(|v| v.to_le_bytes()).collect();
+        let answer = rpc.call(procedure::PROTECTION, &challenge).unwrap();
+        assert_eq!(answer, protection(x, y, z, magic).to_le_bytes());
+    }
+    let rpc = RpcClient::connect(&endpoint, false).unwrap();
+    assert!(rpc.call(procedure::COUNT, &[]).is_err());
+
+    // SAFETY: NUL-terminated names.
+    let id = |n: &str| unsafe { RegisterWindowMessageW(wide(&format!("{prefix}{n}")).as_ptr()) };
+    let events = rpc.call(procedure::EVENT_TYPES, &[]).unwrap();
+    let names = [
+        message::MOTION,
+        message::BUTTON_PRESS,
+        message::BUTTON_RELEASE,
+        message::COMMAND,
+    ];
+    for (i, n) in names.into_iter().enumerate() {
+        assert_eq!(u32_at(&events, i), id(n));
+    }
+
+    let class = wide(&format!("{prefix}app"));
+    let wc = WNDCLASSW {
+        lpfnWndProc: Some(app_proc),
+        lpszClassName: class.as_ptr(),
+        ..Default::default()
+    };
+    let server_class = wide(&format!("{prefix}{}", magellan::WINDOW_CLASS));
+    // SAFETY: NUL-terminated names; everything else may be null.
+    let hwnd = unsafe {
+        assert_eq!(FindWindowW(server_class.as_ptr(), null()) as usize, hidden);
+        assert_ne!(RegisterClassW(&wc), 0);
+        let (none, zero) = (null_mut(), null_mut());
+        let c = class.as_ptr();
+        CreateWindowExW(
+            0,
+            c,
+            null(),
+            0,
+            0,
+            0,
+            0,
+            0,
+            HWND_MESSAGE,
+            none,
+            zero,
+            null(),
+        )
+    };
+    assert!(!hwnd.is_null());
+
+    // Next message to our window with this name.
+    let next = |name: &str| {
+        let (want, deadline) = (id(name), Instant::now() + Duration::from_secs(5));
+        let mut msg = MSG::default();
+        loop {
+            assert!(Instant::now() < deadline, "no {name}");
+            // SAFETY: `msg` is valid.
+            if unsafe { PeekMessageW(&mut msg, hwnd, 0, 0, PM_REMOVE) } == 0 {
+                std::thread::sleep(Duration::from_millis(1));
+            } else if msg.message == want {
+                return (msg.wParam as u32, msg.lParam as u32);
+            } else {
+                // SAFETY: a message PeekMessageW returned.
+                unsafe { DispatchMessageW(&msg) };
+            }
+        }
+    };
+    // Register by RPC, ask for the device type by message.
+    let args = [command::REGISTER_WINDOW, hwnd as usize as u32];
+    let args: Vec<u8> = args.iter().flat_map(|v| v.to_le_bytes()).collect();
+    assert_eq!(rpc.call(procedure::INFO_WINDOW, &args).unwrap(), []);
+    let (query, _) = next(message::SYNC_COMMAND);
+    // SAFETY: a registered message without pointers.
+    unsafe {
+        PostMessageW(
+            hidden as HWND,
+            id(message::COMMAND),
+            command::GET_DEVICE_TYPE as usize,
+            hwnd as LPARAM,
+        )
+    };
+    assert_eq!(next(message::COMMAND), (command::DEVICE_TYPE, 1));
+
+    // Motion: as a message, and by RPC with Tz and Rz negated.
+    input.send(Input::Motion([10, 20, 30, 1, 2, 3]));
+    let (w, l) = next(message::MOTION);
+    let sample = [10, -30, -20, 1, -3, -2];
+    assert_eq!(Motion::decode(w, l), Motion::from_device(sample));
+    let data = rpc.call(procedure::MOTION_DATA, &[]).unwrap();
+    let data: Vec<i16> = data
+        .chunks(2)
+        .map(|b| i16::from_le_bytes([b[0], b[1]]))
+        .collect();
+    assert_eq!(data, [10, -30, 20, 1, -3, 2]);
+    input.send(Input::Motion([0; 6]));
+    while next(message::MOTION) != (0, 0) {}
+    input.send(Input::Button(VirtualKey::Top, true));
+    assert_eq!(next(message::BUTTON_PRESS), (3, 4));
+
+    // Turn the rotations off with a packet, then read that back.
+    let packet = rustmouse_spw_proto::sync::SyncPacket {
+        hash_code: query >> 16,
+        opcode: rustmouse_spw_proto::sync::Opcode::Set,
+        item: rustmouse_spw_proto::sync::item::FILTER,
+        args: [2u32, 0].iter().flat_map(|v| v.to_le_bytes()).collect(),
+    }
+    .encode();
+    let copy = COPYDATASTRUCT {
+        dwData: magellan::COPYDATA_TAG as usize,
+        cbData: packet.len() as u32,
+        lpData: packet.as_ptr().cast_mut().cast(),
+    };
+    let filter = query & 0xFFFF_0000 | rustmouse_spw_proto::sync::item::FILTER;
+    // SAFETY: `copy` and its data live during the call.
+    unsafe {
+        let l = &raw const copy as LPARAM;
+        let to = hidden as HWND;
+        assert_eq!(SendMessageW(to, magellan::WM_COPYDATA, hwnd as usize, l), 1);
+        PostMessageW(to, id(message::SYNC_GET), filter as usize, 2);
+    }
+    assert_eq!(next(message::SYNC_SET), (filter, 2));
+
+    // An action goes out as WM_COPYDATA.
+    input.send(Input::Event(Event::App {
+        pressed: 1,
+        action_id: "Undo".into(),
+    }));
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while COPIES.with_borrow(Vec::is_empty) {
+        assert!(Instant::now() < deadline, "no WM_COPYDATA");
+        let mut msg = MSG::default();
+        // SAFETY: `msg` is valid; sent messages arrive during the call.
+        unsafe { PeekMessageW(&mut msg, hwnd, 0, 0, PM_REMOVE) };
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    let undo = b"\x01\0\0\0Undo\0".to_vec();
+    assert_eq!(
+        COPIES.take(),
+        [(magellan::COPYDATA_APP_ACTION as usize, undo)]
+    );
+
+    // The app keeps the server alive; when its window goes, it exits, and
+    // the endpoint stops answering.
+    std::thread::sleep(Duration::from_millis(3500));
+    assert!(!thread.is_finished());
+    // SAFETY: this thread's window.
+    unsafe { DestroyWindow(hwnd) };
+    thread.join().unwrap();
+    assert!(rpc.call(procedure::DRIVER_WINDOW, &[]).is_err());
 }

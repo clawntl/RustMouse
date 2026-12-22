@@ -54,7 +54,7 @@ The values come from the device sample `[tx, ty, tz, rx, ry, rz]` (`SiSpwEvent::
 2. Each triple is scaled into range while keeping its direction (M:0x180006450). Each component is checked in turn, low bound first, then high bound. If a component is out of range, all three are multiplied by `limit / value` as an f64 and truncated toward zero.
 3. Each component is clamped.
 
-The un-negated sample is also stored in the shared block (`PTR_DAT_180042ad8 + 0x40…0x54`). The user's event filter runs before each post. When the cap returns to rest, an all-zero sample (wParam = lParam = 0) is posted **[trace]**.
+The sample is also stored, before scaling and with Tz and Rz negated (`[tx, ty, −tz, rx, ry, −rz]`), in the shared block (`PTR_DAT_180042ad8 + 0x40…0x54`, by `0x180006640`); RPC callers read it (§8). The user's event filter runs before each post. When the cap returns to rest, an all-zero sample (wParam = lParam = 0) is posted **[trace]**.
 
 ## 4. Buttons
 
@@ -130,4 +130,40 @@ The strings in these packets are UTF-16 and NUL-terminated. `size` includes 2 mo
 - `V3DCMDEvent` is registered but never sent.
 - How the device type (1 for a SpaceMouse Pro) is derived.
 - Why Fit and keys 1–4 produced nothing in Cube3D. In SolidWorks they work (§4), so this is Cube3D's profile.
-- `kmjtrans.dll`, the other legacy transport.
+- `kmjtrans.dll`, the other legacy transport (out of scope).
+- When a zero sample is posted while the left mouse button is down, the stock server can wait for the button to come up and then send a short extra motion and another zero (`0x1800069d0`, reached from `0x180006c20`). The condition for that is not decoded, and RustMouse does not do it. It may matter to CATIA, which is not available to test.
+
+## 8. RPC interface
+
+CATIA and the other Dassault apps built on `CATVisFoundation.dll` ask for the driver over local RPC before they use the window messages. Addresses are in `mwmtrans.dll` 2.8.26171.3006 (`c3e6c7e3…4018`) unless noted.
+
+**Endpoint.** Protocol `ncalrpc`, endpoint `Magellan3DController`, interface 59147ae0-7eae-11d3-b7f8-0800690f904a version 1.0, NDR. When the service `Mgl3DCtlrRPCService` (2.0.26171.3006, `2db2dc79…738d`) runs, it owns that endpoint, finds the caller's login session (`0x140006220` there) and forwards the call to `NNMagellan3DController` (`%.2d`, session number), which the driver of that session serves. When the service is not installed or cannot be started, the driver serves `Magellan3DController` itself (`0x1800024d0`).
+
+| # | Input | Output |
+|---|---|---|
+| 0 | – | u32 × 4: message numbers of `MotionEvent`, `ButtonPressEvent`, `ButtonReleaseEvent`, `CommandEvent` |
+| 1 | – | u32: the hidden window |
+| 2 | u32 wParam, u32 lParam | –; the driver posts `CommandEvent` with them to its hidden window (`0x180002b00`) |
+| 3 | – | i16 × 6: the last sample `[tx, ty, −tz, rx, ry, −rz]`, not scaled |
+| 4 | u32 x, y, z | u32: the answer to a challenge (`0x180002a20`) |
+
+The answer to the challenge also depends on the ANSI user name, so the app and the driver must run as the same user. Both functions are in `rustmouse-spw-proto::magellan_rpc`; the tests check them against CATIA's own form of the formula.
+
+**CATIA** (`CATVisFoundation.dll`, `32d7cc63…1d75`, `0x18014b1a0`) **[static]**:
+
+1. It asks for the window (1). It must not be 0.
+2. It sends a random challenge (4) and checks the answer. If it is wrong, there is no 3D mouse.
+3. It posts 0x6C2F and 0x6C3A to the window, and from then on uses the window messages.
+4. If the RPC fails, it looks for a window of class `MAGELLAN_3D_CONTROLLER`. Without one it reads the device itself (raw input). **With one it has no 3D mouse at all**, so a server must offer both or neither.
+
+### 8.1 RustMouse
+
+`bins/rmservice` serves both (`magellan.rs`, `rpc.rs`); there is no broker service.
+
+- Each server listens on its session's endpoint. The first one also takes the common endpoint and forwards calls from other sessions to their server. If its owner exits, another server takes it over within about a second. A forwarded call carries an object UUID of ours, so that it is answered where it arrives.
+- Buttons go to `SLDWORKS.EXE` as V3DCMDs and to every other app as button messages, as in the traces. Stock decides by application profile (Phase 10).
+- `WM_COPYDATA` is sent from its own thread with a 2 s limit, so an app that hangs does not stop the server.
+- Registered apps and RPC calls keep the server running; it exits when idle, as for the SpaceWare transport.
+- **Open:** these apps never start the driver. Stock relies on its Run key, which RustMouse does not use. The server announces itself with 0x6C38 when it starts, so SolidWorks can be running already; how it gets started is for the installer phase.
+
+**Tests:** `bins/rmservice/tests/replay.rs` replays the Cube3D and SolidWorks traces and compares every message except the profile's application actions, the end of motion that the traces leave out, and the zero sample SolidWorks got when it registered. `tests/ipc.rs` runs CATIA's start sequence on a private endpoint. Forwarding between two login sessions is not tested, and neither is CATIA itself.

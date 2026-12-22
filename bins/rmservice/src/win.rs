@@ -48,7 +48,9 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::device::{Input, Monitor};
-use crate::server::{Link, Platform, Reply, STATUS_NO_REPLY, STATUS_SHORT, Server};
+use crate::magellan;
+use crate::rpc::Endpoint;
+use crate::server::{Link, Platform, Reply, STATUS_NO_REPLY, STATUS_SHORT, Server, ToApp};
 
 /// How often to look for dead clients and whether the server is still needed.
 const SWEEP: u64 = 1000;
@@ -70,6 +72,8 @@ pub struct Options {
     /// of asking Windows: tests use it so that their clients get events
     /// without taking the focus from the user.
     pub foreground: Option<u32>,
+    /// RPC endpoint for CATIA. Only one server in a process can have one.
+    pub rpc: Option<String>,
 }
 
 impl Default for Options {
@@ -80,6 +84,7 @@ impl Default for Options {
             idle_exit: Some(Duration::from_secs(60)),
             hid: true,
             foreground: None,
+            rpc: None,
         }
     }
 }
@@ -104,7 +109,7 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-fn wide(s: &str) -> Vec<u16> {
+pub(crate) fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
@@ -295,6 +300,10 @@ struct WinPlatform {
     message: u32,
     next_map: u32,
     links: HashMap<u32, EventLink>,
+    magellan: magellan::Window,
+    /// Windows of Magellan apps and their processes, by map number.
+    apps: HashMap<u32, (HWND, Option<Handle>)>,
+    next_app: u32,
     /// Writes output reports on its own thread, in order, so a slow device
     /// never stalls the loop. Started on first use; ends with the platform.
     reports: Option<std::sync::mpsc::Sender<(std::ffi::OsString, Vec<u8>)>>,
@@ -302,18 +311,20 @@ struct WinPlatform {
 
 impl WinPlatform {
     fn dead_links(&self) -> Vec<u32> {
-        self.links
-            .iter()
-            .filter(|(_, l)| {
+        let links = self.links.iter().map(|(n, l)| (n, l.hwnd, &l.process));
+        let apps = self.apps.iter().map(|(n, a)| (n, a.0, &a.1));
+        links
+            .chain(apps)
+            .filter(|(_, hwnd, process)| {
                 // SAFETY: IsWindow accepts any value.
-                let window_gone = unsafe { IsWindow(l.hwnd) } == 0;
-                let exited = l.process.as_ref().is_some_and(|p| {
+                let window_gone = unsafe { IsWindow(*hwnd) } == 0;
+                let exited = process.as_ref().is_some_and(|p| {
                     // SAFETY: `p` is a process handle with SYNCHRONIZE.
                     unsafe { WaitForSingleObject(p.0, 0) == WAIT_OBJECT_0 }
                 });
                 window_gone || exited
             })
-            .map(|(&n, _)| n)
+            .map(|(&n, ..)| n)
             .collect()
     }
 }
@@ -395,6 +406,7 @@ impl Platform for WinPlatform {
 
     fn close_link(&mut self, map_num: u32) {
         self.links.remove(&map_num);
+        self.apps.remove(&map_num);
     }
 
     fn send(&mut self, map_num: u32, kind: u32, counter: u8, data: &[u8]) {
@@ -475,6 +487,24 @@ impl Platform for WinPlatform {
             tx
         });
         let _ = tx.send((path.into(), report.to_vec()));
+    }
+
+    fn open_magellan(&mut self, hwnd: u64) -> Option<Link> {
+        let hwnd = hwnd as usize as HWND;
+        let pid = window_pid(hwnd);
+        if pid == 0 || hwnd == self.magellan.hwnd() {
+            return None;
+        }
+        // Above every event map number.
+        self.next_app = self.next_app.wrapping_add(1).max(names::MAX_CONNECTIONS);
+        let map_num = self.next_app;
+        let (exe, process) = process_info(pid);
+        self.apps.insert(map_num, (hwnd, process));
+        Some(Link { map_num, pid, exe })
+    }
+
+    fn send_magellan(&mut self, hwnd: u64, message: ToApp) {
+        self.magellan.send(hwnd, message);
     }
 }
 
@@ -736,6 +766,7 @@ pub struct Service {
     server: Server,
     inputs: Receiver<Input>,
     sender: InputSender,
+    rpc: Option<Endpoint>,
     _instance: Handle,
 }
 
@@ -775,6 +806,14 @@ impl Service {
         let (tx, inputs) = channel();
         let security = Security::new()?;
         let channel = Channel::create(prefix, &security)?;
+        let magellan = magellan::Window::create(prefix)?;
+        // CATIA has no 3D mouse if the window exists without the endpoint,
+        // but every other app works without it.
+        let rpc = options.rpc.as_deref().and_then(|name| {
+            Endpoint::start(name, magellan.driver().clone())
+                .inspect_err(|e| tracing::error!(%e, "no RPC endpoint"))
+                .ok()
+        });
         // Last: a client that sees the window expects the rest to be there.
         let window = DriverWindow::create(prefix)?;
         Ok(Self {
@@ -784,6 +823,9 @@ impl Service {
                 message,
                 next_map: 0,
                 links: HashMap::new(),
+                magellan,
+                apps: HashMap::new(),
+                next_app: 0,
                 reports: None,
             },
             options,
@@ -792,6 +834,7 @@ impl Service {
             server: Server::new(message),
             inputs,
             sender: InputSender { tx, wake },
+            rpc,
             _instance: instance,
         })
     }
@@ -806,9 +849,17 @@ impl Service {
         self.window.hwnd
     }
 
+    /// The window Magellan apps talk to.
+    pub fn magellan_hwnd(&self) -> HWND {
+        self.platform.magellan.hwnd()
+    }
+
     /// Tells apps that lost an earlier server to reconnect (s80trans
     /// `0x18000cc00`, end of `UdTransInit`).
     fn announce(&self) {
+        if self.options.prefix.is_empty() {
+            self.platform.magellan.announce();
+        }
         if self.options.stock_message && !self.options.prefix.is_empty() {
             return;
         }
@@ -847,7 +898,7 @@ impl Service {
         let _monitor = self.options.hid.then(|| Monitor::start(self.sender()));
         let start = Instant::now();
         let p = &mut self.platform;
-        let (mut last_sweep, mut last_client) = (0, 0);
+        let (mut last_sweep, mut last_client, mut calls) = (0, 0, 0);
         tracing::info!("server running");
         loop {
             // Starting above the longest period, so the first event of a
@@ -882,6 +933,9 @@ impl Service {
                 .foreground
                 .unwrap_or_else(|| window_pid(unsafe { GetForegroundWindow() }));
             self.server.set_foreground(foreground, now, p);
+            for message in p.magellan.received() {
+                self.server.magellan(message, now, p);
+            }
             if woken == WAIT_OBJECT_0 {
                 let server = &mut self.server;
                 self.channel
@@ -905,6 +959,14 @@ impl Service {
                 last_sweep = now;
                 let dead = p.dead_links();
                 self.server.clients_died(&dead, now, p);
+                // Also when a call came in: CATIA asks before it registers.
+                let called = p.magellan.driver().calls();
+                if called != std::mem::replace(&mut calls, called) {
+                    last_client = now;
+                }
+                if let Some(rpc) = &mut self.rpc {
+                    rpc.claim();
+                }
                 if self.server.connections() > 0 || self.channel.has_clients() || last_client == 0 {
                     last_client = now;
                 }

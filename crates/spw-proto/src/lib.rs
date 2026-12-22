@@ -18,6 +18,7 @@ pub mod codec;
 pub mod command;
 pub mod event;
 pub mod magellan;
+pub mod magellan_rpc;
 pub mod names;
 pub mod ring;
 pub mod sync;

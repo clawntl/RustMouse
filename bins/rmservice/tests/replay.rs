@@ -4,10 +4,11 @@
 
 use std::collections::HashMap;
 
-use rmservice::server::{Device, Link, Platform, Reply, Server};
+use rmservice::server::{Device, FromApp, Link, Platform, Reply, Server, ToApp};
 use rustmouse_hid::{Axes, VirtualKey};
 use rustmouse_spw_proto::command::{DeviceInfoReply, DriverInfoReply, OpenReply, OpenRequest};
 use rustmouse_spw_proto::event::{Event, SpwEvent, kind};
+use rustmouse_spw_proto::magellan::{self, Motion, command, message};
 use rustmouse_spw_proto::sync::{Opcode, item};
 use rustmouse_spw_proto::{Command, HandleWidth};
 
@@ -60,9 +61,12 @@ struct Fake {
     sent: Vec<(u32, u8, Vec<u8>)>,
     closed: Vec<u32>,
     reports: Vec<Vec<u8>>,
+    magellan: Vec<(u64, ToApp)>,
 }
 
 const PID: u32 = 4242;
+/// The server's own Magellan window, in tests that do not replay a trace.
+const HIDDEN: u64 = 0x77;
 
 impl Fake {
     fn new(exe: &'static str) -> Self {
@@ -72,6 +76,7 @@ impl Fake {
             sent: Vec::new(),
             closed: Vec::new(),
             reports: Vec::new(),
+            magellan: Vec::new(),
         }
     }
 
@@ -106,6 +111,12 @@ impl Platform for Fake {
     }
     fn write_report(&mut self, _path: &str, report: &[u8]) {
         self.reports.push(report.to_vec());
+    }
+    fn open_magellan(&mut self, hwnd: u64) -> Option<Link> {
+        (hwnd != HIDDEN).then(|| self.open_link(hwnd))?
+    }
+    fn send_magellan(&mut self, hwnd: u64, message: ToApp) {
+        self.magellan.push((hwnd, message));
     }
 }
 
@@ -683,4 +694,182 @@ fn bad_requests() {
         panic!()
     };
     assert_ne!(OpenReply::decode(&d, HandleWidth::Eight).unwrap().status, 0);
+}
+
+// ----- Magellan apps -----
+
+/// Replays what a stock Magellan app sent, plus the device input behind what
+/// it got (`tools/oracle/mwmtrace.js`), and compares every message our
+/// server sends. Returns how many were compared.
+fn replay_magellan(name: &str, exe: &'static str) -> usize {
+    let mut s = server();
+    let mut p = Fake::new(exe);
+    s.set_foreground(PID, 0, &mut p);
+    let recs = load(name);
+    let ids: HashMap<i64, &str> = [
+        ("command", message::COMMAND),
+        ("motion", message::MOTION),
+        ("press", message::BUTTON_PRESS),
+        ("release", message::BUTTON_RELEASE),
+        ("sync_cmd", message::SYNC_COMMAND),
+        ("sync_get", message::SYNC_GET),
+        ("sync_set", message::SYNC_SET),
+    ]
+    .into_iter()
+    .map(|(k, name)| (recs[0].num(k), name))
+    .collect();
+    let is_out = |r: &&Rec| r.kind == "out";
+    let hwnd = recs.iter().find(is_out).unwrap().num("hwnd") as u64;
+    // One trace starts with the app already running.
+    let registers = recs
+        .iter()
+        .any(|r| r.kind == "in" && r.num("wparam") == i64::from(command::REGISTER_WINDOW));
+    if !registers {
+        s.magellan(FromApp::Command(command::REGISTER_WINDOW, hwnd), 0, &mut p);
+        s.tick(0, &mut p);
+        p.magellan.clear();
+    }
+    let (mut compared, mut moving) = (0, false);
+    let (mut clock, mut last_motion) = (0, 0);
+    // Messages ours sent that the trace has not shown yet.
+    let mut early: Vec<ToApp> = Vec::new();
+    for r in &recs[1..] {
+        // The traces start their clock at 0; the server's never does.
+        clock = clock.max(r.num("t") as u64 + 1000);
+        let msg = ids.get(&r.num("msg")).copied();
+        if msg == Some(message::MOTION) {
+            // Some were captured in bursts, with the same time; the server
+            // keeps them 16 ms apart.
+            clock = clock.max(last_motion + 16);
+            last_motion = clock;
+        }
+        let now = clock;
+        let (w, l) = (r.num("wparam") as u32, r.num("lparam") as u64);
+        if moving && (r.kind == "in" || msg != Some(message::MOTION)) {
+            // The traces leave out later motion, and so its end.
+            moving = false;
+            s.motion([0; 6], now, &mut p);
+            p.magellan.retain(|m| !matches!(m.1, ToApp::Motion(_)));
+        }
+        if r.kind == "in" {
+            let m = match msg {
+                None => FromApp::Packet(r.data.clone()),
+                Some(message::COMMAND) => FromApp::Command(w, l),
+                Some(m) => FromApp::Sync(m, w, l as u32),
+            };
+            s.magellan(m, now, &mut p);
+            continue;
+        }
+        let stock = match msg {
+            None => {
+                let tag = r.num("copy_data") as u64;
+                if tag == magellan::COPYDATA_APP_ACTION {
+                    continue; // from the app's profile (Phase 10)
+                }
+                let key = VirtualKey::from_u32(u32::from(r.data[4])).unwrap();
+                s.button(key, r.data[0] != 0, now, &mut p);
+                ToApp::CopyData(tag, r.data.clone())
+            }
+            Some(message::MOTION) => {
+                let m = Motion::decode(w, l as u32);
+                let (t, r) = (m.translation, m.rotation);
+                let sample = [t[0], t[1], -t[2], r[0], r[1], -r[2]];
+                // SolidWorks also got one when it registered.
+                if m.is_zero() && !std::mem::replace(&mut moving, !m.is_zero()) {
+                    continue;
+                }
+                moving = !m.is_zero();
+                s.motion(hid_frame(sample), now, &mut p);
+                ToApp::Motion(sample)
+            }
+            Some(name) => {
+                let (pressed, key) = (name == message::BUTTON_PRESS, w);
+                let key = VirtualKey::from_u32(if key == 31 { 1 } else { key });
+                if matches!(name, message::BUTTON_PRESS | message::BUTTON_RELEASE) {
+                    s.button(key.unwrap(), pressed, now, &mut p);
+                }
+                ToApp::Post(name, w, l)
+            }
+        };
+        early.extend(p.magellan.drain(..).map(|(h, m)| {
+            assert_eq!(h, hwnd);
+            m
+        }));
+        if !early.contains(&stock) {
+            match msg {
+                // Pressing Rotate sends both filter states.
+                Some(message::SYNC_SET) => {
+                    s.button(VirtualKey::Rotate, true, now, &mut p);
+                    s.button(VirtualKey::Rotate, false, now, &mut p);
+                }
+                // The app came to the front.
+                Some(message::SYNC_COMMAND) => {
+                    s.tick(now, &mut p);
+                    if p.magellan.is_empty() {
+                        s.set_foreground(0, now, &mut p);
+                        s.set_foreground(PID, now, &mut p);
+                        s.tick(now, &mut p);
+                        p.magellan.retain(|m| !matches!(m.1, ToApp::Motion(_)));
+                    }
+                }
+                _ => {}
+            }
+            early.extend(p.magellan.drain(..).map(|m| m.1));
+        }
+        assert!(
+            !early.is_empty(),
+            "{name} t={}: nothing sent for {stock:?}",
+            r.num("t")
+        );
+        let ours = early.remove(0);
+        assert_eq!(ours, stock, "{name} t={}", r.num("t"));
+        compared += 1;
+    }
+    assert!(early.is_empty(), "{name}: {early:?}");
+    compared
+}
+
+#[test]
+fn magellan_matches_stock() {
+    let n = replay_magellan("cube3d-magellan", "Cube3D.exe");
+    assert!(n > 300, "{n}");
+    let n = replay_magellan("solidworks-session", "SLDWORKS.exe");
+    assert!(n > 300, "{n}");
+    let n = replay_magellan("solidworks-buttons", "SLDWORKS.exe");
+    assert!(n > 20, "{n}");
+}
+
+#[test]
+fn magellan_connections() {
+    let (mut s, mut p) = (server(), Fake::new("app.exe"));
+    let register = |hwnd| FromApp::Command(command::REGISTER_WINDOW, hwnd);
+    s.set_foreground(PID, 0, &mut p);
+    // Cube3D registers the server's own window when it closes.
+    s.magellan(register(HIDDEN), 1000, &mut p);
+    assert_eq!(s.connections(), 0);
+    s.magellan(register(0x100), 1000, &mut p);
+    s.magellan(register(0x200), 1000, &mut p);
+    assert_eq!(s.connections(), 2);
+    p.magellan.clear();
+    // The window that registered last gets the events.
+    s.motion([10, 0, 0, 0, 0, 0], 1100, &mut p);
+    assert_eq!(p.magellan.last().unwrap().0, 0x200);
+    s.magellan(register(0x100), 1200, &mut p);
+    assert_eq!(s.connections(), 2);
+    p.magellan.clear();
+    s.motion([20, 0, 0, 0, 0, 0], 1300, &mut p);
+    let motion = ToApp::Motion([20, 0, 0, 0, 0, 0]);
+    assert_eq!(p.magellan, [(0x100, motion)]);
+    // Turned off, it gets nothing; the other window takes over.
+    let hash = rustmouse_spw_proto::sync::server_hash_code(b"app.exe", 0x100);
+    let off = FromApp::Command(command::SET_ENABLED, u64::from(hash) << 16);
+    s.magellan(off, 1400, &mut p);
+    p.magellan.clear();
+    s.motion([30, 0, 0, 0, 0, 0], 1500, &mut p);
+    assert_eq!(p.magellan.last().unwrap().0, 0x200);
+    // Junk is ignored.
+    s.magellan(FromApp::Packet(vec![1, 2, 3]), 1600, &mut p);
+    // The windows go away.
+    s.clients_died(&[0, 1], 1700, &mut p);
+    assert_eq!(s.connections(), 0);
 }

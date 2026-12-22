@@ -37,7 +37,10 @@ fn main() -> std::process::ExitCode {
     use rmservice::win::{Error, Options, Service};
     use std::process::ExitCode;
 
-    let mut options = Options::default();
+    let mut options = Options {
+        rpc: Some(rustmouse_spw_proto::magellan_rpc::ENDPOINT.into()),
+        ..Options::default()
+    };
     for arg in std::env::args().skip(1) {
         match arg.as_str() {
             "--stay" => options.idle_exit = None,

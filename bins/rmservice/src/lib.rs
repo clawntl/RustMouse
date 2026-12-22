@@ -3,13 +3,20 @@
 //! - [`server`]: the protocol state machine (sessions, focus, motion,
 //!   buttons). No Windows API, no `unsafe`; time and I/O are passed in.
 //! - [`device`]: HID reader threads with hot-plug.
+//! - [`magellan`]: the hidden window for Magellan apps.
+//! - [`rpc`]: the RPC endpoint CATIA finds that window with.
 //! - [`win`]: kernel objects, windows and the main loop.
 //!
-//! The wire protocol is described in `docs/spec/spaceware-ipc.md`.
+//! The wire protocols are described in `docs/spec/spaceware-ipc.md` and
+//! `docs/spec/magellan.md`.
 
 pub mod server;
 
 #[cfg(windows)]
 pub mod device;
+#[cfg(windows)]
+pub mod magellan;
+#[cfg(windows)]
+pub mod rpc;
 #[cfg(windows)]
 pub mod win;

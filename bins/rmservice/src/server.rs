@@ -15,6 +15,10 @@ use rustmouse_spw_proto::command::{
     OpenPortReply, OpenReply, OpenRequest, split_handle,
 };
 use rustmouse_spw_proto::event::{DEFAULT_PERIOD, Event, SpwEvent, kind};
+use rustmouse_spw_proto::magellan::{
+    COPYDATA_APP_ACTION, COPYDATA_TAG, COPYDATA_V3DCMD, DEVICE_PORT_LPARAM, ServerSync, app_sync,
+    button_press_lparam, command, message, server_sync,
+};
 use rustmouse_spw_proto::sync::{Opcode, SyncPacket, SyncReply, item, server_hash_code, wstr_at};
 use rustmouse_spw_proto::{Command, DecodeError, HandleWidth, OpenTarget, Reader, Writer};
 
@@ -100,6 +104,67 @@ pub trait Platform {
     fn resync(&mut self, map_num: u32) -> u16;
     /// Sends an output report (with its report-ID byte) to the device.
     fn write_report(&mut self, path: &str, report: &[u8]);
+    /// Starts watching the window of a Magellan app. `None` if it does not
+    /// exist or is the server's own. Its map number ends with
+    /// [`Platform::close_link`] too, but it has no event map.
+    fn open_magellan(&mut self, hwnd: u64) -> Option<Link>;
+    /// Sends something to a Magellan app's window.
+    fn send_magellan(&mut self, hwnd: u64, message: ToApp);
+}
+
+/// What the server sends to a Magellan app (`docs/spec/magellan.md`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ToApp {
+    /// A posted message, by registered name.
+    Post(&'static str, u32, u64),
+    /// A `MotionEvent`, from the sample before scaling (SiApp frame).
+    Motion([i32; 6]),
+    /// A `WM_COPYDATA` with this dwData.
+    CopyData(u64, Vec<u8>),
+}
+
+/// What a Magellan app sends to the server's hidden window.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FromApp {
+    /// `CommandEvent`: code and lParam.
+    Command(u32, u64),
+    /// One of the three sync messages, by name, with wParam and lParam.
+    Sync(&'static str, u32, u32),
+    /// A SiSync packet sent as `WM_COPYDATA`.
+    Packet(Vec<u8>),
+}
+
+/// An event in the form a Magellan app gets it (mwmtrans `UdTransFlush`
+/// `0x180004110` and `UdTransSendSync` `0x180004ab0`).
+fn to_magellan(event: &Event) -> Option<ToApp> {
+    let button = |mask: u32| mask.trailing_zeros();
+    match event {
+        Event::Spw(e) if e.kind == kind::MOTION => Some(ToApp::Motion(e.motion)),
+        Event::Spw(e) if e.kind == kind::ZERO => Some(ToApp::Motion([0; 6])),
+        Event::Spw(e) if e.kind == kind::BUTTON => Some(match (e.buttons[2], e.buttons[3]) {
+            (0, 0) => return None,
+            (0, up) => ToApp::Post(message::BUTTON_RELEASE, button(up), 0),
+            (down, _) => {
+                let n = button(down);
+                ToApp::Post(message::BUTTON_PRESS, n, button_press_lparam(n).into())
+            }
+        }),
+        Event::Spw(_) => None,
+        Event::Sync(packet) => match server_sync(packet) {
+            ServerSync::Post(name, w, l) => Some(ToApp::Post(name, w, l)),
+            ServerSync::CopyData => Some(ToApp::CopyData(COPYDATA_TAG, packet.encode())),
+            ServerSync::Unsupported => None,
+        },
+        // The records without their type word.
+        Event::App { .. } => Some(ToApp::CopyData(
+            COPYDATA_APP_ACTION,
+            event.encode().split_off(4),
+        )),
+        Event::Cmd { .. } => Some(ToApp::CopyData(
+            COPYDATA_V3DCMD,
+            event.encode().split_off(4),
+        )),
+    }
 }
 
 /// The device the server reports to clients.
@@ -160,6 +225,10 @@ struct Conn {
     pid: u32,
     app: String,
     hash: u32,
+    /// Uses the Magellan window messages instead of an event map.
+    magellan: bool,
+    /// A Magellan app can turn its connection off (command 0x6C35).
+    enabled: bool,
     style: ButtonStyle,
     /// Classic button state (`bData` "current").
     button_mask: u32,
@@ -232,6 +301,10 @@ fn parse_hints(blob: &[u8]) -> Vec<(HintKey, Hint)> {
 /// Hint that 3DxTest and every NavLib client send and TDxInput does not; the
 /// first group gets V3DCMD events, the second classic ones [inferred].
 const HINT_V3DCMD: u32 = 3;
+
+/// Device type a Magellan app is told. The stock server gives 1 for a
+/// SpaceMouse Pro (`solidworks-session` trace), not its product ID.
+const MAGELLAN_DEVICE_TYPE: u64 = 1;
 
 /// HID frame (X right, Y towards the user, Z down) to SiApp frame (X right,
 /// Y up, Z away from the user): Y and Z swap and change sign, for both
@@ -500,39 +573,16 @@ impl Server {
                 // What the client can take, as s80trans computes it
                 // (`0x180006d00`): the request is padded to that size.
                 let room = payload.len() - 4;
-                let device_wide = match packet.item {
-                    item::LED_INTENSITY => Some(self.led_intensity),
-                    item::LCD_BACKLIGHT_INTENSITY => Some(self.lcd_intensity),
-                    _ => None,
-                };
-                let reply = match (known.and_then(|h| self.conn(h)), device_wide) {
-                    (None, _) => SyncReply::Error(BAD_HANDLE),
-                    (Some(_), Some(v)) => get_reply(&packet, u32s(&[v.to_bits()]), room),
-                    (Some(c), None) => c.sync_get(&packet, room),
+                let reply = match known {
+                    None => SyncReply::Error(BAD_HANDLE),
+                    Some(h) => self.sync_get(h, &packet, room),
                 };
                 Some(reply.encode())
             }
             Command::SyncSet => {
                 let packet = SyncPacket::decode(rest)?;
-                let intensity = match (packet.opcode, packet.item) {
-                    (Opcode::Set, item::LED_INTENSITY) => Some(&mut self.led_intensity),
-                    (Opcode::Set, item::LCD_BACKLIGHT_INTENSITY) => Some(&mut self.lcd_intensity),
-                    _ => None,
-                };
-                match (known, intensity) {
-                    (None, _) => {}
-                    (Some(_), Some(slot)) => {
-                        let v = f32::from_bits(Reader::new(&packet.args).u32()?);
-                        if v.is_finite() {
-                            *slot = v;
-                        }
-                    }
-                    (Some(h), None) => {
-                        if let Some(c) = self.conn(h) {
-                            c.sync_set(&packet)?;
-                        }
-                        self.pump_motion(now, p);
-                    }
+                if let Some(h) = known {
+                    self.sync_set(h, &packet, now, p)?;
                 }
                 None
             }
@@ -556,6 +606,157 @@ impl Server {
             }
         })
     }
+
+    /// The reply to a SiSync get.
+    fn sync_get(&mut self, handle: u64, packet: &SyncPacket, room: usize) -> SyncReply {
+        let device_wide = match packet.item {
+            item::LED_INTENSITY => self.led_intensity,
+            item::LCD_BACKLIGHT_INTENSITY => self.lcd_intensity,
+            _ => {
+                return match self.conn(handle) {
+                    Some(c) => c.sync_get(packet, room),
+                    None => SyncReply::Error(BAD_HANDLE),
+                };
+            }
+        };
+        get_reply(packet, u32s(&[device_wide.to_bits()]), room)
+    }
+
+    /// Applies a SiSync set or command.
+    fn sync_set(
+        &mut self,
+        handle: u64,
+        packet: &SyncPacket,
+        now: u64,
+        p: &mut impl Platform,
+    ) -> Result<(), DecodeError> {
+        let slot = match (packet.opcode, packet.item) {
+            (Opcode::Set, item::LED_INTENSITY) => &mut self.led_intensity,
+            (Opcode::Set, item::LCD_BACKLIGHT_INTENSITY) => &mut self.lcd_intensity,
+            _ => {
+                if let Some(c) = self.conn(handle) {
+                    c.sync_set(packet)?;
+                }
+                self.pump_motion(now, p);
+                return Ok(());
+            }
+        };
+        let v = f32::from_bits(Reader::new(&packet.args).u32()?);
+        if v.is_finite() {
+            *slot = v;
+        }
+        Ok(())
+    }
+
+    // ----- Magellan apps -----
+
+    /// Handles what a Magellan app sent to the hidden window (mwmtrans
+    /// `0x1800082f0`).
+    pub fn magellan(&mut self, message: FromApp, now: u64, p: &mut impl Platform) {
+        tracing::debug!(?message, "magellan");
+        let packet = match message {
+            FromApp::Command(code, lparam) => {
+                self.magellan_command(code & 0xFFFF, lparam, now, p);
+                return;
+            }
+            FromApp::Sync(name, wparam, lparam) => app_sync(name, wparam, lparam),
+            FromApp::Packet(data) => SyncPacket::decode(&data).ok(),
+        };
+        let Some(packet) = packet else {
+            tracing::warn!("bad Magellan sync message");
+            return;
+        };
+        // SolidWorks sends its first packets before it knows its code; the
+        // stock server drops them too.
+        let Some(handle) = self.by_hash(packet.hash_code) else {
+            tracing::debug!(?packet, "no app with this code");
+            return;
+        };
+        if packet.opcode == Opcode::Get {
+            if let SyncReply::Ok(reply) = self.sync_get(handle, &packet, usize::MAX) {
+                self.emit(handle, &Event::Sync(reply), p);
+            }
+        } else if let Err(e) = self.sync_set(handle, &packet, now, p) {
+            tracing::warn!(?packet, %e, "bad Magellan packet");
+        }
+    }
+
+    fn by_hash(&self, hash: u32) -> Option<u64> {
+        let same = |c: &&Conn| c.magellan && c.hash & 0xFFFF == hash & 0xFFFF;
+        self.conns.iter().rev().find(same).map(|c| c.handle)
+    }
+
+    fn magellan_command(&mut self, code: u32, lparam: u64, now: u64, p: &mut impl Platform) {
+        match code {
+            command::REGISTER_WINDOW => self.magellan_register(lparam, now, p),
+            command::SET_ENABLED => {
+                let handle = self.by_hash((lparam >> 16) as u32);
+                if let Some(c) = handle.and_then(|h| self.conn(h)) {
+                    c.enabled = lparam & 0xFFFF != 0;
+                    self.refocus(now, p);
+                }
+            }
+            command::GET_DEVICE_TYPE => p.send_magellan(
+                lparam,
+                ToApp::Post(message::COMMAND, command::DEVICE_TYPE, MAGELLAN_DEVICE_TYPE),
+            ),
+            command::GET_DEVICE_PORT => p.send_magellan(
+                lparam,
+                ToApp::Post(
+                    message::COMMAND,
+                    command::DEVICE_PORT,
+                    DEVICE_PORT_LPARAM.into(),
+                ),
+            ),
+            _ => {}
+        }
+    }
+
+    /// Apps register again each time they are activated; that makes their
+    /// window the newest and repeats the query.
+    fn magellan_register(&mut self, hwnd: u64, now: u64, p: &mut impl Platform) {
+        let known = |c: &Conn| c.magellan && c.hwnd == hwnd;
+        let handle = if let Some(i) = self.conns.iter().position(known) {
+            let c = self.conns.remove(i);
+            let handle = c.handle;
+            self.conns.push(c);
+            handle
+        } else {
+            let Some(link) = p.open_magellan(hwnd) else {
+                tracing::debug!(hwnd, "not registered");
+                return;
+            };
+            tracing::info!(exe = link.exe, pid = link.pid, hwnd, "Magellan app");
+            // SolidWorks gets V3DCMDs, Cube3D button messages (their traces).
+            // The stock server decides by application profile.
+            let style = if link.exe.eq_ignore_ascii_case("SLDWORKS.EXE") {
+                ButtonStyle::V3dCmd
+            } else {
+                ButtonStyle::Classic
+            };
+            let hash = server_hash_code(link.exe.as_bytes(), hwnd as u32);
+            self.next_handle += 0x10;
+            let handle = self.next_handle;
+            self.conns.push(Conn {
+                magellan: true,
+                ..Conn::new(
+                    handle,
+                    link.map_num,
+                    hwnd,
+                    0,
+                    link.pid,
+                    link.exe,
+                    hash,
+                    style,
+                )
+            });
+            handle
+        };
+        self.refocus(now, p);
+        self.query(self.focused.filter(|&f| f == handle), now);
+    }
+
+    // ----- opening and closing -----
 
     fn open(
         &mut self,
@@ -892,7 +1093,7 @@ impl Server {
             self.conns
                 .iter()
                 .rev()
-                .find(|c| c.pid == self.foreground && c.attached.is_none())
+                .find(|c| c.pid == self.foreground && c.attached.is_none() && c.enabled)
                 .map(|c| c.handle)
         });
         // An attached handle with a grab takes over from what it is attached
@@ -938,8 +1139,14 @@ impl Server {
         }
         let counter = self.counter;
         tracing::trace!(handle, counter, ?event, "event");
-        if let Some(c) = self.conn(handle) {
-            p.send(c.map_num, kind, counter, &event.encode());
+        match self.conn(handle) {
+            Some(c) if c.magellan => {
+                if let Some(message) = to_magellan(event) {
+                    p.send_magellan(c.hwnd, message);
+                }
+            }
+            Some(c) => p.send(c.map_num, kind, counter, &event.encode()),
+            None => {}
         }
     }
 
@@ -1192,6 +1399,8 @@ impl Conn {
             pid,
             app,
             hash,
+            magellan: false,
+            enabled: true,
             style,
             button_mask: 0,
             last_event: 0,
