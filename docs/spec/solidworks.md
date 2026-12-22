@@ -64,7 +64,7 @@ Order of work:
 
 Read with `HasPerspective`, `Scale2`, `IOrientation2` (16 doubles) and `ITranslation2`; written back with `Scale2`, `IOrientation2`, `ITranslation2`, then `GraphicsRedraw`.
 
-Checked against 3950 recorded movements in SolidWorks (2026-12-22: a part, an assembly and a drawing from its own samples, parallel and perspective): the formulas below give the recorded scale, orientation and translation to within 1e-15 **[trace]**. 281 more scrolled the feature tree and left the view as it was.
+Checked against 3742 recorded movements in SolidWorks (2026-12-22: a part, an assembly and a drawing from its own samples, parallel and perspective): the formulas below give the recorded scale, orientation and translation to within 1e-15 **[trace]**. 281 more scrolled the feature tree and left the view as it was.
 
 `IOrientation2` is a 4×4 matrix by rows: the 3×3 rotation *O*, with a shift *d* in elements 12 to 14 and 1 in the last. SolidWorks shows a model point *x* at `scale·(x·O + d) + T`, with row vectors, *T* being `ITranslation2`. One movement:
 
