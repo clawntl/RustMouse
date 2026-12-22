@@ -6,6 +6,7 @@ use std::collections::HashMap;
 
 use rmservice::profile::{self, Action, Click};
 use rmservice::server::{Device, FromApp, Link, MenuControl, Platform, Reply, Server, ToApp};
+use rmservice::settings::Settings;
 use rustmouse_hid::{Axes, VirtualKey};
 use rustmouse_spw_proto::command::{DeviceInfoReply, DriverInfoReply, OpenReply, OpenRequest};
 use rustmouse_spw_proto::event::{Event, SpwEvent, kind};
@@ -67,6 +68,7 @@ struct Fake {
     menus: Vec<MenuControl>,
     settings_opened: u32,
     done: Vec<String>,
+    bridge: Vec<String>,
 }
 
 const PID: u32 = 4242;
@@ -86,6 +88,7 @@ impl Fake {
             menus: Vec::new(),
             settings_opened: 0,
             done: Vec::new(),
+            bridge: Vec::new(),
         }
     }
 
@@ -126,6 +129,9 @@ impl Platform for Fake {
     }
     fn send_magellan(&mut self, hwnd: u64, message: ToApp) {
         self.magellan.push((hwnd, message));
+    }
+    fn send_bridge(&mut self, _map_num: u32, lines: &str) {
+        self.bridge.extend(lines.lines().map(str::to_owned));
     }
     fn type_keys(&mut self, keys: &[(u16, bool)]) {
         self.typed.extend(keys);
@@ -869,6 +875,66 @@ fn keys_of_an_app_that_reads_the_device() {
     s.device_added(other, &mut p);
     press(&mut s, &mut p, Shift);
     assert_eq!(p.typed, [(0xA0, true), (0xA0, false)]);
+}
+
+#[test]
+fn solidcraft_leaves_the_device_to_us() {
+    use VirtualKey::{Esc, Fit, Menu, Rotate};
+    let (mut s, mut p) = (server(), Fake::new("solidcraft.exe"));
+    let link = Link {
+        map_num: 1 << 31,
+        pid: PID,
+        exe: "solidcraft.exe".into(),
+    };
+    s.bridge_opened(link, 1000, &mut p);
+    let hello = r#"{"device":"SpaceMouse Pro","server":"RustMouse","t":"hello"}"#;
+    assert_eq!(std::mem::take(&mut p.bridge), [hello, r#"{"t":"rest"}"#]);
+    // Nothing while another window is in front.
+    s.motion([350, 0, 0, 0, 0, 0], 1100, &mut p);
+    s.motion([0; 6], 1110, &mut p);
+    assert_eq!(p.bridge.len(), 0);
+    s.set_foreground(PID, 1200, &mut p);
+    p.bridge.clear();
+    // The device's own axes, at the user's speed for it.
+    let mut settings = Settings::default();
+    let speed = rmservice::settings::Speed {
+        overall: 0.5,
+        ..Default::default()
+    };
+    settings.apps.entry("SolidCraft".into()).or_default().speed = Some(speed);
+    s.set_settings(settings, &mut p);
+    let mut last = |s: &mut Server, axes, now| -> serde_json::Value {
+        s.motion(axes, now, &mut p);
+        serde_json::from_str(&p.bridge.pop().unwrap()).unwrap()
+    };
+    let moved = last(&mut s, [350, 0, -350, 0, 70, 0], 1300);
+    assert_eq!(moved["t"], "motion");
+    let axes = ["tx", "ty", "tz", "rx", "ry", "rz"].map(|a| moved[a].as_f64().unwrap());
+    assert_eq!(axes, [0.5, 0.0, -0.5, 0.0, 0.1, 0.0]);
+    assert_eq!(last(&mut s, [0; 6], 1400)["t"], "rest");
+    // Without turning.
+    s.button(Rotate, true, 1500, &mut p);
+    s.button(Rotate, false, 1510, &mut p);
+    p.bridge.clear();
+    s.motion([0, 0, 0, 350, 0, 0], 1600, &mut p);
+    s.motion([0; 6], 1700, &mut p);
+    assert!(
+        p.bridge.iter().all(|l| !l.contains("motion")),
+        "{:?}",
+        p.bridge
+    );
+    // All keys are ours now.
+    p.bridge.clear();
+    for key in [Fit, Esc, Menu] {
+        s.button(key, true, 1800, &mut p);
+        s.button(key, false, 1810, &mut p);
+    }
+    assert_eq!(p.bridge, [r#"{"name":"fit","t":"view"}"#]);
+    assert_eq!(p.typed, [(0x1B, true), (0x1B, false)]);
+    assert!(matches!(p.menus[0], MenuControl::Open { .. }));
+    // Until it goes.
+    s.clients_died(&[1 << 31], 1900, &mut p);
+    assert_eq!((s.connections(), p.closed), (0, vec![1 << 31]));
 }
 
 #[test]

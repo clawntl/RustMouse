@@ -22,6 +22,7 @@ use rustmouse_spw_proto::magellan::{
 use rustmouse_spw_proto::sync::{Opcode, SyncPacket, SyncReply, item, server_hash_code, wstr_at};
 use rustmouse_spw_proto::{Command, DecodeError, HandleWidth, OpenTarget, Reader, Writer};
 
+use crate::bridge;
 use crate::profile::{self, Action, Click, KeyStroke, Menu, Motion, Profile};
 use crate::settings::{self, Light, Press, SPEED, Settings, Speed};
 
@@ -119,6 +120,8 @@ pub trait Platform {
     fn open_magellan(&mut self, hwnd: u64) -> Option<Link>;
     /// Sends something to a Magellan app's window.
     fn send_magellan(&mut self, hwnd: u64, message: ToApp);
+    /// Sends lines to SolidCraft, which has this map number.
+    fn send_bridge(&mut self, map_num: u32, lines: &str);
     /// Types on the keyboard, in whatever window has the keyboard focus.
     fn type_keys(&mut self, keys: &[KeyStroke]);
     /// Types text, whatever keys the keyboard has for it.
@@ -325,6 +328,8 @@ struct Conn {
     hash: u32,
     /// Uses the Magellan window messages instead of an event map.
     magellan: bool,
+    /// SolidCraft, over its navigation bridge: no event map and no window.
+    bridge: bool,
     /// A Magellan app can turn its connection off (command 0x6C35).
     enabled: bool,
     style: ButtonStyle,
@@ -589,8 +594,8 @@ impl Server {
         }
     }
 
-    /// Whether the application in front handles this keyboard key of the
-    /// device itself.
+    /// Whether the application in front handles this key of the device
+    /// itself. Not while it is connected.
     fn handled(&self, key: VirtualKey, p: &mut impl Platform) -> bool {
         let app = profile::find(&p.exe_name(self.foreground), "");
         self.focused.is_none() && app.is_some_and(|a| a.handles(self.device.pid, key))
@@ -921,6 +926,34 @@ impl Server {
         };
         self.refocus(now, p);
         self.query(self.focused.filter(|&f| f == handle), now);
+    }
+
+    // ----- SolidCraft -----
+
+    /// SolidCraft connected to its navigation bridge.
+    pub fn bridge_opened(&mut self, link: Link, now: u64, p: &mut impl Platform) {
+        tracing::info!(exe = link.exe, pid = link.pid, "SolidCraft connected");
+        p.send_bridge(link.map_num, &bridge::greeting(&self.device.name));
+        // It is asked for by name, as only SolidCraft speaks this protocol:
+        // its file could be called something else.
+        let profile = profile::find(bridge::EXE, "");
+        self.next_handle += 0x10;
+        self.conns.push(Conn {
+            bridge: true,
+            profile,
+            settings: settings::app_name(bridge::EXE, ""),
+            ..Conn::new(
+                self.next_handle,
+                link.map_num,
+                0,
+                0,
+                link.pid,
+                link.exe,
+                0,
+                ButtonStyle::V3dCmd,
+            )
+        });
+        self.refocus(now, p);
     }
 
     // ----- opening and closing -----
@@ -1329,6 +1362,11 @@ impl Server {
                     p.send_magellan(c.hwnd, message);
                 }
             }
+            Some(c) if c.bridge => {
+                if let Some(line) = bridge::message(event) {
+                    p.send_bridge(c.map_num, &line);
+                }
+            }
             Some(c) => p.send(c.map_num, kind, counter, &event.encode()),
             None => {}
         }
@@ -1406,9 +1444,12 @@ impl Server {
 
     /// A button changed.
     pub fn button(&mut self, key: VirtualKey, pressed: bool, now: u64, p: &mut impl Platform) {
+        if pressed && self.handled(key, p) {
+            return;
+        }
         let keyboard = profile::keyboard_key(key).filter(|_| {
             if pressed {
-                !self.replaced(key, p) && !self.handled(key, p)
+                !self.replaced(key, p)
             } else {
                 !self.held.contains(&key)
             }
@@ -1847,6 +1888,7 @@ impl Conn {
             app,
             hash,
             magellan: false,
+            bridge: false,
             enabled: true,
             style,
             profile: None,

@@ -45,6 +45,7 @@ fn device_server(prefix: &str) -> InputSender {
         hid: false,
         foreground: None,
         settings: None,
+        bridge: None,
         rpc: None,
     };
     let (tx, rx) = channel();

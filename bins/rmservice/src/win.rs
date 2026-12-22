@@ -10,6 +10,7 @@
 
 use std::collections::HashMap;
 use std::io;
+use std::net::TcpStream;
 use std::path::PathBuf;
 use std::ptr::{null, null_mut};
 use std::sync::Arc;
@@ -21,8 +22,11 @@ use rustmouse_spw_proto::names;
 use rustmouse_spw_proto::ring::{self, Notification, Ring};
 use windows_sys::Wdk::Foundation::{NtQueryObject, ObjectBasicInformation};
 use windows_sys::Win32::Foundation::{
-    CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, INVALID_HANDLE_VALUE, LPARAM,
-    LRESULT, LocalFree, WAIT_FAILED, WAIT_OBJECT_0, WPARAM,
+    CloseHandle, ERROR_ALREADY_EXISTS, ERROR_INSUFFICIENT_BUFFER, GetLastError, HANDLE, HWND,
+    INVALID_HANDLE_VALUE, LPARAM, LRESULT, LocalFree, WAIT_FAILED, WAIT_OBJECT_0, WPARAM,
+};
+use windows_sys::Win32::NetworkManagement::IpHelper::{
+    GetExtendedTcpTable, TCP_TABLE_OWNER_PID_CONNECTIONS,
 };
 use windows_sys::Win32::Security::Authorization::{
     ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
@@ -56,6 +60,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     WNDCLASSW, WS_POPUP,
 };
 
+use crate::bridge::{self, News};
 use crate::device::{Input, Monitor};
 use crate::magellan;
 use crate::profile::{Click, KeyStroke};
@@ -90,6 +95,8 @@ pub struct Options {
     pub foreground: Option<u32>,
     /// The user's settings file.
     pub settings: Option<PathBuf>,
+    /// The port SolidCraft connects to; 0 takes any.
+    pub bridge: Option<u16>,
     /// RPC endpoint for CATIA. Only one server in a process can have one.
     pub rpc: Option<String>,
 }
@@ -103,6 +110,7 @@ impl Default for Options {
             hid: true,
             foreground: None,
             settings: None,
+            bridge: None,
             rpc: None,
         }
     }
@@ -323,6 +331,8 @@ struct WinPlatform {
     /// Windows of Magellan apps and their processes, by map number.
     apps: HashMap<u32, (HWND, Option<Handle>)>,
     next_app: u32,
+    /// SolidCraft's connections, by map number.
+    bridges: HashMap<u32, Arc<TcpStream>>,
     /// For the menu, which runs on its own thread.
     sender: InputSender,
     /// The last radial menu.
@@ -384,6 +394,44 @@ impl SettingsFile {
             }
         }
     }
+}
+
+/// The process at the other end of a connection on this computer.
+fn client_pid(stream: &TcpStream) -> Option<u32> {
+    const AF_INET: u32 = 2;
+    // Ports are in network order, in the low half.
+    let port = |port: u16| u32::from(port.to_be());
+    let theirs = port(stream.peer_addr().ok()?.port());
+    let ours = port(stream.local_addr().ok()?.port());
+    // As u32, for the alignment. The table can grow between two calls.
+    let mut table: Vec<u32> = Vec::new();
+    for _ in 0..5 {
+        let mut size = (table.len() * 4) as u32;
+        // SAFETY: `table` is writable for `size` bytes and `size` is a valid
+        // pointer; the reserved argument is 0.
+        let status = unsafe {
+            GetExtendedTcpTable(
+                table.as_mut_ptr().cast(),
+                &mut size,
+                0,
+                AF_INET,
+                TCP_TABLE_OWNER_PID_CONNECTIONS,
+                0,
+            )
+        };
+        match status {
+            0 if !table.is_empty() => break,
+            0 | ERROR_INSUFFICIENT_BUFFER => table.resize(size as usize / 4 + 64, 0),
+            _ => return None,
+        }
+    }
+    // A count, then rows of state, local address and port, remote address and
+    // port, and process (MIB_TCPROW_OWNER_PID).
+    let (&count, rows) = table.split_first()?;
+    rows.chunks_exact(6)
+        .take(count as usize)
+        .find(|row| (row[2] & 0xFFFF, row[4] & 0xFFFF) == (theirs, ours))
+        .map(|row| row[5])
 }
 
 /// Executable base name of a process and a handle to wait on.
@@ -470,6 +518,7 @@ impl Platform for WinPlatform {
     fn close_link(&mut self, map_num: u32) {
         self.links.remove(&map_num);
         self.apps.remove(&map_num);
+        self.bridges.remove(&map_num);
     }
 
     fn send(&mut self, map_num: u32, kind: u32, counter: u8, data: &[u8]) {
@@ -568,6 +617,12 @@ impl Platform for WinPlatform {
 
     fn send_magellan(&mut self, hwnd: u64, message: ToApp) {
         self.magellan.send(hwnd, message);
+    }
+
+    fn send_bridge(&mut self, map_num: u32, lines: &str) {
+        if let Some(stream) = self.bridges.get(&map_num) {
+            bridge::send(stream, lines);
+        }
     }
 
     fn type_keys(&mut self, keys: &[KeyStroke]) {
@@ -975,6 +1030,7 @@ pub struct Service {
     inputs: Receiver<Input>,
     sender: InputSender,
     rpc: Option<Endpoint>,
+    bridge: Option<bridge::Listener>,
     _instance: Handle,
 }
 
@@ -1025,6 +1081,13 @@ impl Service {
         // Last: a client that sees the window expects the rest to be there.
         let window = DriverWindow::create(prefix)?;
         let sender = InputSender { tx, wake };
+        // Every other app works without it.
+        let bridge = options.bridge.and_then(|port| {
+            let news = sender.clone();
+            bridge::Listener::start(port, move |n| news.send(Input::Bridge(n)))
+                .inspect_err(|e| tracing::error!(%e, port, "no bridge for SolidCraft"))
+                .ok()
+        });
         Ok(Self {
             platform: WinPlatform {
                 prefix: prefix.to_owned(),
@@ -1035,6 +1098,7 @@ impl Service {
                 magellan,
                 apps: HashMap::new(),
                 next_app: 0,
+                bridges: HashMap::new(),
                 sender: sender.clone(),
                 open_menu: rustmouse_radial::Control::default(),
                 reports: None,
@@ -1046,6 +1110,7 @@ impl Service {
             inputs,
             sender,
             rpc,
+            bridge,
             _instance: instance,
         })
     }
@@ -1058,6 +1123,11 @@ impl Service {
     /// The driver window, for a clean stop with `WM_CLOSE`.
     pub fn hwnd(&self) -> HWND {
         self.window.hwnd
+    }
+
+    /// The port SolidCraft can connect to.
+    pub fn bridge_port(&self) -> Option<u16> {
+        self.bridge.as_ref().map(bridge::Listener::port)
     }
 
     /// The window Magellan apps talk to.
@@ -1165,6 +1235,14 @@ impl Service {
                     Input::Removed(path) => self.server.device_removed(&path, now, p),
                     Input::Motion(axes) => self.server.motion(axes, now, p),
                     Input::Button(key, pressed) => self.server.button(key, pressed, now, p),
+                    Input::Bridge(News::Opened(map_num, stream)) => {
+                        let pid = client_pid(&stream).unwrap_or(0);
+                        let (exe, _) = process_info(pid);
+                        p.bridges.insert(map_num, stream);
+                        self.server
+                            .bridge_opened(Link { map_num, pid, exe }, now, p);
+                    }
+                    Input::Bridge(News::Closed(n)) => self.server.clients_died(&[n], now, p),
                     Input::Event(event) => self.server.event(&event, p),
                     Input::Menu(number, choice) => self.server.menu_closed(number, choice, p),
                 }

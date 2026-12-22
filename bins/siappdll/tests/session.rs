@@ -35,6 +35,7 @@ impl Server {
             hid: false,
             foreground: None,
             settings: None,
+            bridge: None,
             rpc: None,
         };
         let (tx, rx) = std::sync::mpsc::channel();

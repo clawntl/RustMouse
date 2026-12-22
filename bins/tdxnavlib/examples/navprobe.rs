@@ -468,6 +468,7 @@ mod probe {
             hid: false,
             foreground: None,
             settings: None,
+            bridge: None,
             rpc: None,
         };
         std::thread::spawn(move || {

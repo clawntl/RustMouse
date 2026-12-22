@@ -9,14 +9,14 @@
 //! - [`profile`]: what the keys do in each application.
 //! - [`rpc`]: the RPC endpoint CATIA finds that window with.
 //! - [`settings`]: the user's changes to that, and speeds.
+//! - [`bridge`]: SolidCraft's connection.
 //! - [`shortcut`]: keyboard shortcuts as text.
 //! - [`win`]: kernel objects, windows and the main loop.
 //!
 //! The wire protocols are described in `docs/spec/spaceware-ipc.md` and
 //! `docs/spec/magellan.md`.
 
-pub mod server;
-
+pub mod bridge;
 #[cfg(windows)]
 pub mod commands;
 #[cfg(windows)]
@@ -29,6 +29,7 @@ pub mod magellan;
 pub mod profile;
 #[cfg(windows)]
 pub mod rpc;
+pub mod server;
 pub mod settings;
 pub mod shortcut;
 pub mod tables;

@@ -100,8 +100,8 @@ pub struct Profile {
     pub banks: &'static [(&'static str, Keys)],
     /// It reads the device itself, so its motion is not ours to change.
     pub reads_device: bool,
-    /// Keyboard keys of the device that it handles itself, by the
-    /// product ID of the device. Typing them too would press them twice.
+    /// Keys of the device that it handles itself while it is not connected, by
+    /// the product ID of the device. Doing something too would do it twice.
     pub handles: &'static [(u16, &'static [VirtualKey])],
 }
 
@@ -725,7 +725,8 @@ pub static PROFILES: [Profile; 6] = [
         reads_device: true,
         handles: &[],
     },
-    // Reads the device itself too, and gives its keys jobs of its own: on a
+    // Leaves the device to us once it is connected (`bridge.rs`). Until then it
+    // reads the device itself, and gives its keys jobs of its own: on a
     // SpaceMouse Pro all but 1-4 (Menu opens its settings for the device).
     // Source: MEASURED in crates/space-mouse/src/buttons.rs of 0.69.1. Other
     // devices we know start without jobs there.
@@ -735,14 +736,18 @@ pub static PROFILES: [Profile; 6] = [
         banks: &[(
             "",
             &[
+                (MenuKey, Open(&SOLIDCRAFT_VIEW)),
                 (K1, Open(&SOLIDCRAFT_MODEL)),
                 (K2, Open(&SOLIDCRAFT_SKETCH)),
                 (K3, Open(&SOLIDCRAFT_VIEW)),
                 (K4, cmd("solidcraft.search")),
             ],
         )],
-        reads_device: true,
-        handles: &[(0xC62B, &[Esc, Alt, Shift, Ctrl])],
+        reads_device: false,
+        handles: &[(
+            0xC62B,
+            &[MenuKey, Fit, Top, Right, Front, Esc, Alt, Shift, Ctrl],
+        )],
     },
 ];
 
@@ -759,7 +764,8 @@ impl Profile {
         [bank, ""].iter().find_map(|name| self.in_bank(name, key))
     }
 
-    /// Whether the application handles this keyboard key of the device itself.
+    /// Whether the application handles this key of the device itself while it
+    /// is not connected.
     pub fn handles(&self, device: u16, key: VirtualKey) -> bool {
         let mut all = self.handles.iter();
         all.any(|(d, keys)| *d == device && keys.contains(&key))

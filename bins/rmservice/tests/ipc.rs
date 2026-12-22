@@ -204,6 +204,7 @@ fn start(prefix: &str, idle: Duration) -> (InputSender, std::thread::JoinHandle<
         hid: false,
         foreground: None,
         settings: None,
+        bridge: None,
         rpc: None,
     };
     let (tx, rx) = std::sync::mpsc::channel();
@@ -523,4 +524,61 @@ fn catia_session() {
     unsafe { DestroyWindow(hwnd) };
     thread.join().unwrap();
     assert!(rpc.call(procedure::DRIVER_WINDOW, &[]).is_err());
+}
+
+/// SolidCraft's side of its navigation bridge, on a port of its own.
+#[test]
+fn solidcraft() {
+    use std::io::{BufRead, BufReader, Write};
+    use std::net::TcpStream;
+
+    let options = Options {
+        prefix: format!("rmtest-s-{}-", std::process::id()),
+        idle_exit: Some(Duration::from_millis(1000)),
+        hid: false,
+        foreground: Some(std::process::id()),
+        bridge: Some(0),
+        ..Options::default()
+    };
+    let (tx, rx) = std::sync::mpsc::channel();
+    let thread = std::thread::spawn(move || {
+        let service = Service::new(options).unwrap();
+        tx.send((service.sender(), service.bridge_port().unwrap()))
+            .unwrap();
+        service.run().unwrap();
+    });
+    let (input, port) = rx.recv().unwrap();
+    let connect = || {
+        let stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        let wait = Some(Duration::from_secs(5));
+        stream.set_read_timeout(wait).unwrap();
+        stream
+    };
+    // Anyone else is turned away.
+    let mut other = connect();
+    other.write_all(b"GET / HTTP/1.1\r\n\r\n").unwrap();
+    let mut answer = String::new();
+    let _ = BufReader::new(&other).read_line(&mut answer);
+    assert_eq!(answer, "");
+
+    let mut stream = connect();
+    let hello = "{\"t\":\"hello\",\"app\":\"solidcraft\",\"version\":\"0.69.1\"}\n";
+    stream.write_all(hello.as_bytes()).unwrap();
+    let lines = BufReader::new(stream.try_clone().unwrap()).lines();
+    let mut lines = lines.map(|l| serde_json::from_str::<serde_json::Value>(&l.unwrap()).unwrap());
+    assert_eq!(lines.next().unwrap()["server"], "RustMouse");
+    assert_eq!(lines.next().unwrap()["t"], "rest");
+    // It is known as the process in front, so it gets the motion, again and
+    // again: SolidCraft takes half a second without news for rest.
+    input.send(Input::Motion([0, 0, 0, 0, 0, 175]));
+    let mut moved = lines.by_ref().filter(|l| l["t"] == "motion");
+    for _ in 0..5 {
+        assert_eq!(moved.next().unwrap()["rz"], 0.5);
+    }
+    input.send(Input::Motion([0; 6]));
+    assert!(lines.any(|l| l["t"] == "rest"));
+    // The server goes when SolidCraft has gone.
+    drop(lines);
+    drop(stream);
+    thread.join().unwrap();
 }

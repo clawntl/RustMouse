@@ -652,6 +652,7 @@ mod client {
                 hid: false,
                 foreground: Some(std::process::id()),
                 settings: None,
+                bridge: None,
                 rpc: None,
             };
             std::thread::spawn(move || {

@@ -434,8 +434,7 @@ impl Window {
     }
 
     fn general(&mut self, ui: &mut Ui) {
-        let hint = "Speeds for every application without its own. OrcaSlicer and SolidCraft have \
-                    their own settings.";
+        let hint = "Speeds for every application without its own. OrcaSlicer has its own settings.";
         tidy_ui::heading_with(ui, "All applications", hint, |ui| {
             let mut devices: Vec<_> = device::all()
                 .iter()
@@ -490,7 +489,8 @@ impl Window {
             }
             "OrcaSlicer" => "OrcaSlicer has its own speed settings.",
             "SolidCraft" => {
-                "SolidCraft has its own speed settings, and its own jobs for all keys but 1 to 4."
+                "In SolidCraft, turn on \"Navigate with a device app on this computer\" under \
+                 Preferences, Input, 3D mouse. Until then only buttons 1 to 4 work from here."
             }
             app if own => app,
             _ => "",

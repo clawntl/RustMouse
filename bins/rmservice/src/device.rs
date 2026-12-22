@@ -35,6 +35,8 @@ pub enum Input {
     Button(VirtualKey, bool),
     /// The radial menu with this number closed, with the chosen item.
     Menu(u32, Option<usize>),
+    /// SolidCraft connected or went away.
+    Bridge(crate::bridge::News),
     /// An event for the client that has the device, made by an action.
     Event(rustmouse_spw_proto::event::Event),
 }
