@@ -19,6 +19,10 @@ Frida script for the legacy Magellan window-message transport (hooks in `UdTrans
 
 Frida script for NavLib clients, for example KiCad. It hooks the exports of the stock `TDxNavLib.dll` (`NlCreate`, `NlClose`, `NlReadValue`, `NlWriteValue`) in the app process, plus the property accessors the app registers. It logs every call with decoded `value_t` values (docs/spec/navlib.md). Apps load the DLL on demand, so spawn the app with the script loaded (REA `start_frida_session` with `mode: spawn`, `load_frida_script`, then `resume_frida_session`); the script waits for the DLL. Output is buffered. Run `s80trace.js` on 3DxService at the same time to see the library's SpaceWare side.
 
+## `swtrace.js`
+
+Frida script for the stock SolidWorks add-in. Attach it to `SLDWORKS.EXE`, not to 3DxService. Around each movement it logs the input, the view before and after, the centre of rotation, and the dragged part; also the commands and view keys. It records no document names. It hooks functions of `TDxSW64.dll` 3.8.0.21825 by address and refuses any other file. What to do while it records is in docs/spec/solidworks.md §9. Not yet run.
+
 ## TDxInput
 
 No third-party TDxInput app is available, so the oracle is our own client, `cargo run -p rustmouse-tdxinput --example tdxclient -- 60`. It opens a small window; click it so it has focus, then use the device. It prints the API side to stdout. Run `s80trace.js` on 3DxService at the same time for the SpaceWare side.
