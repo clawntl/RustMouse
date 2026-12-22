@@ -19,7 +19,7 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
 use windows::core::{Result, w};
-use windows_numerics::Vector2;
+use windows_numerics::{Matrix3x2, Vector2};
 
 use crate::{INNER, MARGIN, Menu, OUTER, icon};
 
@@ -130,11 +130,43 @@ fn color(c: Rgb, a: f32) -> D2D1_COLOR_F {
 }
 
 /// A point at `radius` in the direction `angle` (0 up, clockwise).
+/// Between two colours.
+fn mix(from: Rgb, to: Rgb, part: f32) -> Rgb {
+    [16, 8, 0].into_iter().fold(0, |c, shift| {
+        let at = |c: Rgb| (c >> shift & 0xFF) as f32;
+        let v = at(from) + (at(to) - at(from)) * part;
+        c | (v.round() as Rgb) << shift
+    })
+}
+
 fn polar(middle: f32, radius: f32, angle: f32) -> Vector2 {
     let (sin, cos) = (angle - FRAC_PI_2).sin_cos();
     Vector2 {
         x: middle + radius * cos,
         y: middle + radius * sin,
+    }
+}
+
+/// How much each item is highlighted, from 0 to 1, on the way to its state.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Glow(Vec<f32>);
+
+impl Glow {
+    /// At its end, with one item lit.
+    pub fn of(count: usize, lit: Option<usize>) -> Self {
+        Self((0..count).map(|i| f32::from(lit == Some(i))).collect())
+    }
+
+    /// Goes on by a part of the whole way. False if there was nothing to do.
+    pub fn step(&mut self, lit: Option<usize>, part: f32) -> bool {
+        let mut moved = false;
+        for (i, glow) in self.0.iter_mut().enumerate() {
+            let to = f32::from(lit == Some(i));
+            let next = *glow + (to - *glow).clamp(-part, part);
+            moved |= next != *glow;
+            *glow = next;
+        }
+        moved
     }
 }
 
@@ -243,8 +275,20 @@ impl Canvas {
         }
     }
 
+    /// Premultiplied BGRA pixels, top row first, and the width and height.
+    pub fn picture(&self) -> (Vec<u8>, usize) {
+        (self.pixels().to_vec(), self.size as usize)
+    }
+
     /// Draws the menu with item `hover` highlighted.
     pub fn draw(&self, hover: Option<usize>) -> Result<()> {
+        let full = Glow::of(self.menu.items.len(), hover);
+        self.draw_part(hover, &full, 1.0)
+    }
+
+    /// Draws the menu with `hover` named in the middle, highlights that are
+    /// on their way, and the ring at `size` of its own.
+    pub fn draw_part(&self, hover: Option<usize>, glow: &Glow, size: f32) -> Result<()> {
         let all = RECT {
             left: 0,
             top: 0,
@@ -259,6 +303,13 @@ impl Canvas {
             t.BindDC(self.dc, &all)?;
             t.BeginDraw();
             t.Clear(Some(&color(0, 0.0)));
+            t.SetTransform(&Matrix3x2 {
+                m11: size,
+                m22: size,
+                m31: middle * (1.0 - size),
+                m32: middle * (1.0 - size),
+                ..Default::default()
+            });
             self.shadow(middle)?;
             let brush = |c| t.CreateSolidColorBrush(&color(c, 1.0), None);
             let rounded = self.factory.CreateStrokeStyle(
@@ -268,21 +319,23 @@ impl Canvas {
                 },
                 None,
             )?;
-            let (item, accent) = (brush(self.theme.item)?, brush(self.theme.accent)?);
-            let (hovered, text) = (brush(self.theme.hover())?, brush(self.theme.text)?);
+            let (item, text) = (brush(self.theme.item)?, brush(self.theme.text)?);
             let count = self.menu.items.len();
             for (i, content) in self.menu.items.iter().enumerate() {
                 let shape = self.sector(middle, i, count)?;
-                let fill = if hover == Some(i) {
+                let lit = glow.0.get(i).copied().unwrap_or(0.0);
+                let fill = if lit > 0.0 {
                     // A rim: the same shape, a little larger.
+                    let accent = color(self.theme.accent, lit);
+                    let accent = t.CreateSolidColorBrush(&accent, None)?;
                     t.DrawGeometry(&shape, &accent, 2.0 * CORNER + 3.0, &rounded);
-                    &hovered
+                    brush(mix(self.theme.item, self.theme.hover(), lit))?
                 } else {
-                    &item
+                    item.clone()
                 };
-                t.FillGeometry(&shape, fill, None);
+                t.FillGeometry(&shape, &fill, None);
                 // A thick outline with round joins makes round corners.
-                t.DrawGeometry(&shape, fill, 2.0 * CORNER, &rounded);
+                t.DrawGeometry(&shape, &fill, 2.0 * CORNER, &rounded);
                 let at = polar(
                     middle,
                     (INNER + OUTER) / 2.0 + 5.0,
@@ -549,5 +602,5 @@ pub fn render(
 ) -> Result<(Vec<u8>, usize)> {
     let canvas = Canvas::new(menu.clone(), theme, scale)?;
     canvas.draw(hover)?;
-    Ok((canvas.pixels().to_vec(), canvas.size as usize))
+    Ok(canvas.picture())
 }

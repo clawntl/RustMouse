@@ -466,7 +466,11 @@ impl Window {
             |ui, free| {
                 picture.show(ui, free, device, None, |_| Default::default());
             },
-            |ui| speeds(ui, &mut store.value.speed, None),
+            |ui| {
+                tidy_ui::appear(ui, "card", "speeds of all", |ui| {
+                    speeds(ui, &mut store.value.speed, None);
+                });
+            },
         );
     }
 
@@ -538,7 +542,11 @@ impl Window {
             |ui, free| {
                 picture.show(ui, free, device, None, |_| Default::default());
             },
-            |ui| speeds(ui, &mut shown, Some(&mut same)),
+            |ui| {
+                tidy_ui::appear(ui, "card", ("speed", app), |ui| {
+                    speeds(ui, &mut shown, Some(&mut same));
+                });
+            },
         );
         let new = (!same).then_some(shown);
         if own != new {
@@ -548,13 +556,25 @@ impl Window {
 
     /// The device with the card for the chosen key, or the key's menu.
     fn buttons(&mut self, ui: &mut Ui, app: &str, profile: Option<&'static Profile>) {
+        // The device stays where it is; what is about another thing fades in.
+        let menu = self.editor.view().0;
+        let picture = (menu, menu.then(|| (app.to_owned(), self.bank.clone())));
+        let card = (app, self.bank.clone(), self.key as u32, self.editor.view());
         // Both parts change `self`; one after the other.
         let window = std::cell::RefCell::new(self);
         tidy_ui::beside(
             ui,
             CARD,
-            |ui, free| window.borrow_mut().device(ui, free, app, profile),
-            |ui| window.borrow_mut().key_card(ui, app, profile),
+            |ui, free| {
+                tidy_ui::appear(ui, "picture", picture, |ui| {
+                    window.borrow_mut().device(ui, free, app, profile);
+                });
+            },
+            |ui| {
+                tidy_ui::appear(ui, "card", card, |ui| {
+                    window.borrow_mut().key_card(ui, app, profile);
+                });
+            },
         );
     }
 
@@ -811,10 +831,13 @@ impl Window {
         }
         self.status_bar(ui);
         tidy_ui::sidebar(ui, |ui| self.sidebar(ui));
-        tidy_ui::page(ui, |ui| match self.page.clone() {
-            Page::General => self.general(ui),
-            Page::App(app) => self.application(ui, &app),
-            Page::Settings => self.own_settings(ui),
+        let settings = self.page == Page::Settings;
+        tidy_ui::page(ui, |ui| {
+            tidy_ui::appear(ui, "page", settings, |ui| match self.page.clone() {
+                Page::General => self.general(ui),
+                Page::App(app) => self.application(ui, &app),
+                Page::Settings => self.own_settings(ui),
+            });
         });
         self.add_dialog(ui);
         // Not for every step of a slider.

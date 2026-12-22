@@ -21,10 +21,10 @@ pub mod icon;
 mod win;
 
 #[cfg(windows)]
-pub use draw::{Theme, render};
+pub use draw::{Canvas, Glow, Theme, render};
 pub use icon::draw as draw_icon;
 #[cfg(windows)]
-pub use win::open;
+pub use win::{animations, open};
 
 /// Outer radius of the ring at 96 dpi.
 pub const OUTER: f32 = 196.0;

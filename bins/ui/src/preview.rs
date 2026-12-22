@@ -4,16 +4,78 @@ use crate::pictures::Pictures;
 use eframe::egui::{self, ColorImage, Rect, Sense, TextureHandle, Ui, Vec2};
 use rmservice::profile::Profile;
 use rmservice::settings::{ItemText, MenuText};
-use rustmouse_radial::{INNER, Item, MARGIN, Menu, OUTER, Theme, item_at, render};
+use rustmouse_radial::{Canvas, Glow, INNER, Item, MARGIN, Menu, OUTER, Theme, item_at};
 
 #[derive(Default)]
 pub struct Preview {
     /// The menu with its icons, and what it was made of.
     menu: Option<(MenuText, Menu)>,
-    /// The picture, with the highlighted item and the scale.
-    picture: Option<(Option<usize>, f32, TextureHandle)>,
+    picture: Option<Picture>,
     /// The item that is being moved.
     dragged: Option<usize>,
+}
+
+/// Seconds that a highlight takes.
+const LIGHT: f32 = 0.1;
+
+struct Picture {
+    canvas: Canvas,
+    scale: f32,
+    /// The highlighted item, and how far the highlights are.
+    light: Option<usize>,
+    glow: Glow,
+    texture: TextureHandle,
+}
+
+impl Picture {
+    fn new(ui: &Ui, menu: &Menu, scale: f32, light: Option<usize>) -> Result<Self, String> {
+        let canvas = Canvas::new(menu.clone(), Theme::system(), scale);
+        let canvas = canvas.map_err(|e| e.to_string())?;
+        let texture = ui.ctx().load_texture(
+            "menu",
+            ColorImage::filled([1, 1], egui::Color32::TRANSPARENT),
+            egui::TextureOptions::LINEAR,
+        );
+        let glow = Glow::of(menu.items.len(), light);
+        let mut picture = Self {
+            canvas,
+            scale,
+            light,
+            glow,
+            texture,
+        };
+        picture.draw()?;
+        Ok(picture)
+    }
+
+    fn draw(&mut self) -> Result<(), String> {
+        let drawn = self.canvas.draw_part(self.light, &self.glow, 1.0);
+        drawn.map_err(|e| e.to_string())?;
+        let (mut pixels, size) = self.canvas.picture();
+        for p in pixels.as_chunks_mut::<4>().0 {
+            p.swap(0, 2);
+        }
+        let image = ColorImage::from_rgba_premultiplied([size, size], &pixels);
+        self.texture.set(image, egui::TextureOptions::LINEAR);
+        Ok(())
+    }
+
+    /// Goes on to another highlight.
+    fn light(&mut self, ui: &Ui, light: Option<usize>) -> Result<(), String> {
+        let part = match ui.style().animation_time > 0.0 {
+            true => ui.input(|i| i.stable_dt.min(0.05)) / LIGHT,
+            false => 1.0,
+        };
+        let moved = self.glow.step(light, part);
+        if moved {
+            ui.ctx().request_repaint();
+        }
+        if moved || std::mem::replace(&mut self.light, light) != light {
+            self.light = light;
+            self.draw()?;
+        }
+        Ok(())
+    }
 }
 
 impl Preview {
@@ -84,26 +146,15 @@ impl Preview {
         // The one in the card, so that it is clear which that is.
         let light = selected.or(pointed);
         let scale = ui.ctx().pixels_per_point() * side / real;
-        let old = self.picture.as_ref();
-        if old.is_none_or(|(l, s, _)| (*l, *s) != (light, scale)) {
-            let menu = &self.menu.as_ref().expect("made above").1;
-            match render(menu, Theme::system(), scale, light) {
-                Ok((mut pixels, size)) => {
-                    for p in pixels.as_chunks_mut::<4>().0 {
-                        p.swap(0, 2);
-                    }
-                    let image = ColorImage::from_rgba_premultiplied([size, size], &pixels);
-                    let texture =
-                        ui.ctx()
-                            .load_texture("menu", image, egui::TextureOptions::LINEAR);
-                    self.picture = Some((light, scale, texture));
-                }
-                Err(e) => {
-                    tidy_ui::error(ui, &e.to_string());
-                }
-            }
+        let menu = &self.menu.as_ref().expect("made above").1;
+        let drawn = match &mut self.picture {
+            Some(picture) if picture.scale == scale => picture.light(ui, light),
+            old => Picture::new(ui, menu, scale, light).map(|new| *old = Some(new)),
+        };
+        if let Err(e) = drawn {
+            tidy_ui::error(ui, &e);
         }
-        if let Some((.., texture)) = &self.picture {
+        if let Some(Picture { texture, .. }) = &self.picture {
             let white = egui::Color32::WHITE;
             ui.painter()
                 .image(texture.id(), rect, crate::pictures::whole(), white);

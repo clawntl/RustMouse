@@ -96,7 +96,12 @@ SolidCraft 0.59.0 (`solidcraft.exe`, SHA-256 `b8f9a1af…d7ff1`) must stay unaff
 - **Consequence for RustMouse.**
   - Leave the user's existing `Cfg\*.xml` in place (never delete it on install or uninstall).
   - If our settings UI offers axis settings for SolidCraft, write them to this file with these fields. Otherwise SolidCraft keeps reading the last values 3DxWare saved.
-- **Keys and menus (wanted later: owner, 2026-12-22).** It keeps reading the motion itself; only keys need us. As for OrcaSlicer, rmservice can open a menu while its window is in front and type its keyboard shortcuts. To check first: what SolidCraft does with the device buttons itself (double handling), which shortcuts it has, and whether it offers another way to run commands and tell sketch from part.
+- **Keys and menus (wanted: owner, 2026-12-22).** SolidCraft is open source (Apache-2.0/MIT, https://github.com/tangency-labs/solidcraft; `docs/3d-mouse.md` and `docs/book/src/guide/shortcuts.md` of `main`, read 2026-12-22, about 0.69.1). [documented, nothing tried yet]
+  - It assigns the device's keys itself (Preferences › Input › 3D mouse › Buttons), so a key set in both places would act twice. Read directly, keys start without a job.
+  - It ignores wheel turns that 3DxWare makes from the cap.
+  - **Navigation bridge** ("Navigate with a device app on this computer", off by default). SolidCraft connects to `127.0.0.1:8765` (port can be changed) and tries again every second. Both sides send JSON lines of at most 4096 bytes. The other program can send `hello` (with `device`, a name in the USB strings: SolidCraft then leaves that 3D mouse alone), `motion` (six axes, −1 to 1, at least every 0.5 s), `rest`, `button`, `view`, and with `"state":1` it gets `context` (`sketch`, the ribbon tab, the workspace) and, for command IDs given in `watch`, those `unavailable` now.
+  - The bridge cannot start a command: that needs its keyboard shortcut (which the user can change), or a key with a job in SolidCraft's Buttons section (`button` 1–255).
+  - **Plan.** First a profile like OrcaSlicer's: menus and keys that type its default shortcuts while its window is in front. Then the bridge in rmservice: motion with our speed settings, no double keys, and other menus for sketch, part, assembly and drawing (`context` as the button bank). SolidCraft does not start rmservice, so that stays open together with the same question for Magellan apps.
 
 ### 4.2 OrcaSlicer and the RawInput transport [observed, 2026-12-10]
 

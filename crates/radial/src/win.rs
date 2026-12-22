@@ -26,18 +26,25 @@ use windows::Win32::UI::Input::KeyboardAndMouse::VK_ESCAPE;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{Result, w};
 
-use crate::draw::{Canvas, Theme};
+use crate::draw::{Canvas, Glow, Theme};
 use crate::{CLOSE, Control, MARGIN, Menu, OUTER, PRESSED, RELEASED, item_at};
 
 /// Holding the device key at least this long means "choose on release".
 const HOLD: Duration = Duration::from_millis(250);
-/// Fading in.
-const FADE: Duration = Duration::from_millis(90);
+/// Fading and growing in.
+const FADE: Duration = Duration::from_millis(120);
+/// Fading out. The choice does not wait for it.
+const LEAVE: Duration = Duration::from_millis(90);
+/// How long a highlight takes.
+const LIGHT: Duration = Duration::from_millis(80);
+/// The size it grows from.
+const SMALL: f32 = 0.92;
 /// How often the pointer is looked at.
 const FRAME: u32 = 10;
 
 /// Shows the menu that `menu` makes at the mouse pointer. `done` gets the chosen item, or `None`,
-/// on the menu's thread once the menu is gone. `menu` runs on that thread
+/// on the menu's thread once the menu takes no more input; it may still be fading
+/// out then. `menu` runs on that thread
 /// too, so it may read files.
 pub fn open(
     menu: impl FnOnce() -> Menu + Send + 'static,
@@ -48,18 +55,21 @@ pub fn open(
     std::thread::spawn(move || {
         // `done` has to run whatever happens, or the key stays with a menu
         // that is gone.
-        let choice = match catch_unwind(AssertUnwindSafe(|| run(menu(), &theirs))) {
-            Ok(Ok(choice)) => choice,
+        let (choice, shown) = match catch_unwind(AssertUnwindSafe(|| run(menu(), &theirs))) {
+            Ok(Ok((choice, shown))) => (choice, Some(shown)),
             Ok(Err(e)) => {
                 tracing::error!(%e, "radial menu failed");
-                None
+                (None, None)
             }
             Err(_) => {
                 tracing::error!("radial menu panicked");
-                None
+                (None, None)
             }
         };
         done(choice);
+        if let Some(shown) = shown {
+            shown.leave();
+        }
     });
     control
 }
@@ -129,6 +139,85 @@ impl Drop for Hook {
     }
 }
 
+/// "Animation effects" in Windows' settings.
+pub fn animations() -> bool {
+    let mut on = windows::core::BOOL(1);
+    // SAFETY: this query writes one BOOL, to a variable that outlives the
+    // call.
+    let _ = unsafe {
+        SystemParametersInfoW(
+            SPI_GETCLIENTAREAANIMATION,
+            0,
+            Some((&raw mut on).cast()),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+    };
+    on.as_bool()
+}
+
+/// The menu on the screen.
+struct Shown {
+    window: Window,
+    canvas: Canvas,
+    place: POINT,
+    alpha: u8,
+    animated: bool,
+}
+
+impl Shown {
+    /// Puts what was drawn last on the screen.
+    fn show(&mut self, alpha: u8) -> Result<()> {
+        self.alpha = alpha;
+        let blend = BLENDFUNCTION {
+            BlendOp: AC_SRC_OVER as u8,
+            SourceConstantAlpha: alpha,
+            AlphaFormat: AC_SRC_ALPHA as u8,
+            ..Default::default()
+        };
+        let size = SIZE {
+            cx: self.canvas.size,
+            cy: self.canvas.size,
+        };
+        // SAFETY: the window and the bitmap in `dc` live as long as `self`;
+        // the pointers are to local structures.
+        unsafe {
+            UpdateLayeredWindow(
+                self.window.0,
+                None,
+                Some(&self.place),
+                Some(&size),
+                Some(self.canvas.dc()),
+                Some(&POINT::default()),
+                COLORREF(0),
+                Some(&blend),
+                ULW_ALPHA,
+            )
+        }
+    }
+
+    /// Fades out. Clicks already go to what is underneath.
+    fn leave(mut self) {
+        if !self.animated {
+            return;
+        }
+        let (start, from) = (Instant::now(), f32::from(self.alpha));
+        loop {
+            let part = start.elapsed().div_duration_f32(LEAVE);
+            if part >= 1.0 || self.show((from * (1.0 - part)) as u8).is_err() {
+                return;
+            }
+            // SAFETY: no handles are passed; the messages are this thread's.
+            unsafe {
+                MsgWaitForMultipleObjects(None, false, FRAME, QS_ALLINPUT);
+                let mut message = MSG::default();
+                while PeekMessageW(&mut message, None, 0, 0, PM_REMOVE).as_bool() {
+                    DispatchMessageW(&message);
+                }
+            }
+        }
+    }
+}
+
 /// Destroys the window when dropped.
 struct Window(HWND);
 
@@ -149,7 +238,7 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
     unsafe { DefWindowProcW(h, m, w, l) }
 }
 
-fn run(menu: Menu, control: &Control) -> Result<Option<usize>> {
+fn run(menu: Menu, control: &Control) -> Result<(Option<usize>, Shown)> {
     static CLASS: Once = Once::new();
     let class = w!("RustMouse Radial Menu");
     let count = menu.items.len();
@@ -181,7 +270,9 @@ fn run(menu: Menu, control: &Control) -> Result<Option<usize>> {
         let _ = GetMonitorInfoW(monitor, &mut info);
 
         let canvas = Canvas::new(menu, Theme::system(), scale)?;
-        canvas.draw(None)?;
+        let animated = animations();
+        let mut glow = Glow::of(count, None);
+        canvas.draw_part(None, &glow, if animated { SMALL } else { 1.0 })?;
         // The whole ring stays on the monitor.
         let ring = (OUTER * scale) as i32;
         let fit = |v: i32, low: i32, high: i32| v.min(high - ring).max(low + ring);
@@ -209,31 +300,15 @@ fn run(menu: Menu, control: &Control) -> Result<Option<usize>> {
             x: middle.x - half,
             y: middle.y - half,
         };
-        let show = |alpha: u8| {
-            let blend = BLENDFUNCTION {
-                BlendOp: AC_SRC_OVER as u8,
-                SourceConstantAlpha: alpha,
-                AlphaFormat: AC_SRC_ALPHA as u8,
-                ..Default::default()
-            };
-            let size = SIZE {
-                cx: canvas.size,
-                cy: canvas.size,
-            };
-            UpdateLayeredWindow(
-                window.0,
-                None,
-                Some(&place),
-                Some(&size),
-                Some(canvas.dc()),
-                Some(&POINT::default()),
-                COLORREF(0),
-                Some(&blend),
-                ULW_ALPHA,
-            )
+        let mut shown = Shown {
+            window,
+            canvas,
+            place,
+            alpha: 0,
+            animated,
         };
-        show(0)?;
-        let _ = ShowWindow(window.0, SW_SHOWNOACTIVATE);
+        shown.show(0)?;
+        let _ = ShowWindow(shown.window.0, SW_SHOWNOACTIVATE);
 
         SEEN.set(Seen::Nothing);
         OVER.set(true);
@@ -252,8 +327,10 @@ fn run(menu: Menu, control: &Control) -> Result<Option<usize>> {
         )?);
 
         let start = Instant::now();
-        let (mut hover, mut alpha) = (None, 0);
-        loop {
+        let mut last = start;
+        let (mut hover, mut grown) = (None, false);
+        let choice = loop {
+            // Nothing moves most of the time.
             MsgWaitForMultipleObjects(None, false, FRAME, QS_ALLINPUT);
             let mut message = MSG::default();
             while PeekMessageW(&mut message, None, 0, 0, PM_REMOVE).as_bool() {
@@ -266,28 +343,42 @@ fn run(menu: Menu, control: &Control) -> Result<Option<usize>> {
             let y = (p.y - middle.y) as f32 / scale;
             let now = item_at(count, x, y);
             OVER.set(now.is_some() || x.hypot(y) <= OUTER);
-            let target = (255.0 * start.elapsed().div_duration_f32(FADE).min(1.0)) as u8;
-            if now != hover {
-                canvas.draw(now)?;
-            }
-            if now != hover || target != alpha {
-                (hover, alpha) = (now, target);
-                show(alpha)?;
+            let (part, step) = match animated {
+                true => (
+                    start.elapsed().div_duration_f32(FADE).min(1.0),
+                    last.elapsed().div_duration_f32(LIGHT),
+                ),
+                false => (1.0, 1.0),
+            };
+            last = Instant::now();
+            let moved = glow.step(now, step);
+            if moved || now != hover || !grown {
+                (hover, grown) = (now, part >= 1.0);
+                // Fast at first, then slower.
+                let eased = 1.0 - (1.0 - part).powi(3);
+                let size = SMALL + (1.0 - SMALL) * eased;
+                shown.canvas.draw_part(hover, &glow, size)?;
+                shown.show((255.0 * eased) as u8)?;
             }
             match SEEN.replace(Seen::Nothing) {
-                Seen::Clicked => return Ok(hover),
-                Seen::Dismissed => return Ok(None),
+                Seen::Clicked => break hover,
+                Seen::Dismissed => break None,
                 Seen::Nothing => {}
             }
             match control.take() {
-                PRESSED => return Ok(hover),
-                RELEASED if start.elapsed() >= HOLD && hover.is_some() => return Ok(hover),
-                CLOSE => return Ok(None),
+                PRESSED => break hover,
+                RELEASED if start.elapsed() >= HOLD && hover.is_some() => break hover,
+                CLOSE => break None,
                 _ => {}
             }
             if GetForegroundWindow() != front {
-                return Ok(None);
+                break None;
             }
-        }
+        };
+        // What the choice does may be a click right here.
+        let style = GetWindowLongW(shown.window.0, GWL_EXSTYLE);
+        let style = style | WS_EX_TRANSPARENT.0 as i32;
+        SetWindowLongW(shown.window.0, GWL_EXSTYLE, style);
+        Ok((choice, shown))
     }
 }

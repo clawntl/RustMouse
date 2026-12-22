@@ -187,6 +187,11 @@ impl Editor {
         self.in_menu && matches!(does, Some(Does::Menu(_)))
     }
 
+    /// The menu is open, and an item of it: the card shows something else then.
+    pub fn view(&self) -> (bool, bool) {
+        (self.in_menu, self.in_menu && self.item.is_some())
+    }
+
     /// Opens the menu, and an item of it.
     pub fn open_menu(&mut self, item: Option<usize>) {
         self.in_menu = true;
