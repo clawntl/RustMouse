@@ -1,34 +1,77 @@
 # RustMouse
 
-An open-source, Rust replacement for the 3Dconnexion 3DxWare driver stack on Windows: SpaceMouse, SpaceNavigator, SpacePilot and related 6-DoF devices.
+An open-source replacement, written in Rust, for the 3Dconnexion 3DxWare driver on Windows. It runs SpaceMouse devices without any of 3Dconnexion's software.
 
-> **Status: phase 0.** Device layer (`rustmouse-hid`) only; nothing usable yet. See [docs/PLAN.md](docs/PLAN.md).
+> **Status: works, but not released yet.** There is no download. The SolidWorks add-in is still missing, and the installer has not been tried on a computer with the real 3DxWare. See [what is left](docs/PLAN.md#5-what-is-left).
+
+## What works
+
+Tested by hand with a SpaceMouse Pro, before RustMouse became one background program with a tray icon:
+
+| Application | Works through |
+|---|---|
+| SolidWorks | Magellan window messages. Tested with 3Dconnexion's own add-in installed; ours is not written yet |
+| Fusion | `siappdll.dll` |
+| KiCad | `TDxNavLib.dll` |
+| Onshape, in a browser | the browser bridge, once it is set up in the settings window |
+| OrcaSlicer | the device itself; RustMouse adds the buttons and menus |
+
+There is also:
+
+- **SolidCraft support** through its navigation bridge, once that is turned on in SolidCraft.
+- **TDxInput**, the COM interface for scripts and older programs. No application that uses it was available, so it is tested with our own client.
+- **Radial menus** on the Menu button, and on other keys in some applications.
+- **A settings window**: speeds, and what each key does in each application on a short, long or double press. It can be light or dark.
+- **A tray icon** with the device, the speed, the settings and Quit.
+
+### Devices
+
+Only the SpaceMouse Pro has been tested. The other 3Dconnexion devices are recognised and drawn in the settings window, but their keys can't be set up yet, because the signals of their buttons are not known. The colour screens of the larger devices, wireless pairing and firmware updates are not supported.
+
+### Not planned
+
+The Solid Edge, Photoshop, Unity and Unreal add-ins, and the mode in which the device acts as a keyboard, mouse or joystick. A key can still press a keyboard shortcut.
 
 ## Goals
 
-1. **Full compatibility.** Every application that works with the official driver keeps working. That includes apps using the SiApp API (`siappdll.dll`), the Navigation Library (`TDxNavLib.dll`), the TDxInput COM API and the browser bridge, plus the legacy Magellan protocol and SolidWorks, which needs an add-in. Not covered: the Solid Edge, Photoshop, Unity and Unreal add-ins, and the keyboard/mouse/joystick emulation mode.
-2. **No 3DxWare files at all.** RustMouse is installed *instead of* 3DxWare, not on top of it.
-3. **No modification of third-party software.** Integration happens only through each host's own extension mechanisms (add-in registration, plug-in folders, packages). No application files are patched or replaced.
-4. **Nothing resident.** No Run key and no auto-start services. Components start when a 3D-mouse-aware app needs them and exit when it's done. Quit really quits. Exception (owner, 2026-12-22): the one server, with its tray icon, starts when the user signs in to Windows, unless they switch that off in the settings window.
-5. **Written in Rust.** The only exception is the generated .NET COM interop assembly for TDxInput.
+1. **Full compatibility.** Applications that work with the official driver keep working: those that use `siappdll.dll`, the Navigation Library, TDxInput, the browser bridge or the old Magellan messages, and SolidWorks.
+2. **No 3DxWare files at all.** RustMouse is installed *instead of* 3DxWare, not on top of it. Its installer removes 3DxWare, after asking.
+3. **No modification of other software.** It only uses the ways of extending an application that the application itself offers.
+4. **Nothing running for no reason.** The official driver keeps about five processes and a service running (about 156 MB measured) and is hard to shut down. RustMouse has one background program. It starts with Windows unless you switch that off, and then starts only when an application needs it and ends after a minute without one. Quit really quits.
+5. **Written in Rust.**
 
-## Why
+## Building
 
-The official driver keeps about five processes and a Windows service running at all times (about 156 MB measured), and it is hard to shut down when you're not using a 3D mouse.
+You need Windows, Rust 1.95 or newer, and Microsoft's C++ build tools.
+
+```powershell
+cargo build --release -p rmservice -p rustmouse-ui
+```
+
+This makes the background program, `rmservice.exe` (installed as `3DxService.exe`), and the settings window, `rustmouse-settings.exe`. Quit 3DxWare before you start `rmservice.exe --stay`: only one of them can serve the device. Applications find RustMouse's DLLs only once it is installed. `tools/package.sh` and `tidy.toml` describe the installer, which [CI](.github/workflows/installer.yml) builds and tests.
+
+[CLAUDE.md](CLAUDE.md) has the rules for changing the code and the checks to run before a commit.
 
 ## Layout
 
-```
-crates/   shared libraries: protocol, device I/O, core logic, input, COM plumbing
-bins/     the binaries that replace each stock component (server, DLLs, COM servers, UI)
-addins/   host add-ins (SolidWorks)
-docs/     plan, reverse-engineering findings, reference policy
-```
+| Folder | Contents |
+|---|---|
+| `bins/rmservice` | the background program: device, applications, radial menus, tray icon |
+| `bins/ui` | the settings window |
+| `bins/siappdll`, `spwini`, `tdxnavlib`, `tdxinput` | the DLLs that applications load |
+| `bins/nlserver` | the browser bridge, a library that runs inside `rmservice` |
+| `bins/remove3dx` | removes 3DxWare; without options it only lists what it finds |
+| `crates` | shared libraries: protocols, device reports, navigation, radial menus |
+| `addins` | the SolidWorks add-in (not started) |
+| `docs` | [plan](docs/PLAN.md), [findings](docs/FINDINGS.md) and [specifications](docs/spec/README.md) |
+| `tools` | recording and comparing with the original driver, and making the installer |
+
+Some folders in `bins` and `crates` are still empty placeholders; each says so in its source. The look of the windows, the installer and the updater come from [tidy-kit](https://github.com/clawntl/tidy-kit).
 
 ## Legal
 
-RustMouse is an independent interoperability project. It is not affiliated with or endorsed by 3Dconnexion. "3Dconnexion", "SpaceMouse" and "3DxWare" are trademarks of their owners and are used here only to describe compatibility. See [docs/REFERENCE-POLICY.md](docs/REFERENCE-POLICY.md) for source and reference usage notes.
+RustMouse is an independent interoperability project. It is not affiliated with or endorsed by 3Dconnexion. "3Dconnexion", "SpaceMouse" and "3DxWare" are trademarks of their owners and are used here only to describe compatibility. See [docs/REFERENCE-POLICY.md](docs/REFERENCE-POLICY.md) for how source and reference material is used.
 
 ## License
 
-Licensed under [AGPL-3.0](LICENSE).
+[AGPL-3.0](LICENSE)

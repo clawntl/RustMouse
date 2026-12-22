@@ -1,3 +1,3 @@
 # Application profiles
 
-RustMouse's own per-application profiles (written from scratch; never copied from 3DxWare `Cfg/*.xml`). Format TBD in phase 10.
+Nothing is kept here: RustMouse's own profiles (written from scratch, never copied from 3DxWare's `Cfg/*.xml`) are in `bins/rmservice/src/profile.rs`, and their commands in `bins/rmservice/src/commands`.

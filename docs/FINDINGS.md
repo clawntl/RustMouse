@@ -1,6 +1,6 @@
 # Reverse-engineering findings
 
-All findings are against **3DxWare 10.9.14 / 3DxWinCore 17.9.14.3006 (build 26171)**, Windows 11 x64, analyzed 2026-12-08. They come from static analysis with REA (Ghidra 12.2, PE/managed/Rust readers) and from inspecting the running system. **No device was connected**, so nothing here comes from observing live HID or IPC traffic.
+All findings are against **3DxWare 10.9.14 / 3DxWinCore 17.9.14.3006 (build 26171)**, Windows 11 x64, analyzed 2026-12-08. The first ones came from static analysis with REA (Ghidra 12.2, PE/managed/Rust readers) and from inspecting the running system, without a device. Later ones, marked with their dates, also come from live recordings with a SpaceMouse Pro (§9.1, §10).
 
 Confidence tags:
 - **[observed]**: seen directly (exports, imports, strings, decompiled code, process list)

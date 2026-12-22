@@ -1,6 +1,6 @@
 # Specifications
 
-Protocol and ABI specs written from docs/FINDINGS.md and reference analysis. First: `spaceware-ipc.md` (phase 1).
+Protocol and ABI specs written from docs/FINDINGS.md and reference analysis.
 
 - `spaceware-ipc.md`: SpaceWare IPC (s80), the siappdll ↔ 3DxService protocol.
 - `siappdll.md`: what siappdll does on the app's side of it: hints, restarts, stock bugs.

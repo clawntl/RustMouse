@@ -9,7 +9,7 @@ The findings this plan relies on are in [FINDINGS.md](FINDINGS.md).
    - the SolidWorks host add-in
    - Out of scope (owner's decision, 2026-12-09): the Solid Edge, Photoshop, Unity and Unreal add-ins (their hosts are not available to test against) and keyboard/mouse/joystick emulation (`kmjtrans`, the KMJ drivers, a virtual joystick). Button-to-keystroke actions (`SendInput`) stay in scope.
    - Also out of scope (owner's decision, 2026-12-21): `3DxProfileServer.exe`. Its only clients are 3DxWare's own UI programs (settings, pie menus, virtual LCD, diagnostics), which RustMouse does not ship (FINDINGS §6); RustMouse's own settings UI reads its configuration directly.
-2. **No 3DxWare files.** Nothing from 3Dconnexion is shipped, required or loaded. RustMouse is installed *instead of* 3DxWare; the installer refuses to run while 3DxWare is installed and points to its uninstaller.
+2. **No 3DxWare files.** Nothing from 3Dconnexion is shipped, required or loaded. RustMouse is installed *instead of* 3DxWare; the installer removes 3DxWare first, after asking (`bins/remove3dx`), and does not go on without that.
 3. **No modification of third-party software.** Add-ins are registered through each host's own extension mechanism. No host files are patched, replaced or added to the host's install directory, unless that directory is the host's documented plug-in location.
 4. **Nothing resident.** No Run entries, no Auto services. Everything starts on demand and exits when idle. Exception (owner, 2026-12-22): the one server, with its tray icon, starts when the user signs in to Windows, unless they switch that off in the settings window.
 5. **Rust**, except the generated .NET COM interop assembly.
@@ -47,7 +47,7 @@ TDxNavLib.dll (rust) ───────────────────�
 | `UdDev`/`UdTrans` plug-ins, `SiFocusHook.dll`, `memory_mapped_file.dll` | folded into `rmservice` | Internals, no external ABI (verify) |
 | `Win64\DLLs\*` legacy-app helpers | `crates/rustmouse-legacyapps` | Scroll/zoom/pan emulation for apps with no native support |
 | Pie menus | `crates/radial` (Direct2D), inside `rmservice` | A thread and window only while a menu is open |
-| Numpad, virtual LCD, SmartUI, Home (settings), Diag, Test | `bins/ui` (egui) | Launched on demand |
+| Numpad, virtual LCD, SmartUI, Home (settings), Diag, Test | `bins/ui` (egui) | Launched on demand. A 3D test (as `3DxTest.exe`) is planned as a page of it (§5) |
 | `3dxhid.sys` | none | Devices are standard HID. The driver does add something user-visible: for RawInput-transport apps (OrcaSlicer, PrusaSlicer, Bambu Studio, Blender, …) it rewrites raw-input reports with the app profile's scales and curve and zeroes buttons (FINDINGS §4.2). Without it those apps get the true reports, which their own handlers expect; their button macros come from rmservice `SendInput` actions |
 | `3dxkmj.sys` / `3dxshim.sys` | none | Keyboard/mouse/joystick emulation is out of scope (§1). Button-to-keystroke actions use `SendInput` in rmservice. |
 | `3DxPair.exe` | `bins/pair` | Optional, low priority: receiver pairing protocol to be reverse-engineered. Only wireless devices need it. |
@@ -98,26 +98,45 @@ Recorded traces become golden tests in `rustmouse-spw-proto`.
 
 ## 4. Phases
 
-| # | Phase | Device? | Exit criterion |
-|---|---|---|---|
-| 0 | Repo, CI (x64 + i686 msvc), `rustmouse-hid` for SpaceMouse Pro | yes | live 6-axis + buttons; coexists with SolidCraft |
-| 1 | Static RE of siappdll + 3DxService IPC → `docs/spec/spaceware-ipc.md` + `rustmouse-spw-proto` | no | spec covers every command siappdll can send |
-| 2 | Runtime oracle + recorded corpus | yes | traces for all corpus apps |
-| 3 | `rmservice` core: handshake, sessions, motion/buttons, focus, idle exit, on-demand launch | yes | stock `3DxTest` and NavLib demos work on the Rust server |
-| 4 | `siappdll` + `spwini` (x64/x86) | yes | pass against the stock server, then against the Rust one |
-| 5 | `tdxnavlib` (x64/x86) + navigation engine | yes | NavLib apps behave like stock (tuned against the oracle) |
-| 6 | Full SiApp surface: `SiSync*`, `SiAppCmd*`, `SiAppCfg*`, banks, LED/LCD, grab, `GetFactory`/`IAppext` | yes | stock add-ins fully work on RustMouse (proves the ABI) |
-| 7 | `tdxinput` COM (`profileserver` dropped, §1) | yes | TDxInput apps work |
-| 8 | `nlserver` | yes | Onshape works |
-| 9 | Magellan window messages + RPC endpoint in `rmservice` (no broker service) | yes | its callers work; nothing resident |
-| 10 | UI apps, actions, legacy-app helpers, our own profiles | yes | settings parity |
-| 11 | **Rust SolidWorks add-in** | yes | feature parity with the stock add-in with no 3DxWare installed |
-| 12 | Installer, made with our kit (`tidy-setup`; `tidy.toml`, `tools/package.sh`): System32/SysWOW64 DLLs, COM registration, registry values, clean uninstall; removes 3DxWare completely after the user agrees (`bins/remove3dx`). Done in code. The server starts with Windows (`bins/rmservice/src/startup.rs`), which serves the apps and browsers that never launch it; web pages are set up in the settings window. Open: add-in registration (Phase 11) | – | `tools/test-setup.ps1` in CI (`installer.yml`): installs over something like 3DxWare, updates, uninstalls; then once on a computer with the real 3DxWare |
-| 13 | Pairing, DFU (optional, low priority) | yes | per item; not needed for a complete RustMouse |
+| # | Phase | Device? | Exit criterion | Status (2026-12-22) |
+|---|---|---|---|---|
+| 0 | Repo, CI (x64 + i686 msvc), `rustmouse-hid` for SpaceMouse Pro | yes | live 6-axis + buttons; coexists with SolidCraft | done |
+| 1 | Static RE of siappdll + 3DxService IPC → `docs/spec/spaceware-ipc.md` + `rustmouse-spw-proto` | no | spec covers every command siappdll can send | done |
+| 2 | Runtime oracle + recorded corpus | yes | traces for all corpus apps | done |
+| 3 | `rmservice` core: handshake, sessions, motion/buttons, focus, idle exit, on-demand launch | yes | stock `3DxTest` and NavLib demos work on the Rust server | done |
+| 4 | `siappdll` + `spwini` (x64/x86) | yes | pass against the stock server, then against the Rust one | done |
+| 5 | `tdxnavlib` (x64/x86) + navigation engine | yes | NavLib apps behave like stock (tuned against the oracle) | done |
+| 6 | Full SiApp surface: `SiSync*`, `SiAppCmd*`, `SiAppCfg*`, banks, LED/LCD, grab, `GetFactory`/`IAppext` | yes | stock add-ins fully work on RustMouse (proves the ABI) | done but for LCD images and the settings comparison |
+| 7 | `tdxinput` COM (`profileserver` dropped, §1) | yes | TDxInput apps work | done |
+| 8 | `nlserver` | yes | Onshape works | done |
+| 9 | Magellan window messages + RPC endpoint in `rmservice` (no broker service) | yes | its callers work; nothing resident | done |
+| 10 | UI apps, actions, legacy-app helpers, our own profiles | yes | settings parity | settings window, actions, menus and profiles done; 3D test and legacy-app helpers open |
+| 11 | **Rust SolidWorks add-in** | yes | feature parity with the stock add-in with no 3DxWare installed | started |
+| 12 | Installer, made with our kit (`tidy-setup`; `tidy.toml`, `tools/package.sh`): System32/SysWOW64 DLLs, COM registration, registry values, clean uninstall; removes 3DxWare completely after the user agrees (`bins/remove3dx`). Done in code. The server starts with Windows (`bins/rmservice/src/startup.rs`), which serves the apps and browsers that never launch it; web pages are set up in the settings window. Open: add-in registration (Phase 11) | – | `tools/test-setup.ps1` in CI (`installer.yml`): installs over something like 3DxWare, updates, uninstalls; then once on a computer with the real 3DxWare | built and tried in CI; not yet on a computer with the real 3DxWare |
+| 13 | Pairing, DFU (optional, low priority) | yes | per item; not needed for a complete RustMouse | not started |
 
-Phases 1 and 2 are the critical path.
+CLAUDE.md (Status) has the details of each phase.
 
-## 5. Risks
+## 5. What is left
+
+In this order (owner, 2026-12-22). **3DxWare stays installed on the dev machine until item 4**: the add-in has to be compared with the stock one in SolidWorks.
+
+1. **SolidWorks add-in** (Phase 11): study the stock one, record it at work in SolidWorks, write ours, compare.
+2. **3D test in the settings window** (Phase 10): a page with a 3D model that the device moves, and which shows the six axes and the pressed keys, so that users can check their device without another application. It replaces `3DxTest.exe` and the trainer's demo.
+3. **Settings comparison with the stock driver** (Phase 6): only when the owner asks for it.
+4. **Replace 3DxWare on the dev machine** (Phase 12): first complete the copies in `oracle/` (`3DxTrainer`, `DemoPrograms` and all of `Cfg` are missing) and have a 3DxWare installer at hand. Then try every application of §3.2 with the installed RustMouse.
+5. **First release**: make the repository public, set a version. Updates work from then on.
+
+Any time:
+
+- Live tests: long and double presses, the new actions, SolidCraft's bridge, Onshape with the bridge inside the server.
+- Scrolling, zooming and panning in applications without support for 3D mice (`crates/legacyapps`).
+- Screen readers cannot read the tray panel yet.
+- An add-in that uses `IAppext`.
+
+Needs devices we do not have: the keys of other models, LCD images, and Phase 13.
+
+## 6. Risks
 
 - **Private protocol drift.** Pin the handshake version. On each 3DxWare release, re-run REA and diff exports and command tables. Only clients we ship (or app-bundled stock copies) talk to our server.
 - **App-bundled stock DLLs.** Some apps may ship old `siappdll`/`TDxNavLib` copies. These work because our server speaks the stock protocol; keep old-version handshake support.

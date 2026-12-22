@@ -78,6 +78,9 @@ foreach ($view in 'SOFTWARE', 'SOFTWARE\WOW6432Node') {
     Assert "applications find it in $view" ((Get-ItemProperty "HKLM:\$view\3Dconnexion\3DxWare").'Home Directory' -eq "$folder\")
     Assert 'with the version KiCad wants' ((Get-ItemProperty "HKLM:\$view\3Dconnexion\3DxSoftware").Version -eq '10.9.14.745')
 }
+$mine = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+function Get-Start { (Get-ItemProperty $mine -ErrorAction SilentlyContinue).RustMouse }
+Assert 'the installer itself starts nothing with Windows' (-not (Get-Start))
 $device = 'New-Object -ComObject TDxInput.Device | Out-Null; if (-not $?) { exit 1 }'
 $inUse = 'HKLM:\SOFTWARE\Classes\TDxInput.Device'
 Assert 'TDxInput is registered' (Test-Path $inUse)
@@ -85,9 +88,11 @@ foreach ($bits in 'System32', 'SysWOW64') {
     & "$env:windir\$bits\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command $device
     Assert "a program in $bits can use TDxInput" ($LASTEXITCODE -eq 0)
 }
-$mine = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-function Get-Start { (Get-ItemProperty $mine -ErrorAction SilentlyContinue).RustMouse }
-Assert 'the installer itself starts nothing with Windows' (-not (Get-Start))
+# TDxInput has started the server.
+Start-Process "$folder\3DxService.exe" '--quit' -WindowStyle Hidden
+foreach ($i in 1..80) { if (-not (Get-Process 3DxService -ErrorAction SilentlyContinue)) { break }; Start-Sleep -Milliseconds 250 }
+Assert 'the server ends when told to' (-not (Get-Process 3DxService -ErrorAction SilentlyContinue))
+Remove-ItemProperty $mine RustMouse -ErrorAction SilentlyContinue
 
 # An update while the server runs.
 $ours = Start-Process "$folder\3DxService.exe" '--stay' -PassThru -WindowStyle Hidden
