@@ -188,7 +188,7 @@ How it is made:
 - Only the newest movement is drawn when SolidWorks is slow, as with the stock one.
 - Options are the part `solidworks` of RustMouse's `settings.json` (`crates/options`), which it reads when a movement begins. The settings window has them on SolidWorks' page.
 
-- Commands `APP_n`, the standard views and fit are posted as the same menu commands as in §5 (the stock add-in's table is `addins/solidworks/src/commands.tsv`). `ShowNamedView2` and `ViewZoomtofit2` change the view without SolidWorks' transition, and `ISldWorks.RunCommand` came late: Full Screen took 1.2 to 1.4 s, but F11 did not (both seen live, 2026-12-22). `RunCommand` is left for numbers that are not in the table.
+- Commands `APP_n`, the standard views and fit are posted as the same menu commands as in §5 (the stock add-in's table is `addins/solidworks/src/commands.tsv`). `ShowNamedView2` and `ViewZoomtofit2` change the view without SolidWorks' transition, and `ISldWorks.RunCommand` came late: Full Screen took 1.2 to 1.4 s, but F11 did not (both seen live, 2026-12-22). `RunCommand` is left for numbers that are not in the table. As menu commands, Full Screen is quick (owner-tested). Mate keeps SolidWorks busy for 0.83 to 0.89 s, from our key and menu as from SolidWorks' own toolbar (measured on the test assembly, 2026-12-22).
 
 What it does differently, on purpose:
 
