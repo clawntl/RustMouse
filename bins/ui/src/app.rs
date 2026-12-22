@@ -21,6 +21,7 @@ use tidy_update_ui::{Asked, Options, Updates, update};
 use crate::device::{self, Device, Picture};
 use crate::editor::{self, Editor};
 use crate::pictures::{self, Pictures};
+use crate::trial::Trial;
 use crate::windows;
 
 /// Which page is open.
@@ -31,6 +32,8 @@ enum Page {
     /// One application, by its name in the settings; "" for all without a
     /// page.
     App(String),
+    /// To try the device.
+    Test,
     /// Those of RustMouse itself.
     Settings,
 }
@@ -91,6 +94,8 @@ pub struct Window {
     had_focus: bool,
     /// Sets up web pages, or undoes it.
     web: Option<Child>,
+    /// The test page, while it is open.
+    trial: Option<Trial>,
 }
 
 impl Window {
@@ -175,12 +180,19 @@ impl Window {
             watched: None,
             had_focus: false,
             web: None,
+            trial: None,
         };
         // Which page to show, for pictures: see `main.rs`.
         let mut args = page.into_iter();
         match args.next().as_deref() {
             None | Some("general") => {}
             Some("other") => window.open(Page::App(String::new())),
+            Some("test") => {
+                window.open(Page::Test);
+                if args.next().is_some() {
+                    window.trial.insert(Trial::new(ctx, false)).sample();
+                }
+            }
             Some("settings") => window.open(Page::Settings),
             Some("updates") => {
                 window.open(Page::Settings);
@@ -219,6 +231,8 @@ impl Window {
             self.commands = commands::known(p);
         }
         self.editor = Editor::default();
+        // It stops listening to the device.
+        self.trial = None;
         self.page = page;
     }
 
@@ -228,7 +242,7 @@ impl Window {
         let added = self.store.value.apps.keys().map(String::as_str);
         names.extend(added.filter(|n| !n.is_empty() && profile_named(n).is_none()));
         // What is below the list stays in sight.
-        let height = ui.available_height() - 100.0;
+        let height = ui.available_height() - 134.0;
         egui::ScrollArea::vertical()
             .max_height(height)
             .show(ui, |ui| {
@@ -275,6 +289,16 @@ impl Window {
                 };
                 if tidy_ui::list_row(ui, row).clicked() && self.page != Page::Settings {
                     open = Some(Page::Settings);
+                }
+                // Above it: this goes from the bottom up.
+                let row = Row {
+                    name: "Test",
+                    icon: Some(Glyph::Cube.into()),
+                    selected: self.page == Page::Test,
+                    ..Row::default()
+                };
+                if tidy_ui::list_row(ui, row).clicked() && self.page != Page::Test {
+                    open = Some(Page::Test);
                 }
             });
         });
@@ -455,6 +479,13 @@ impl Window {
                 }
             });
         });
+    }
+
+    fn test(&mut self, ui: &mut Ui) {
+        let connected = self.is_connected(self.device);
+        let live = self.live;
+        let trial = self.trial.get_or_insert_with(|| Trial::new(ui.ctx(), live));
+        trial.show(ui, self.device, connected, &mut self.picture, CARD);
     }
 
     /// The certificate for web pages such as Onshape.
@@ -911,11 +942,13 @@ impl Window {
         }
         self.status_bar(ui);
         tidy_ui::sidebar(ui, |ui| self.sidebar(ui));
-        let settings = self.page == Page::Settings;
+        let kind = std::mem::discriminant(&self.page);
+        let kind = [Page::Test, Page::Settings].map(|p| std::mem::discriminant(&p) == kind);
         tidy_ui::page(ui, |ui| {
-            tidy_ui::appear(ui, "page", settings, |ui| match self.page.clone() {
+            tidy_ui::appear(ui, "page", kind, |ui| match self.page.clone() {
                 Page::General => self.general(ui),
                 Page::App(app) => self.application(ui, &app),
+                Page::Test => self.test(ui),
                 Page::Settings => self.own_settings(ui),
             });
         });
@@ -927,15 +960,16 @@ impl Window {
     }
 }
 
+/// The directions of the cap, in the device's order.
+pub const MOVES: [&str; 3] = ["Left / right", "Up / down", "Forward / back"];
+pub const TURNS: [&str; 3] = ["Tilt", "Spin", "Roll"];
+
 /// Width of the cards at the right.
 const CARD: f32 = 440.0;
 
 /// The controls for one set of speeds. `same` is for an application, which may
 /// have the same as all.
 fn speeds(ui: &mut Ui, speed: &mut Speed, same: Option<&mut bool>) {
-    const MOVES: [&str; 3] = ["Left / right", "Up / down", "Forward / back"];
-    const TURNS: [&str; 3] = ["Tilt", "Spin", "Roll"];
-
     ui.horizontal(|ui| {
         ui.set_min_height(tidy_ui::size::CONTROL);
         tidy_ui::title(ui, "Speed");
@@ -1001,7 +1035,7 @@ fn profile_named(app: &str) -> Option<&'static Profile> {
 
 fn profile_of(page: &Page) -> Option<&'static Profile> {
     match page {
-        Page::General | Page::Settings => None,
+        Page::General | Page::Test | Page::Settings => None,
         Page::App(app) => profile_named(app),
     }
 }
@@ -1312,6 +1346,19 @@ mod tests {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.folder);
         }
+    }
+
+    #[test]
+    fn the_test_page_opens_and_closes() {
+        let mut t = Test::new("test");
+        t.click("Test");
+        t.window.get_by_label("The part that the cap moves");
+        let window = |t: &Test| t.window.state().as_ref().unwrap().trial.is_some();
+        assert!(window(&t));
+        t.click("Start again");
+        t.click("All applications");
+        assert!(!window(&t), "it still listens");
+        assert!(!t.folder.exists(), "testing changes nothing");
     }
 
     #[test]

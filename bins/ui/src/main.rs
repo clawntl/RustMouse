@@ -16,7 +16,7 @@
 //! `--screenshot <file.png>` draws the window into a picture and exits
 //! ([`tidy_app::Shot`]), after any `--click <x>,<y>`. `--page <page>
 //! [bank|speed|options] [key] [item]`, as the last option, opens that page; `item`
-//! opens the key's menu.
+//! opens the key's menu. `--page test sample` shows the test page in use.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -27,9 +27,13 @@ mod device;
 #[cfg(windows)]
 mod editor;
 #[cfg(windows)]
+mod model;
+#[cfg(windows)]
 mod pictures;
 #[cfg(windows)]
 mod preview;
+#[cfg(windows)]
+mod trial;
 #[cfg(windows)]
 mod windows;
 
@@ -99,12 +103,13 @@ fn main() {
 mod tests {
     /// Colours, fonts and shapes belong into `tidy-ui`. Only pictures
     /// are painted here, with colours of its theme: devices (`device.rs`),
-    /// motions (`pictures.rs`) and radial menus (`preview.rs`).
+    /// the part of the test page (`model.rs`), motions (`pictures.rs`) and radial menus (`preview.rs`).
     #[test]
     fn the_look_is_left_to_the_kit() {
         for (file, code) in [
             ("device.rs", include_str!("device.rs")),
             ("pictures.rs", include_str!("pictures.rs")),
+            ("model.rs", include_str!("model.rs")),
         ] {
             for own in [
                 "from_rgb(",
@@ -119,6 +124,7 @@ mod tests {
         for (file, code) in [
             ("app.rs", include_str!("app.rs")),
             ("editor.rs", include_str!("editor.rs")),
+            ("trial.rs", include_str!("trial.rs")),
         ] {
             for own in [
                 "Color32",

@@ -47,7 +47,7 @@ TDxNavLib.dll (rust) ───────────────────�
 | `UdDev`/`UdTrans` plug-ins, `SiFocusHook.dll`, `memory_mapped_file.dll` | folded into `rmservice` | Internals, no external ABI (verify) |
 | `Win64\DLLs\*` legacy-app helpers | `crates/rustmouse-legacyapps` | Scroll/zoom/pan emulation for apps with no native support |
 | Pie menus | `crates/radial` (Direct2D), inside `rmservice` | A thread and window only while a menu is open |
-| Numpad, virtual LCD, SmartUI, Home (settings), Diag, Test | `bins/ui` (egui) | Launched on demand. A 3D test (as `3DxTest.exe`) is planned as a page of it (§5) |
+| Numpad, virtual LCD, SmartUI, Home (settings), Diag, Test | `bins/ui` (egui) | Launched on demand. Its Test page does what `3DxTest.exe` did |
 | `3dxhid.sys` | none | Devices are standard HID. The driver does add something user-visible: for RawInput-transport apps (OrcaSlicer, PrusaSlicer, Bambu Studio, Blender, …) it rewrites raw-input reports with the app profile's scales and curve and zeroes buttons (FINDINGS §4.2). Without it those apps get the true reports, which their own handlers expect; their button macros come from rmservice `SendInput` actions |
 | `3dxkmj.sys` / `3dxshim.sys` | none | Keyboard/mouse/joystick emulation is out of scope (§1). Button-to-keystroke actions use `SendInput` in rmservice. |
 | `3DxPair.exe` | `bins/pair` | Optional, low priority: receiver pairing protocol to be reverse-engineered. Only wireless devices need it. |
@@ -110,8 +110,8 @@ Recorded traces become golden tests in `rustmouse-spw-proto`.
 | 7 | `tdxinput` COM (`profileserver` dropped, §1) | yes | TDxInput apps work | done |
 | 8 | `nlserver` | yes | Onshape works | done |
 | 9 | Magellan window messages + RPC endpoint in `rmservice` (no broker service) | yes | its callers work; nothing resident | done |
-| 10 | UI apps, actions, legacy-app helpers, our own profiles | yes | settings parity | settings window, actions, menus and profiles done; 3D test and legacy-app helpers open |
-| 11 | **Rust SolidWorks add-in** | yes | feature parity with the stock add-in with no 3DxWare installed | ours is written (`addins/solidworks`): views, drawings, moving parts, view keys and commands. Its arithmetic matches the recording, and it runs in a stand-in for SolidWorks (`tests/session.rs`). The view, the view keys and moving a part in the plane of the screen work in SolidWorks (owner-tested live, 2026-12-22); moving it into the depth, collisions and Smart Mates are not yet tried there. What it leaves out: [spec](spec/solidworks.md) §10 |
+| 10 | UI apps, actions, legacy-app helpers, our own profiles | yes | settings parity | settings window, actions, menus and profiles done; the 3D test is written, not yet tried live; legacy-app helpers open |
+| 11 | **Rust SolidWorks add-in** | yes | feature parity with the stock add-in with no 3DxWare installed | ours is written (`addins/solidworks`): views, drawings, moving parts, view keys and commands. Its arithmetic matches the recording, and it runs in a stand-in for SolidWorks (`tests/session.rs`). The view, the view keys and moving a part work in SolidWorks (owner-tested live, 2026-12-22); collisions and Smart Mates are not yet tried there. What it leaves out: [spec](spec/solidworks.md) §10 |
 | 12 | Installer, made with our kit (`tidy-setup`; `tidy.toml`, `tools/package.sh`): System32/SysWOW64 DLLs, COM registration, registry values, clean uninstall; removes 3DxWare completely after the user agrees (`bins/remove3dx`). Done in code. The server starts with Windows (`bins/rmservice/src/startup.rs`), which serves the apps and browsers that never launch it; web pages are set up in the settings window. Open: add-in registration (Phase 11) | – | `tools/test-setup.ps1` in CI (`installer.yml`): installs over something like 3DxWare, updates, uninstalls; then once on a computer with the real 3DxWare | built and tried in CI; not yet on a computer with the real 3DxWare |
 | 13 | Pairing, DFU (optional, low priority) | yes | per item; not needed for a complete RustMouse | not started |
 
@@ -121,8 +121,8 @@ CLAUDE.md (Status) has the details of each phase.
 
 In this order (owner, 2026-12-22). **3DxWare stays installed on the dev machine until item 4**: the add-in has to be compared with the stock one in SolidWorks.
 
-1. **SolidWorks add-in** (Phase 11): ours is written ([spec](spec/solidworks.md) §10). The view, the view keys and moving a part in the plane of the screen work in SolidWorks. Next: try the rest there (depth, collisions, Smart Mates, drawings) and compare it with the stock one, moving parts above all, which is not recorded.
-2. **3D test in the settings window** (Phase 10): a page with a 3D model that the device moves, and which shows the six axes and the pressed keys, so that users can check their device without another application. It replaces `3DxTest.exe` and the trainer's demo.
+1. **SolidWorks add-in** (Phase 11): ours is written ([spec](spec/solidworks.md) §10). The view, the view keys and moving a part work in SolidWorks, well enough to move on (owner, 2026-12-22). Not tried there: collisions, Smart Mates and drawings; how the stock one moves parts is not recorded.
+2. **3D test in the settings window** (Phase 10): a page with a 3D model that the device moves, and which shows the six axes and the pressed keys, so that users can check their device without another application. Written (`bins/ui/src/trial.rs`, `model.rs`) and connected to the server in a check, but not yet tried with the device in hand. It replaces `3DxTest.exe` and the trainer's demo.
 3. **Settings comparison with the stock driver** (Phase 6): only when the owner asks for it.
 4. **Replace 3DxWare on the dev machine** (Phase 12): first complete the copies in `oracle/` (`3DxTrainer`, `DemoPrograms` and all of `Cfg` are missing) and have a 3DxWare installer at hand. Then try every application of §3.2 with the installed RustMouse.
 5. **First release**: set a version (the repository is public since 2026-12-22). Updates work from then on.

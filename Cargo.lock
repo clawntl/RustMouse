@@ -3012,6 +3012,7 @@ dependencies = [
  "rmservice",
  "rustmouse-hid",
  "rustmouse-radial",
+ "rustmouse-siapp",
  "serde",
  "serde_json",
  "tidy-app",

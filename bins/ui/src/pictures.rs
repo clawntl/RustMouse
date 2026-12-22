@@ -249,6 +249,34 @@ pub fn motion(ui: &Ui, rect: Rect, axis: usize, reversed: bool, on: bool) {
     }
 }
 
+/// How far the cap is moved one way: from the middle, -1 to 1.
+pub fn deflection(ui: &mut Ui, name: &str, value: f32) {
+    let t = Theme::of(ui.ctx());
+    let size = vec2(ui.available_width(), 24.0);
+    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::hover());
+    let value = value.clamp(-1.0, 1.0);
+    response.widget_info(|| {
+        let mut info = egui::WidgetInfo::labeled(egui::Role::ProgressIndicator, true, name);
+        info.value = Some(f64::from(value));
+        info
+    });
+    let groove = Rect::from_center_size(rect.center(), vec2(rect.width(), 6.0));
+    ui.painter().rect_filled(groove, 3.0, t.control);
+    let middle = groove.center();
+    let end = pos2(middle.x + value * groove.width() / 2.0, middle.y);
+    let bar = Rect::from_two_pos(middle, end).expand2(vec2(0.0, 3.0));
+    ui.painter().rect_filled(bar, 3.0, t.accent);
+    let mark = Rect::from_center_size(middle, vec2(2.0, 12.0));
+    ui.painter().rect_filled(mark, 1.0, t.dim);
+}
+
+/// A picture that fills `rect`, with its name for screen readers.
+pub fn image(ui: &mut Ui, rect: Rect, texture: egui::TextureId, name: &str) {
+    let response = ui.allocate_rect(rect, egui::Sense::hover());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, name));
+    ui.painter().image(texture, rect, whole(), Color32::WHITE);
+}
+
 /// All directions together: the cap with an arrow to each side.
 pub fn overall(ui: &Ui, rect: Rect) {
     let t = Theme::of(ui.ctx());

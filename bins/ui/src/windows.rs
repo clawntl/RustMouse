@@ -1,14 +1,19 @@
 //! What the window needs from Windows: the programs that
-//! run, a file dialog, and the light of the device.
+//! run, a file dialog, and the device: its light, movements and keys.
 //!
 //! This is a Windows-API boundary module, so `unsafe` is allowed here; every
 //! block states its invariant.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use rmservice::settings::Program;
+use rustmouse_hid::{Decoder, VirtualKey, button_to_vkey};
+use rustmouse_siapp::{Connection, Event};
 use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM};
 use windows_sys::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows_sys::Win32::Storage::FileSystem::{
@@ -22,8 +27,9 @@ use windows_sys::Win32::UI::Controls::Dialogs::{
 };
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GW_OWNER, GWL_EXSTYLE, GetWindow, GetWindowLongW, GetWindowTextLengthW,
-    GetWindowThreadProcessId, IsWindowVisible, WS_EX_TOOLWINDOW,
+    CreateWindowExW, DestroyWindow, EnumWindows, GW_OWNER, GWL_EXSTYLE, GetMessageW, GetWindow,
+    GetWindowLongW, GetWindowTextLengthW, GetWindowThreadProcessId, HWND_MESSAGE, IsWindowVisible,
+    MSG, SetTimer, WM_TIMER, WS_EX_TOOLWINDOW,
 };
 use windows_sys::core::BOOL;
 
@@ -215,6 +221,184 @@ pub fn light(on: bool) {
             }
         }
     });
+}
+
+/// What the device does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum News {
+    /// Whether the server answers.
+    Server(bool),
+    /// The cap: three ways of moving, three of turning.
+    Motion([i32; 6]),
+    /// It is back in the middle.
+    Rest,
+    /// A key goes down or up.
+    Key(VirtualKey, bool),
+}
+
+/// Listens to the device until it is dropped.
+pub struct Listening {
+    hear: Receiver<News>,
+    stop: Arc<AtomicBool>,
+}
+
+impl Listening {
+    /// What has happened since the last time.
+    pub fn news(&self) -> impl Iterator<Item = News> + '_ {
+        self.hear.try_iter()
+    }
+}
+
+impl Drop for Listening {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
+}
+
+/// Passes on news to the window.
+#[derive(Clone)]
+struct Teller {
+    tell: Sender<News>,
+    stop: Arc<AtomicBool>,
+    ctx: eframe::egui::Context,
+}
+
+impl Teller {
+    fn say(&self, news: News) {
+        if self.tell.send(news).is_ok() {
+            self.ctx.request_repaint();
+        }
+    }
+
+    fn stopped(&self) -> bool {
+        self.stop.load(Ordering::Relaxed)
+    }
+}
+
+/// Listens to the movements that the server sends us, and to the keys of the
+/// connected devices.
+pub fn listen(ctx: eframe::egui::Context) -> Listening {
+    let (tell, hear) = channel();
+    let stop = Arc::new(AtomicBool::new(false));
+    let teller = Teller {
+        tell,
+        stop: stop.clone(),
+        ctx,
+    };
+    let keys = teller.clone();
+    std::thread::spawn(move || movements(&teller));
+    std::thread::spawn(move || devices_with_keys(&keys));
+    Listening { hear, stop }
+}
+
+/// As an application of the server, which is started if it does not run.
+fn movements(teller: &Teller) {
+    /// How often it looks whether to stop, in milliseconds.
+    const LOOK: u32 = 100;
+    let class = wide("STATIC");
+    // SAFETY: a class of Windows' own; the window belongs to this thread and
+    // only gets messages.
+    let window = unsafe {
+        CreateWindowExW(
+            0,
+            class.as_ptr(),
+            std::ptr::null(),
+            0,
+            0,
+            0,
+            0,
+            0,
+            HWND_MESSAGE,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null(),
+        )
+    };
+    if window.is_null() {
+        return teller.say(News::Server(false));
+    }
+    // SAFETY: our own window.
+    unsafe { SetTimer(window, 1, LOOK, None) };
+    let mut connection = None;
+    // Ticks until the next try.
+    let mut wait = 0;
+    while !teller.stopped() {
+        if connection.is_none() && wait == 0 {
+            connection = Connection::open("RustMouse Settings", window as usize, &[]);
+            teller.say(News::Server(connection.is_some()));
+            wait = 20;
+        }
+        // SAFETY: all-zero is valid for this structure.
+        let mut m: MSG = unsafe { std::mem::zeroed() };
+        // SAFETY: `m` is valid. The timer ends the wait.
+        if unsafe { GetMessageW(&mut m, window, 0, 0) } <= 0 {
+            break;
+        }
+        if m.message == WM_TIMER {
+            wait = u32::saturating_sub(wait, 1);
+            continue;
+        }
+        let event = connection.as_ref();
+        match event.and_then(|c: &Connection| c.event(m.message, m.wParam, m.lParam)) {
+            Some(Event::Motion(axes, _)) => teller.say(News::Motion(axes)),
+            Some(Event::Zero(_)) => teller.say(News::Rest),
+            _ => {}
+        }
+    }
+    drop(connection);
+    // SAFETY: our own window, on its thread.
+    unsafe { DestroyWindow(window) };
+}
+
+/// Reads the keys of every device, also of those that are connected later.
+fn devices_with_keys(teller: &Teller) {
+    let read = Arc::new(Mutex::new(HashSet::new()));
+    while !teller.stopped() {
+        for info in rustmouse_hid::win::enumerate().unwrap_or_default() {
+            let Some(model) = info.model else { continue };
+            let mut paths = read.lock().unwrap_or_else(PoisonError::into_inner);
+            if !paths.insert(info.path.clone()) {
+                continue;
+            }
+            drop(paths);
+            let (teller, read) = (teller.clone(), read.clone());
+            std::thread::spawn(move || {
+                // Until it is unplugged.
+                if let Ok(device) = rustmouse_hid::win::Device::open(&info) {
+                    keys(device, model, &teller);
+                }
+                let mut paths = read.lock().unwrap_or_else(PoisonError::into_inner);
+                paths.remove(&info.path);
+            });
+        }
+        for _ in 0..10 {
+            if !teller.stopped() {
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        }
+    }
+}
+
+fn keys(
+    mut device: rustmouse_hid::win::Device,
+    model: &rustmouse_hid::devices::Model,
+    teller: &Teller,
+) {
+    let mut decoder = Decoder::new();
+    while !teller.stopped() {
+        let report = match device.read(Some(Duration::from_millis(200))) {
+            Ok(Some(report)) => report,
+            Ok(None) => continue,
+            Err(_) => return,
+        };
+        if let Ok(event) = decoder.feed(report) {
+            for (bit, down) in event.button_changes() {
+                if let Some(key) = button_to_vkey(model, bit) {
+                    teller.say(News::Key(key, down));
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]
