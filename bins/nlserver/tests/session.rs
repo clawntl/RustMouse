@@ -187,6 +187,10 @@ impl Page {
                             format!("{name} unknown property")
                         ]),
                     }
+                } else if name == "view.target" {
+                    self.log.push((name.to_owned(), m[2][5].clone()));
+                    let why = "view.target unknown property";
+                    json!([4, id, "self:update#generic", why])
                 } else {
                     let value = m[2][5].clone();
                     self.log.push((name.to_owned(), value.clone()));
@@ -267,6 +271,11 @@ fn onshape() -> BTreeMap<&'static str, Value> {
         ("model.extents", model),
         ("hit.lookat", Value::Null),
     ])
+}
+
+fn numbers(v: &Value) -> Vec<f64> {
+    let list = v.as_array().unwrap();
+    list.iter().map(|x| x.as_f64().unwrap()).collect()
 }
 
 /// siappdll's files for the page's commands and icons. It puts them in the
@@ -401,7 +410,29 @@ async fn page(identity: &Identity, ports: (u16, u16), input: &InputSender) {
             .iter()
             .all(|(n, _)| !n.starts_with("read "))
     );
-    // The camera went along its own x axis, and did not turn.
+    // It pans in every frame: the camera, and the target straight ahead of
+    // it, at the depth stock wrote (`onshape.wamp`, t=83737).
+    let mut last = numbers(&before);
+    let mut frames = 0;
+    for pair in writes.windows(2) {
+        let [(first, target), (second, m)] = pair else {
+            unreachable!()
+        };
+        if second == "view.affine" {
+            assert_eq!(first, "view.target");
+            let (target, m) = (numbers(target), numbers(m));
+            let ahead: Vec<f64> = (0..3)
+                .map(|k| (0..3).map(|i| (target[i] - m[12 + i]) * m[4 * k + i]).sum())
+                .collect();
+            assert!(ahead[0].abs() < 1e-9 && ahead[1].abs() < 1e-9, "{ahead:?}");
+            assert!((ahead[2] + 0.009878).abs() < 1e-6, "{ahead:?}");
+            assert!((0..3).any(|i| m[12 + i] != last[12 + i]), "stands still");
+            last = m;
+            frames += 1;
+        }
+    }
+    assert!(frames >= 4, "{frames} frames");
+    // Along its own x axis, and without turning.
     let after = &p.view["view.affine"];
     let at = |m: &Value, i: usize| m[i].as_f64().unwrap();
     let way: f64 = (0..3)

@@ -187,6 +187,12 @@ impl Client for App {
                 .is_some_and(|p| matches!(p.access, Access::Read | Access::ReadWrite))
     }
 
+    /// The bridge cannot know what a page will refuse. Onshape refuses
+    /// `view.target`, and the stock bridge writes it all the same.
+    fn writable(&self, _: &str) -> bool {
+        true
+    }
+
     fn read(&self, name: &str) -> Option<Value> {
         let ty = find_property(name)?.ty;
         convert::from_json(ty, &self.0.ask(name)?, self.0.row_major)

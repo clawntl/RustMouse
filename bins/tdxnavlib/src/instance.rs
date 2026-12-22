@@ -44,6 +44,8 @@ pub trait Client: Send + Sync {
     /// Whether the app can be asked for the property. If not, what it
     /// wrote last counts.
     fn readable(&self, name: &str) -> bool;
+    /// Whether the app takes values for the property.
+    fn writable(&self, name: &str) -> bool;
     /// Asks the app for a property.
     fn read(&self, name: &str) -> Option<Value>;
     /// Sets a property of the app, if it has it.
@@ -476,5 +478,9 @@ impl App for Host<'_> {
         }
         lock(&i.values).insert(name, value.clone());
         i.client.write(name, &value);
+    }
+
+    fn settable(&self, name: &'static str) -> bool {
+        self.0.client.writable(name)
     }
 }

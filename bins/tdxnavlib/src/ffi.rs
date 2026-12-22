@@ -172,6 +172,10 @@ impl Client for Accessors {
         self.list.get(name).is_some_and(Accessor::readable)
     }
 
+    fn writable(&self, name: &str) -> bool {
+        self.list.get(name).is_some_and(|a| a.set.is_some())
+    }
+
     fn read(&self, name: &str) -> Option<Value> {
         self.list.get(name)?.read(self.row_major)
     }

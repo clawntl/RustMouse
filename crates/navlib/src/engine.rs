@@ -182,6 +182,9 @@ struct Scene {
     /// The construction plane's normal.
     plane: Option<Vec3>,
     target: Option<Vec3>,
+    /// The app lets the target be set: it goes with the camera, this far
+    /// ahead of it. Otherwise the camera orbits it.
+    carried: Option<f64>,
     front: Rot,
     model: Option<Aabb>,
     selection: Option<Aabb>,
@@ -705,7 +708,7 @@ impl Engine {
                 // The target takes over once the camera has moved.
                 let taken = scene
                     .target
-                    .filter(|_| !self.at_the_eye(&scene))
+                    .filter(|_| scene.carried.is_none() && !self.at_the_eye(&scene))
                     .filter(|_| self.focus.is_none() && v.pose.pos != scene.view.pose.pos);
                 if taken.is_some() {
                     self.focus = scene.target_depth(&v.pose);
@@ -928,11 +931,13 @@ impl Engine {
         let Some((view, rotatable, plane)) = read_view(app) else {
             return false;
         };
+        let target = read_point(app, "view.target");
         self.scene = Some(Scene {
             view,
             rotatable,
             plane,
-            target: read_point(app, "view.target"),
+            target,
+            carried: carried(app, &view.pose, target),
             selection: read_selection(app),
             // Kept while nothing says it changed, as the stock library does.
             model: old.model.or_else(|| read_box(app, "model.extents")),
@@ -951,12 +956,14 @@ impl Engine {
             Some(Value::Matrix(m)) => Pose::from_matrix(&m).map_or(Rot::IDENTITY, |p| p.rot),
             _ => Rot::IDENTITY,
         };
+        let target = read_point(app, "view.target");
         self.scene = Some(Scene {
             view,
             rotatable,
             plane,
             front,
-            target: read_point(app, "view.target"),
+            target,
+            carried: carried(app, &view.pose, target),
             selection: read_selection(app),
             model: read_box(app, "model.extents"),
         });
@@ -1288,8 +1295,20 @@ fn write_view(app: &mut impl App, s: &mut Scene, v: ViewState, force: Force, piv
         app.set("pivot.position", Value::Point(p));
     }
     if force != Force::Nothing || !same(&m, &old.pose.matrix()) {
+        // The stock bridge does this for Onshape (onshape.wamp, t=83737).
+        if let Some(depth) = s.carried {
+            let target = v.pose.to_world([0.0, 0.0, -depth]);
+            s.target = Some(target);
+            app.set("view.target", Value::Point(target));
+        }
         app.set("view.affine", Value::Matrix(m));
     }
+}
+
+/// How far ahead of the camera the target is, if it is to go along.
+fn carried(app: &impl App, pose: &Pose, target: Option<Vec3>) -> Option<f64> {
+    let depth = -pose.to_camera(target?)[2];
+    (depth.is_finite() && app.settable("view.target")).then_some(depth)
 }
 
 fn same(a: &[f64], b: &[f64]) -> bool {

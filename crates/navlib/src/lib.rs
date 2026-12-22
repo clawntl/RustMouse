@@ -55,4 +55,6 @@ pub trait App {
     fn get(&mut self, name: &'static str) -> Option<Value>;
     /// Sets a property of the app. Apps may refuse; the engine carries on.
     fn set(&mut self, name: &'static str, value: Value);
+    /// Whether the app takes values for a property at all.
+    fn settable(&self, name: &'static str) -> bool;
 }

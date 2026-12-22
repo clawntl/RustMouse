@@ -23,6 +23,11 @@ impl App for Scene {
             self.writes.push((name.into(), value));
         }
     }
+
+    // As in `navprobe`, which the scenes were recorded with.
+    fn settable(&self, name: &'static str) -> bool {
+        name != "view.target"
+    }
 }
 
 fn parse(text: &str) -> Value {
