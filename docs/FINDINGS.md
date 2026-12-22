@@ -96,6 +96,7 @@ SolidCraft 0.59.0 (`solidcraft.exe`, SHA-256 `b8f9a1af…d7ff1`) must stay unaff
 - **Consequence for RustMouse.**
   - Leave the user's existing `Cfg\*.xml` in place (never delete it on install or uninstall).
   - If our settings UI offers axis settings for SolidCraft, write them to this file with these fields. Otherwise SolidCraft keeps reading the last values 3DxWare saved.
+- **Keys and menus (wanted later: owner, 2026-12-22).** It keeps reading the motion itself; only keys need us. As for OrcaSlicer, rmservice can open a menu while its window is in front and type its keyboard shortcuts. To check first: what SolidCraft does with the device buttons itself (double handling), which shortcuts it has, and whether it offers another way to run commands and tell sketch from part.
 
 ### 4.2 OrcaSlicer and the RawInput transport [observed, 2026-12-10]
 
