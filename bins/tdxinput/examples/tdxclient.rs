@@ -651,6 +651,7 @@ mod client {
                 idle_exit: None,
                 hid: false,
                 foreground: Some(std::process::id()),
+                settings: None,
                 rpc: None,
             };
             std::thread::spawn(move || {

@@ -23,6 +23,7 @@ use rustmouse_spw_proto::sync::{Opcode, SyncPacket, SyncReply, item, server_hash
 use rustmouse_spw_proto::{Command, DecodeError, HandleWidth, OpenTarget, Reader, Writer};
 
 use crate::profile::{self, Action, KeyStroke, Menu, Profile};
+use crate::settings::{self, Settings};
 
 /// Motion events are at least this far apart (stock: about 16 ms).
 const MOTION_INTERVAL: u64 = 16;
@@ -114,6 +115,8 @@ pub trait Platform {
     fn send_magellan(&mut self, hwnd: u64, message: ToApp);
     /// Types on the keyboard, in whatever window has the keyboard focus.
     fn type_keys(&mut self, keys: &[KeyStroke]);
+    /// Opens the settings window.
+    fn open_settings(&mut self);
     /// Works the radial menu. [`Server::menu_closed`] gets the outcome.
     fn menu(&mut self, control: MenuControl);
     /// Executable name of a process; empty if unknown.
@@ -264,6 +267,8 @@ struct Conn {
     enabled: bool,
     style: ButtonStyle,
     profile: Option<&'static Profile>,
+    /// Name of the application in the settings.
+    settings: String,
     /// What the keys that are down did, so that the release means the same
     /// even if the bank changed in between.
     actions: Vec<(VirtualKey, Action)>,
@@ -443,6 +448,7 @@ pub struct Server {
     menu_key: Option<VirtualKey>,
     /// Number of the last menu.
     menus: u32,
+    settings: settings::Active,
     /// wParam counter: advances on motion and zero events, server-wide.
     counter: u8,
     quit: bool,
@@ -477,8 +483,32 @@ impl Server {
             menu: None,
             menu_key: None,
             menus: 0,
+            settings: settings::Active::default(),
             counter: 0,
             quit: false,
+        }
+    }
+
+    /// Takes over the user's settings.
+    pub fn set_settings(&mut self, settings: Settings) {
+        self.settings.update(settings);
+    }
+
+    /// The deflection as a connection gets it.
+    fn deflection(&self, handle: u64) -> Option<[i32; 6]> {
+        let c = self.conns.iter().find(|c| c.handle == handle)?;
+        Some(c.filter(self.settings.speed(&c.settings).apply(self.axes)))
+    }
+
+    /// Whether the user gave this keyboard key of the device another meaning
+    /// in the application in front.
+    fn replaced(&self, key: VirtualKey, p: &mut impl Platform) -> bool {
+        match self.conns.iter().find(|c| Some(c.handle) == self.focused) {
+            Some(c) => self.settings.replaced(&c.settings, &c.bank, key),
+            None => {
+                let exe = p.exe_name(self.foreground);
+                self.settings.unconnected(&exe, key).is_some()
+            }
         }
     }
 
@@ -790,6 +820,7 @@ impl Server {
             self.conns.push(Conn {
                 magellan: true,
                 profile,
+                settings: settings::app_name(&link.exe, ""),
                 ..Conn::new(
                     handle,
                     link.map_num,
@@ -854,6 +885,7 @@ impl Server {
         };
         let hash = server_hash_code(link.exe.as_bytes(), req.hwnd as u32);
         let profile = profile::find(&link.exe, &req.app_name);
+        let settings = settings::app_name(&link.exe, &req.app_name);
         self.conns.push(Conn::new(
             handle,
             map_num,
@@ -866,6 +898,7 @@ impl Server {
         ));
         if let Some(c) = self.conns.last_mut() {
             c.profile = profile;
+            c.settings = settings;
         }
         self.refocus(now, p);
         // OPEN re-queries whoever has the focus (`kicad` trace), or the new
@@ -1234,15 +1267,10 @@ impl Server {
     }
 
     fn pump_motion(&mut self, now: u64, p: &mut impl Platform) {
-        let axes = self.axes;
         for l in self.listeners() {
             self.pump_listener(l, now, p);
         }
-        let Some((h, out)) = self
-            .focused
-            .and_then(|h| self.conn(h))
-            .map(|c| (c.handle, c.filter(axes)))
-        else {
+        let Some((h, out)) = self.focused.and_then(|h| Some((h, self.deflection(h)?))) else {
             return;
         };
         if out == [0; 6] {
@@ -1258,9 +1286,10 @@ impl Server {
 
     /// Motion for a listener, paced like the focus's.
     fn pump_listener(&mut self, handle: u64, now: u64, p: &mut impl Platform) {
-        let axes = self.axes;
+        let Some(out) = self.deflection(handle) else {
+            return;
+        };
         let Some(c) = self.conn(handle) else { return };
-        let out = c.filter(axes);
         if out == [0; 6] {
             if c.heard {
                 c.heard = false;
@@ -1281,7 +1310,14 @@ impl Server {
 
     /// A button changed.
     pub fn button(&mut self, key: VirtualKey, pressed: bool, now: u64, p: &mut impl Platform) {
-        if let Some(k) = profile::keyboard_key(key) {
+        let keyboard = profile::keyboard_key(key).filter(|_| {
+            if pressed {
+                !self.replaced(key, p)
+            } else {
+                !self.held.contains(&key)
+            }
+        });
+        if let Some(k) = keyboard {
             // Like the keyboard's own: held down as long as the device key,
             // whatever window comes to the front meanwhile. Clients get no
             // event (`3dxtest-buttons` trace).
@@ -1342,15 +1378,16 @@ impl Server {
         let Some(handle) = self.focused else {
             if pressed {
                 let exe = p.exe_name(self.foreground);
-                match profile::unconnected(&exe, key) {
+                match self.settings.unconnected(&exe, key) {
                     Some(Action::Keys(keys)) => p.type_keys(keys),
                     Some(Action::Menu(menu)) => self.open_menu(menu, key, None, p),
+                    Some(Action::Settings) => p.open_settings(),
                     _ => {}
                 }
             }
             return;
         };
-        if key == VirtualKey::Rotate {
+        if key == VirtualKey::Rotate && !self.replaced(key, p) {
             if pressed {
                 self.toggle_rotation(handle, now, p);
             }
@@ -1361,10 +1398,13 @@ impl Server {
 
     /// A key event in the form this connection asked for.
     fn key_to(&mut self, handle: u64, key: VirtualKey, pressed: bool, p: &mut impl Platform) {
-        let Some(c) = self.conn(handle) else { return };
+        let focused = self.focused == Some(handle);
+        let Some(c) = self.conns.iter_mut().find(|c| c.handle == handle) else {
+            return;
+        };
         let down = c.actions.iter().position(|d| d.0 == key);
         let action = match (pressed, down) {
-            (true, _) => c.profile.and_then(|f| f.action(&c.bank, key)),
+            (true, _) => self.settings.action(&c.settings, c.profile, &c.bank, key),
             (false, Some(i)) => Some(c.actions.remove(i).1),
             (false, None) => None,
         };
@@ -1374,10 +1414,11 @@ impl Server {
         match action {
             // Only for whoever has the device, not for listeners.
             Some(Action::Menu(menu)) => {
-                if pressed && self.focused == Some(handle) {
+                if pressed && focused {
                     self.open_menu(menu, key, Some(handle), p);
                 }
             }
+            Some(Action::Keys(_) | Action::Settings) if !focused => {}
             Some(action) => self.act(handle, action, pressed, p),
             None => self.act(handle, Action::Key(key), pressed, p),
         }
@@ -1400,7 +1441,13 @@ impl Server {
                 }
                 return;
             }
-            Action::Menu(_) => return,
+            Action::Settings => {
+                if pressed {
+                    p.open_settings();
+                }
+                return;
+            }
+            Action::Menu(_) | Action::Nothing => return,
             Action::Key(key) => key,
         };
         let Some(c) = self.conn(handle) else { return };
@@ -1462,6 +1509,7 @@ impl Server {
                 self.act(h, action, false, p);
             }
             (None, Action::Keys(keys)) => p.type_keys(keys),
+            (None, Action::Settings) => p.open_settings(),
             (None, _) => {}
         }
     }
@@ -1585,6 +1633,7 @@ impl Conn {
             enabled: true,
             style,
             profile: None,
+            settings: String::new(),
             actions: Vec::new(),
             button_mask: 0,
             last_event: 0,

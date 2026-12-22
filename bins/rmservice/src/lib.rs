@@ -2,11 +2,14 @@
 //!
 //! - [`server`]: the protocol state machine (sessions, focus, motion,
 //!   buttons). No Windows API, no `unsafe`; time and I/O are passed in.
+//! - [`commands`]: the commands of applications, for the settings window.
 //! - [`device`]: HID reader threads with hot-plug.
 //! - [`icons`]: icons for the radial menus, from the applications.
 //! - [`magellan`]: the hidden window for Magellan apps.
 //! - [`profile`]: what the keys do in each application.
 //! - [`rpc`]: the RPC endpoint CATIA finds that window with.
+//! - [`settings`]: the user's changes to that, and speeds.
+//! - [`shortcut`]: keyboard shortcuts as text.
 //! - [`win`]: kernel objects, windows and the main loop.
 //!
 //! The wire protocols are described in `docs/spec/spaceware-ipc.md` and
@@ -14,6 +17,8 @@
 
 pub mod server;
 
+#[cfg(windows)]
+pub mod commands;
 #[cfg(windows)]
 pub mod device;
 #[cfg(windows)]
@@ -23,5 +28,7 @@ pub mod magellan;
 pub mod profile;
 #[cfg(windows)]
 pub mod rpc;
+pub mod settings;
+pub mod shortcut;
 #[cfg(windows)]
 pub mod win;

@@ -39,6 +39,7 @@ fn main() -> std::process::ExitCode {
 
     let mut options = Options {
         rpc: Some(rustmouse_spw_proto::magellan_rpc::ENDPOINT.into()),
+        settings: rmservice::settings::path(),
         ..Options::default()
     };
     for arg in std::env::args().skip(1) {

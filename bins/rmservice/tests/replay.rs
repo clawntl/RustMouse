@@ -65,6 +65,7 @@ struct Fake {
     magellan: Vec<(u64, ToApp)>,
     typed: Vec<(u16, bool)>,
     menus: Vec<MenuControl>,
+    settings_opened: u32,
 }
 
 const PID: u32 = 4242;
@@ -82,6 +83,7 @@ impl Fake {
             magellan: Vec::new(),
             typed: Vec::new(),
             menus: Vec::new(),
+            settings_opened: 0,
         }
     }
 
@@ -125,6 +127,9 @@ impl Platform for Fake {
     }
     fn type_keys(&mut self, keys: &[(u16, bool)]) {
         self.typed.extend(keys);
+    }
+    fn open_settings(&mut self) {
+        self.settings_opened += 1;
     }
     fn menu(&mut self, control: MenuControl) {
         self.menus.push(control);
@@ -866,6 +871,64 @@ fn radial_menus() {
     s.button(VirtualKey::Menu, false, 1510, &mut p);
     s.menu_closed(number_of_last_open(&p), None, &mut p);
     assert_eq!(p.typed.len(), 4);
+}
+
+#[test]
+fn user_settings() {
+    let (mut s, mut p) = (server(), Fake::new("SLDWORKS.exe"));
+    s.set_foreground(PID, 0, &mut p);
+    s.magellan(
+        FromApp::Command(command::REGISTER_WINDOW, 0x100),
+        1000,
+        &mut p,
+    );
+    let settings = r#"{"apps": {
+        "SolidWorks": {
+            "speed": {"overall": 2, "off": [false, false, false, true, true, true]},
+            "buttons": {"": {
+                "K1": {"command": "APP_9"}, "Fit": "nothing", "Esc": {"keys": "Ctrl+Z"},
+                "Rotate": "settings"
+            }}
+        },
+        "notepad.exe": {"buttons": {"": {"Esc": "nothing"}}}
+    }}"#;
+    s.set_settings(serde_json::from_str(settings).unwrap());
+    p.magellan.clear();
+    s.motion([10, 0, 0, 50, 0, 0], 1100, &mut p);
+    let moved = p.magellan.clone();
+    // The same as twice the movement without the turn.
+    s.set_settings(Default::default());
+    s.motion([0; 6], 1200, &mut p);
+    p.magellan.clear();
+    s.motion([20, 0, 0, 0, 0, 0], 1300, &mut p);
+    assert_eq!(moved, p.magellan);
+    s.motion([0; 6], 1400, &mut p);
+    s.set_settings(serde_json::from_str(settings).unwrap());
+    p.magellan.clear();
+
+    let press = |s: &mut Server, p: &mut Fake, key| {
+        s.button(key, true, 1500, p);
+        s.button(key, false, 1510, p);
+    };
+    press(&mut s, &mut p, VirtualKey::Fit);
+    assert_eq!(p.magellan, []);
+    press(&mut s, &mut p, VirtualKey::K1);
+    assert_eq!(p.magellan.len(), 2);
+    press(&mut s, &mut p, VirtualKey::Rotate);
+    assert_eq!((p.settings_opened, p.magellan.len()), (1, 2));
+    // Another shortcut instead of the Esc key itself.
+    press(&mut s, &mut p, VirtualKey::Esc);
+    let undo = [(0xA2, true), (0x5A, true), (0x5A, false), (0xA2, false)];
+    assert_eq!(p.typed, undo);
+    p.exe = "notepad.exe";
+    s.set_foreground(0, 1600, &mut p);
+    p.typed.clear();
+    press(&mut s, &mut p, VirtualKey::Esc);
+    assert_eq!(p.typed, []);
+    // Other applications keep it.
+    p.exe = "other.exe";
+    press(&mut s, &mut p, VirtualKey::Esc);
+    assert_eq!(p.typed, [(0x1B, true), (0x1B, false)]);
 }
 
 fn number_of_last_open(p: &Fake) -> u32 {

@@ -203,6 +203,7 @@ fn start(prefix: &str, idle: Duration) -> (InputSender, std::thread::JoinHandle<
         idle_exit: Some(idle),
         hid: false,
         foreground: None,
+        settings: None,
         rpc: None,
     };
     let (tx, rx) = std::sync::mpsc::channel();
@@ -443,7 +444,7 @@ fn catia_session() {
     // Register by RPC, ask for the device type by message.
     let args = [command::REGISTER_WINDOW, hwnd as usize as u32];
     let args: Vec<u8> = args.iter().flat_map(|v| v.to_le_bytes()).collect();
-    assert_eq!(rpc.call(procedure::INFO_WINDOW, &args).unwrap(), []);
+    assert!(rpc.call(procedure::INFO_WINDOW, &args).unwrap().is_empty());
     let (query, _) = next(message::SYNC_COMMAND);
     // SAFETY: a registered message without pointers.
     unsafe {

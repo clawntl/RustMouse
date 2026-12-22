@@ -467,6 +467,7 @@ mod probe {
             idle_exit: None,
             hid: false,
             foreground: None,
+            settings: None,
             rpc: None,
         };
         std::thread::spawn(move || {

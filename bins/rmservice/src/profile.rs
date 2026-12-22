@@ -26,6 +26,9 @@ pub enum Action {
     Keys(&'static [KeyStroke]),
     /// Opens a radial menu.
     Menu(&'static Menu),
+    /// Opens the settings window.
+    Settings,
+    Nothing,
 }
 
 /// A radial menu. The first item is at the top, the others follow clockwise.
@@ -35,16 +38,18 @@ pub struct Menu {
     pub items: &'static [(&'static str, Action)],
 }
 
-type Keys = &'static [(VirtualKey, Action)];
+pub type Keys = &'static [(VirtualKey, Action)];
 
 /// The keys of one application.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Profile {
+    /// The application's name for people.
+    pub title: &'static str,
     /// Executables, or names the application gives when it connects.
-    names: &'static [&'static str],
+    pub names: &'static [&'static str],
     /// Keys by button bank (the application's action set). The bank "" is
     /// for what the others do not have.
-    banks: &'static [(&'static str, Keys)],
+    pub banks: &'static [(&'static str, Keys)],
 }
 
 const CTRL: u16 = 0xA2;
@@ -91,6 +96,7 @@ static EDIT: Menu = Menu {
         ("Redo", ctrl!('Y')),
         ("Save", ctrl!('S')),
         ("Select All", ctrl!('A')),
+        ("Settings", Action::Settings),
         ("Find", ctrl!('F')),
         ("Undo", ctrl!('Z')),
         ("Cut", ctrl!('X')),
@@ -423,8 +429,9 @@ static ORCA: Menu = Menu {
 use Action::Menu as Open;
 use VirtualKey::{Fit, Front, K1, K2, K3, K4, Menu as MenuKey, Right, Top};
 
-static PROFILES: [Profile; 5] = [
+pub static PROFILES: [Profile; 5] = [
     Profile {
+        title: "Onshape",
         names: &["Onshape"],
         banks: &[
             (
@@ -470,6 +477,7 @@ static PROFILES: [Profile; 5] = [
         ],
     },
     Profile {
+        title: "SolidWorks",
         names: &["SLDWORKS.EXE"],
         banks: &[
             (
@@ -513,6 +521,7 @@ static PROFILES: [Profile; 5] = [
         ],
     },
     Profile {
+        title: "KiCad",
         names: &["kicad.exe", "pcbnew.exe", "eeschema.exe"],
         banks: &[
             (
@@ -548,6 +557,7 @@ static PROFILES: [Profile; 5] = [
         ],
     },
     Profile {
+        title: "Fusion",
         names: &["Fusion360.exe", "Fusion.exe"],
         banks: &[(
             "",
@@ -562,6 +572,7 @@ static PROFILES: [Profile; 5] = [
     },
     // Reads the device itself and knows nothing of its keys.
     Profile {
+        title: "OrcaSlicer",
         names: &["orca-slicer.exe"],
         banks: &[(
             "",
@@ -591,10 +602,13 @@ impl Profile {
     /// What `key` does while `bank` is active; `None` if it goes to the
     /// application as it is.
     pub fn action(&self, bank: &str, key: VirtualKey) -> Option<Action> {
-        [bank, ""].iter().find_map(|name| {
-            let (_, keys) = self.banks.iter().find(|b| b.0 == *name)?;
-            keys.iter().find(|k| k.0 == key).map(|k| k.1)
-        })
+        [bank, ""].iter().find_map(|name| self.in_bank(name, key))
+    }
+
+    /// The same without looking in the bank "".
+    pub fn in_bank(&self, bank: &str, key: VirtualKey) -> Option<Action> {
+        let (_, keys) = self.banks.iter().find(|b| b.0 == bank)?;
+        keys.iter().find(|k| k.0 == key).map(|k| k.1)
     }
 }
 
@@ -613,12 +627,9 @@ pub fn menus() -> impl Iterator<Item = (&'static str, &'static Menu)> {
         .chain([("", &EDIT)])
 }
 
-/// What `key` does in an application that is not connected.
-pub fn unconnected(exe: &str, key: VirtualKey) -> Option<Action> {
-    match find(exe, "") {
-        Some(p) => p.action("", key),
-        None => (key == MenuKey).then_some(Open(&EDIT)),
-    }
+/// What `key` does in applications without a profile that are not connected.
+pub fn general(key: VirtualKey) -> Option<Action> {
+    (key == MenuKey).then_some(Open(&EDIT))
 }
 
 /// The keyboard key that `key` is, in every application (`KB_*`).
@@ -650,8 +661,8 @@ mod tests {
         assert_eq!(p.action("Default", K2), Some(cmd("APP_1")));
         assert_eq!(p.action("swDocASSEMBLY", K1), Some(cmd("APP_619")));
         assert_eq!(find("other.exe", ""), None);
-        assert_eq!(unconnected("other.exe", K1), None);
-        assert_eq!(unconnected("other.exe", MenuKey), Some(Open(&EDIT)));
+        assert_eq!(general(K1), None);
+        assert_eq!(general(MenuKey), Some(Open(&EDIT)));
     }
 
     /// Every action, those in menus included.

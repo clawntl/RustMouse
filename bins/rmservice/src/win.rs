@@ -10,6 +10,7 @@
 
 use std::collections::HashMap;
 use std::io;
+use std::path::PathBuf;
 use std::ptr::{null, null_mut};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -44,11 +45,12 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     SendInput,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, EVENT_SYSTEM_FOREGROUND,
-    FindWindowW, GetForegroundWindow, GetWindowThreadProcessId, HWND_BROADCAST, IsWindow, MSG,
-    MsgWaitForMultipleObjects, PM_REMOVE, PeekMessageW, PostMessageW, PostQuitMessage, QS_ALLINPUT,
-    RegisterClassW, RegisterWindowMessageW, TranslateMessage, UnregisterClassW,
-    WINEVENT_OUTOFCONTEXT, WM_DESTROY, WM_QUIT, WNDCLASSW, WS_POPUP,
+    AllowSetForegroundWindow, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW,
+    EVENT_SYSTEM_FOREGROUND, FindWindowW, GetForegroundWindow, GetWindowThreadProcessId,
+    HWND_BROADCAST, IsWindow, MSG, MsgWaitForMultipleObjects, PM_REMOVE, PeekMessageW,
+    PostMessageW, PostQuitMessage, QS_ALLINPUT, RegisterClassW, RegisterWindowMessageW,
+    TranslateMessage, UnregisterClassW, WINEVENT_OUTOFCONTEXT, WM_DESTROY, WM_QUIT, WNDCLASSW,
+    WS_POPUP,
 };
 
 use crate::device::{Input, Monitor};
@@ -59,6 +61,7 @@ use crate::rpc::Endpoint;
 use crate::server::{
     Link, MenuControl, Platform, Reply, STATUS_NO_REPLY, STATUS_SHORT, Server, ToApp,
 };
+use crate::settings::Settings;
 
 /// How often to look for dead clients and whether the server is still needed.
 const SWEEP: u64 = 1000;
@@ -80,6 +83,8 @@ pub struct Options {
     /// of asking Windows: tests use it so that their clients get events
     /// without taking the focus from the user.
     pub foreground: Option<u32>,
+    /// The user's settings file.
+    pub settings: Option<PathBuf>,
     /// RPC endpoint for CATIA. Only one server in a process can have one.
     pub rpc: Option<String>,
 }
@@ -92,6 +97,7 @@ impl Default for Options {
             idle_exit: Some(Duration::from_secs(60)),
             hid: true,
             foreground: None,
+            settings: None,
             rpc: None,
         }
     }
@@ -341,6 +347,40 @@ impl WinPlatform {
     }
 }
 
+/// Watches the settings file.
+struct SettingsFile {
+    path: Option<PathBuf>,
+    /// When it was last changed, and its size.
+    seen: Option<(SystemTime, u64)>,
+}
+
+impl SettingsFile {
+    fn new(path: Option<PathBuf>) -> Self {
+        Self { path, seen: None }
+    }
+
+    /// The settings, if the file is another one than last time. A file that
+    /// cannot be read changes nothing.
+    fn changed(&mut self) -> Option<Settings> {
+        let path = self.path.as_ref()?;
+        let info = std::fs::metadata(path).ok();
+        let now = info.and_then(|m| Some((m.modified().ok()?, m.len())));
+        if now == std::mem::replace(&mut self.seen, now) {
+            return None;
+        }
+        match Settings::load(path) {
+            Ok(s) => {
+                tracing::info!(path = %path.display(), "settings read");
+                Some(s)
+            }
+            Err(e) => {
+                tracing::error!(%e, path = %path.display(), "settings not read");
+                None
+            }
+        }
+    }
+}
+
 /// Executable base name of a process and a handle to wait on.
 fn process_info(pid: u32) -> (String, Option<Handle>) {
     let (path, h) = process_path(pid);
@@ -553,6 +593,22 @@ impl Platform for WinPlatform {
         };
         if sent as usize != inputs.len() {
             tracing::warn!(e = %io::Error::last_os_error(), "SendInput failed");
+        }
+    }
+
+    fn open_settings(&mut self) {
+        // Next to this program.
+        let Ok(exe) = std::env::current_exe() else {
+            return;
+        };
+        let exe = exe.with_file_name("rustmouse-settings.exe");
+        match std::process::Command::new(&exe).spawn() {
+            // SAFETY: takes any process id. It lets the window come to the
+            // front, or bring one that is open there.
+            Ok(child) => unsafe {
+                AllowSetForegroundWindow(child.id());
+            },
+            Err(e) => tracing::error!(%e, exe = %exe.display(), "cannot open the settings"),
         }
     }
 
@@ -971,6 +1027,10 @@ impl Service {
         let _monitor = self.options.hid.then(|| Monitor::start(self.sender()));
         let start = Instant::now();
         let p = &mut self.platform;
+        let mut settings = SettingsFile::new(self.options.settings.clone());
+        if let Some(s) = settings.changed() {
+            self.server.set_settings(s);
+        }
         let (mut last_sweep, mut last_client, mut calls) = (0, 0, 0);
         tracing::info!("server running");
         loop {
@@ -1031,6 +1091,9 @@ impl Service {
             }
             if now >= last_sweep + SWEEP {
                 last_sweep = now;
+                if let Some(s) = settings.changed() {
+                    self.server.set_settings(s);
+                }
                 let dead = p.dead_links();
                 self.server.clients_died(&dead, now, p);
                 // Also when a call came in: CATIA asks before it registers.
@@ -1053,5 +1116,27 @@ impl Service {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_changed_settings_file_is_read_once() {
+        let name = format!("rustmouse-watch-{}.json", std::process::id());
+        let path = std::env::temp_dir().join(name);
+        let mut file = SettingsFile::new(Some(path.clone()));
+        assert!(file.changed().is_none(), "there is none yet");
+        let mut s = Settings::default();
+        s.speed.overall = 2.0;
+        s.save(&path).unwrap();
+        assert_eq!(file.changed(), Some(s));
+        assert!(file.changed().is_none());
+        std::fs::write(&path, "{").unwrap();
+        assert!(file.changed().is_none(), "the old ones stay");
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(file.changed(), Some(Settings::default()));
     }
 }

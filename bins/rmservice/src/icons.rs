@@ -24,7 +24,8 @@ use windows_sys::Win32::System::LibraryLoader::{
     LoadResource, LockResource, SizeofResource,
 };
 
-use crate::profile::{Action, Menu};
+use crate::commands::sent_file;
+use crate::profile::{Action, Menu, Profile};
 
 /// The menu as it is shown for a process, with its icons. Reads files.
 pub fn menu(menu: &Menu, exe: &Path, pid: u32) -> rustmouse_radial::Menu {
@@ -42,6 +43,46 @@ pub fn menu(menu: &Menu, exe: &Path, pid: u32) -> rustmouse_radial::Menu {
     }
 }
 
+/// The icons for items of a menu, for an application that may not be
+/// running.
+pub fn preview(app: Option<&Profile>, items: &[(String, Option<Action>)]) -> Vec<Option<Vec<u8>>> {
+    let exe = app.and_then(|p| installed(p.title)).unwrap_or_default();
+    let images = app.and_then(|p| sent_file(p, "images"));
+    let mut icons = Icons::from(&exe, images);
+    items
+        .iter()
+        .map(|(label, action)| icons.find(label, (*action)?))
+        .collect()
+}
+
+/// Where an application is installed, if it is one whose files have icons.
+fn installed(title: &str) -> Option<PathBuf> {
+    let folder = |name| std::env::var_os(name).map(PathBuf::from);
+    let programs = folder("ProgramFiles")?;
+    let inside = |folder: PathBuf| -> Vec<PathBuf> {
+        let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
+        entries.map(|e| e.path()).collect()
+    };
+    let found = match title {
+        "OrcaSlicer" => vec![programs.join(r"OrcaSlicer\orca-slicer.exe")],
+        "Fusion" => inside(folder("LOCALAPPDATA")?.join(r"Autodesk\webdeploy\production"))
+            .into_iter()
+            .map(|f| f.join("Fusion360.exe"))
+            .collect(),
+        "SolidWorks" => ["SOLIDWORKS Corp", "Dassault Systemes"]
+            .into_iter()
+            .flat_map(|maker| {
+                let maker = programs.join(maker);
+                let versions = inside(maker.clone());
+                versions.into_iter().chain([maker])
+            })
+            .map(|f| f.join(r"SOLIDWORKS\SLDWORKS.exe"))
+            .collect(),
+        _ => Vec::new(),
+    };
+    found.into_iter().find(|f| f.exists())
+}
+
 /// Where the icons of one process come from.
 struct Icons {
     /// Folder of the executable.
@@ -54,12 +95,16 @@ struct Icons {
 
 impl Icons {
     fn new(exe: &Path, pid: u32) -> Self {
+        Self::from(exe, images_file(pid))
+    }
+
+    fn from(exe: &Path, images: Option<PathBuf>) -> Self {
         let folder = exe.parent().unwrap_or(Path::new("")).to_owned();
         let solidworks = exe
             .file_name()
             .is_some_and(|n| n.eq_ignore_ascii_case("SLDWORKS.exe"));
         Self {
-            sent: images_file(pid).and_then(|f| std::fs::read_to_string(f).ok()),
+            sent: images.and_then(|f| std::fs::read_to_string(f).ok()),
             library: solidworks
                 .then(|| Library::open(&folder.join("swStyleBlueu.dll")))
                 .flatten(),
@@ -87,7 +132,8 @@ impl Icons {
                     |name| std::fs::read(self.folder.join(r"resources\images").join(name)).ok();
                 orca(label).and_then(file).or_else(|| svg(general(label)?))
             }
-            Action::Menu(_) => None,
+            Action::Settings => svg(general("Settings")?),
+            Action::Menu(_) | Action::Nothing => None,
         }
     }
 }
@@ -286,6 +332,9 @@ fn general(label: &str) -> Option<String> {
         // Onshape sends no icons for these two.
         "Force" => "M4 20H20M12 3V16M7.5 11.5 12 16l4.5-4.5",
         "Moment" => "M5 16a8 8 0 1 1 14 0M19 16l1-5M19 16l-5-1.5M12 12v.1",
+        "Settings" => {
+            "M4 7H13M17 7H20M4 17H7M11 17H20M15 5a2 2 0 1 0 0 4 2 2 0 1 0 0-4ZM9 15a2 2 0 1 0 0 4 2 2 0 1 0 0-4Z"
+        }
         "Find" => "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13ZM15.5 15.5 21 21",
         _ => return None,
     };
@@ -311,7 +360,7 @@ mod tests {
             for &(label, action) in menu.items {
                 let own = match action {
                     Action::Key(key) => cube(key),
-                    Action::Keys(_) => general(label),
+                    Action::Keys(_) | Action::Settings => general(label),
                     _ => None,
                 };
                 let found = match action {
