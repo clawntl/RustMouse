@@ -1,11 +1,16 @@
 //! The Windows side: `siappdll.dll` loaded at run time.
 
-use std::ffi::{CStr, CString, c_char, c_void};
+use std::ffi::{CStr, CString, OsString, c_char, c_void};
+use std::os::windows::ffi::OsStringExt;
+use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use rustmouse_capi::wide;
 use windows_sys::Win32::Foundation::{HMODULE, HWND};
-use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+use windows_sys::Win32::System::LibraryLoader::{
+    GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+    GetModuleFileNameW, GetModuleHandleExW, GetProcAddress, LoadLibraryW,
+};
 
 use crate::publish::{Images, Tree};
 use crate::{Action, DeviceInfo, Event, Image, decode};
@@ -60,6 +65,37 @@ fn api() -> Option<&'static Api> {
     API.get_or_init(load).as_ref()
 }
 
+/// `siappdll.dll` next to the program or DLL this is in. Only without one, the
+/// one Windows finds by its name: on a computer with 3DxWare that is
+/// 3Dconnexion's, which starts their server.
+fn open_dll() -> Option<HMODULE> {
+    let beside = own_file().map(|f| f.with_file_name("siappdll.dll"));
+    let name = match beside.filter(|f| f.is_file()) {
+        Some(file) => wide(file.to_str()?),
+        None => wide("siappdll"),
+    };
+    // SAFETY: a NUL-terminated name.
+    let dll = unsafe { LoadLibraryW(name.as_ptr()) };
+    (!dll.is_null()).then_some(dll)
+}
+
+/// The program or DLL that this code is in.
+fn own_file() -> Option<PathBuf> {
+    let mut module = std::ptr::null_mut();
+    let mut path = vec![0u16; 0x8000];
+    // SAFETY: an address in this module, and a buffer with its length.
+    let n = unsafe {
+        GetModuleHandleExW(
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            own_file as *const () as *const u16,
+            &mut module,
+        );
+        GetModuleFileNameW(module, path.as_mut_ptr(), path.len() as u32) as usize
+    };
+    let path = path.get(..n).filter(|p| !p.is_empty())?;
+    Some(OsString::from_wide(path).into())
+}
+
 fn load() -> Option<Api> {
     fn find<F: Copy>(dll: HMODULE, name: &CStr) -> Option<F> {
         const { assert!(size_of::<F>() == size_of::<usize>()) };
@@ -70,11 +106,7 @@ fn load() -> Option<Api> {
             Some(std::mem::transmute_copy(&f))
         }
     }
-    // SAFETY: a NUL-terminated name.
-    let dll = unsafe { LoadLibraryW(wide("siappdll").as_ptr()) };
-    if dll.is_null() {
-        return None;
-    }
+    let dll = open_dll()?;
     Some(Api {
         initialize: find(dll, c"SiInitialize")?,
         open_win_init: find(dll, c"SiOpenWinInitEx")?,

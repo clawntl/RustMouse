@@ -22,16 +22,17 @@ fn session() {
     std::fs::write(folder.join(r"RustMouse\settings.json"), settings).unwrap();
     let exe = folder.join("SLDWORKS.EXE");
     std::fs::copy(std::env::current_exe().unwrap(), &exe).unwrap();
+    // As installed: siappdll is next to the add-in.
+    let siappdll = built_file(Some("rustmouse-siappdll"), "siappdll.dll");
+    let addin = built_file(None, "RustMouseSW.dll");
+    std::fs::copy(siappdll, folder.join("siappdll.dll")).unwrap();
+    std::fs::copy(addin, folder.join("RustMouseSW.dll")).unwrap();
     let out = Command::new(&exe)
         .args(["--exact", "session", "--nocapture"])
         .env(INNER, "1")
         .env("APPDATA", &folder)
         .env("LOCALAPPDATA", &folder)
-        .env("ADDIN", built_file(None, "RustMouseSW.dll"))
-        .env(
-            "SIAPP",
-            built_file(Some("rustmouse-siappdll"), "siappdll.dll"),
-        )
+        .env("ADDIN", folder.join("RustMouseSW.dll"))
         .output()
         .unwrap();
     let _ = std::fs::remove_dir_all(&folder);
@@ -62,7 +63,9 @@ mod inside {
         COINIT_APARTMENTTHREADED, CoInitializeEx, DISPATCH_FLAGS, DISPATCH_PROPERTYPUT, DISPPARAMS,
         EXCEPINFO, IClassFactory, IDispatch, IDispatch_Impl, ITypeInfo,
     };
-    use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+    use windows::Win32::System::LibraryLoader::{
+        GetModuleFileNameW, GetModuleHandleW, GetProcAddress, LoadLibraryW,
+    };
     use windows::Win32::System::Variant::VARIANT;
     use windows::Win32::UI::WindowsAndMessaging::WM_COMMAND;
     use windows::Win32::UI::WindowsAndMessaging::{
@@ -471,7 +474,6 @@ mod inside {
         let path = |name: &str| HSTRING::from(std::env::var(name).unwrap());
         // SAFETY: files that were just built, and an export of its own type.
         unsafe {
-            LoadLibraryW(&path("SIAPP")).unwrap();
             let dll = LoadLibraryW(&path("ADDIN")).unwrap();
             let f = GetProcAddress(dll, windows::core::s!("DllGetClassObject")).unwrap();
             let f: GetClassObject = std::mem::transmute(f);
@@ -548,6 +550,17 @@ mod inside {
             device.send(motion([40, 0, 0, 0, 0, 0]));
             called("StartDynamics") > 0
         });
+        // Over our own siappdll, not one that Windows has: that may be
+        // 3Dconnexion's, which starts their server.
+        // SAFETY: a loaded module and a buffer with its length.
+        let used = unsafe {
+            let mut path = [0; 1024];
+            let dll = GetModuleHandleW(w!("siappdll.dll")).unwrap();
+            let n = GetModuleFileNameW(Some(dll), &mut path);
+            String::from_utf16_lossy(&path[..n as usize])
+        };
+        let beside = Path::new(&std::env::var("ADDIN").unwrap()).with_file_name("siappdll.dll");
+        assert_eq!(Path::new(&used), beside);
         device.send(motion([0; 6]));
         until("it rests", || called("StopDynamics") > 0);
 

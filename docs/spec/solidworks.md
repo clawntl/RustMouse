@@ -183,7 +183,7 @@ How it is made:
 - `ISwAddin` (`{DA306A0D-EAC5-4406-8610-B1DA805D9270}`) derives from `IUnknown`, not `IDispatch`: `ConnectToSW` is the fourth entry of its table (byte 24) and `DisconnectFromSW` the fifth (`swpublished.tlb` 23.0; called so by `sldappu.dll` 35.0.0.5115 at `0x1805308f2`). An add-in with the four `IDispatch` entries in between has `GetTypeInfoCount` called there, which writes into SolidWorks' main object. Our first build did that (2026-12-22): 3Dconnexion's add-in, loaded next, crashed, and SolidWorks kept "Connecting to 3DEXPERIENCE".
 - It logs its start to `%LOCALAPPDATA%\RustMouse\logs\solidworks.log`.
 - It uses SolidWorks' automation interface by the names of its members, with nothing of SolidWorks' type library built in.
-- The device comes over SpaceWare (`siappdll.dll`), not the Magellan messages. z of the translation and rotation are turned to give the numbers of §2.
+- The device comes over SpaceWare (`siappdll.dll` next to the add-in), not the Magellan messages. By its name alone, Windows finds 3Dconnexion's on a computer with 3DxWare, which starts their server when none runs (seen live, 2026-12-22). z of the translation and rotation are turned to give the numbers of §2.
 - While the stock add-in is loaded in the same SolidWorks, it does nothing.
 - Only the newest movement is drawn when SolidWorks is slow, as with the stock one.
 - Options are the part `solidworks` of RustMouse's `settings.json` (`crates/options`), which it reads when a movement begins. The settings window has them on SolidWorks' page.
