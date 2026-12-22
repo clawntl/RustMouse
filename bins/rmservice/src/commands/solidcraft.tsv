@@ -1,0 +1,45 @@
+# SolidCraft 0.69.1's default shortcuts (docs/book/src/guide/shortcuts.md, Apache-2.0 or MIT). The user can change them there.
+	solidcraft.line	Line	own:line	L
+	solidcraft.rectangle	Rectangle	own:rectangle	R
+	solidcraft.circle	Circle	own:circle	C
+	solidcraft.dimension	Dimension	own:dimension	D
+	solidcraft.construction	Construction	own:construction	X
+	solidcraft.offset	Offset	own:offset	O
+	solidcraft.trim	Trim	own:trim	T
+	solidcraft.project	Project	own:project	P
+	solidcraft.extrude	Extrude	own:extrude	E
+	solidcraft.press_pull	Press Pull	own:thicken	Q
+	solidcraft.fillet	Fillet	own:fillet	F
+	solidcraft.hole	Hole	own:hole	H
+	solidcraft.move	Move/Copy	own:move	M
+	solidcraft.joint	Joint	own:joint	J
+	solidcraft.measure	Measure	own:measure	I
+	solidcraft.appearance	Appearance	own:palette	A
+	solidcraft.search	Command Search	own:find	S
+	solidcraft.show_hide	Show/Hide	own:eye	V
+	solidcraft.rename	Rename	own:text	F2
+	solidcraft.undo	Undo	own:undo	Ctrl+Z
+	solidcraft.redo	Redo	own:redo	Ctrl+Y
+	solidcraft.delete	Delete	own:delete	Delete
+	solidcraft.select_all	Select All	own:select-all	Ctrl+A
+	solidcraft.cancel	Cancel	own:close	Esc
+	solidcraft.new	New Design	own:new	Ctrl+N
+	solidcraft.open	Open	own:open	Ctrl+O
+	solidcraft.save	Save	own:save	Ctrl+S
+	solidcraft.save_as	Save As	own:save	Ctrl+Shift+S
+	solidcraft.view_home	Home View	own:home	Home
+	solidcraft.fit	Fit	own:full-screen	End
+	solidcraft.fit_selection	Fit Selection	own:full-screen	F6
+	solidcraft.look_at	Look At	own:plane	Ctrl+8
+	solidcraft.view_front	Front View	own:front	Ctrl+1
+	solidcraft.view_back	Back View	own:back	Ctrl+2
+	solidcraft.view_left	Left View	own:left	Ctrl+3
+	solidcraft.view_right	Right View	own:right	Ctrl+4
+	solidcraft.view_top	Top View	own:top	Ctrl+5
+	solidcraft.view_bottom	Bottom View	own:bottom	Ctrl+6
+	solidcraft.view_iso	Isometric View	own:iso	Ctrl+7
+	solidcraft.zoom_in	Zoom In	own:zoom-in	PageUp
+	solidcraft.zoom_out	Zoom Out	own:zoom-out	PageDown
+	solidcraft.roll_left	Roll Left	own:rotate-left	Alt+Left
+	solidcraft.roll_right	Roll Right	own:rotate-right	Alt+Right
+	solidcraft.view_window	Open View in New Window	own:window	Ctrl+Alt+O

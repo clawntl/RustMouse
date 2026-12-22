@@ -98,6 +98,11 @@ pub struct Profile {
     /// Keys by button bank (the application's action set). The bank "" is
     /// for what the others do not have.
     pub banks: &'static [(&'static str, Keys)],
+    /// It reads the device itself, so its motion is not ours to change.
+    pub reads_device: bool,
+    /// Keyboard keys of the device that it handles itself, by the
+    /// product ID of the device. Typing them too would press them twice.
+    pub handles: &'static [(u16, &'static [VirtualKey])],
 }
 
 const CTRL: u16 = 0xA2;
@@ -500,10 +505,55 @@ static ORCA: Menu = Menu {
     ],
 };
 
-use Action::Menu as Open;
-use VirtualKey::{Fit, Front, K1, K2, K3, K4, Menu as MenuKey, Right, Top};
+static SOLIDCRAFT_MODEL: Menu = Menu {
+    title: "SolidCraft",
+    icons: &[],
+    items: &[
+        ("Extrude", cmd("solidcraft.extrude")),
+        ("Press Pull", cmd("solidcraft.press_pull")),
+        ("Fillet", cmd("solidcraft.fillet")),
+        ("Hole", cmd("solidcraft.hole")),
+        ("Move/Copy", cmd("solidcraft.move")),
+        ("Joint", cmd("solidcraft.joint")),
+        ("Measure", cmd("solidcraft.measure")),
+        ("Appearance", cmd("solidcraft.appearance")),
+    ],
+};
 
-pub static PROFILES: [Profile; 5] = [
+static SOLIDCRAFT_SKETCH: Menu = Menu {
+    title: "SolidCraft",
+    icons: &[],
+    items: &[
+        ("Line", cmd("solidcraft.line")),
+        ("Rectangle", cmd("solidcraft.rectangle")),
+        ("Circle", cmd("solidcraft.circle")),
+        ("Dimension", cmd("solidcraft.dimension")),
+        ("Trim", cmd("solidcraft.trim")),
+        ("Offset", cmd("solidcraft.offset")),
+        ("Project", cmd("solidcraft.project")),
+        ("Construction", cmd("solidcraft.construction")),
+    ],
+};
+
+static SOLIDCRAFT_VIEW: Menu = Menu {
+    title: "SolidCraft",
+    icons: &[],
+    items: &[
+        ("Home View", cmd("solidcraft.view_home")),
+        ("Look At", cmd("solidcraft.look_at")),
+        ("Redo", cmd("solidcraft.redo")),
+        ("Show/Hide", cmd("solidcraft.show_hide")),
+        ("Isometric", cmd("solidcraft.view_iso")),
+        ("Delete", cmd("solidcraft.delete")),
+        ("Undo", cmd("solidcraft.undo")),
+        ("Fit Selection", cmd("solidcraft.fit_selection")),
+    ],
+};
+
+use Action::Menu as Open;
+use VirtualKey::{Alt, Ctrl, Esc, Fit, Front, K1, K2, K3, K4, Menu as MenuKey, Right, Shift, Top};
+
+pub static PROFILES: [Profile; 6] = [
     Profile {
         title: "Onshape",
         names: &["Onshape"],
@@ -549,6 +599,8 @@ pub static PROFILES: [Profile; 5] = [
             ),
             ("", &[(MenuKey, Open(&VIEWS))]),
         ],
+        reads_device: false,
+        handles: &[],
     },
     Profile {
         title: "SolidWorks",
@@ -593,6 +645,8 @@ pub static PROFILES: [Profile; 5] = [
                 ],
             ),
         ],
+        reads_device: false,
+        handles: &[],
     },
     Profile {
         title: "KiCad",
@@ -630,6 +684,8 @@ pub static PROFILES: [Profile; 5] = [
                 ],
             ),
         ],
+        reads_device: false,
+        handles: &[],
     },
     Profile {
         title: "Fusion",
@@ -644,6 +700,8 @@ pub static PROFILES: [Profile; 5] = [
                 (K4, cmd("PatternRectangular")),
             ],
         )],
+        reads_device: false,
+        handles: &[],
     },
     // Reads the device itself and knows nothing of its keys.
     Profile {
@@ -664,6 +722,27 @@ pub static PROFILES: [Profile; 5] = [
                 (Right, ctrl!('0', '6')),
             ],
         )],
+        reads_device: true,
+        handles: &[],
+    },
+    // Reads the device itself too, and gives its keys jobs of its own: on a
+    // SpaceMouse Pro all but 1-4 (Menu opens its settings for the device).
+    // Source: MEASURED in crates/space-mouse/src/buttons.rs of 0.69.1. Other
+    // devices we know start without jobs there.
+    Profile {
+        title: "SolidCraft",
+        names: &["solidcraft.exe"],
+        banks: &[(
+            "",
+            &[
+                (K1, Open(&SOLIDCRAFT_MODEL)),
+                (K2, Open(&SOLIDCRAFT_SKETCH)),
+                (K3, Open(&SOLIDCRAFT_VIEW)),
+                (K4, cmd("solidcraft.search")),
+            ],
+        )],
+        reads_device: true,
+        handles: &[(0xC62B, &[Esc, Alt, Shift, Ctrl])],
     },
 ];
 
@@ -678,6 +757,12 @@ impl Profile {
     /// application as it is.
     pub fn action(&self, bank: &str, key: VirtualKey) -> Option<Action> {
         [bank, ""].iter().find_map(|name| self.in_bank(name, key))
+    }
+
+    /// Whether the application handles this keyboard key of the device itself.
+    pub fn handles(&self, device: u16, key: VirtualKey) -> bool {
+        let mut all = self.handles.iter();
+        all.any(|(d, keys)| *d == device && keys.contains(&key))
     }
 
     /// The same without looking in the bank "".

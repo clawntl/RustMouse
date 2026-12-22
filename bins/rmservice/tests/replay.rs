@@ -844,6 +844,34 @@ fn keyboard_keys() {
 }
 
 #[test]
+fn keys_of_an_app_that_reads_the_device() {
+    use VirtualKey::{Ctrl, Esc, K1, K4, Menu, Shift};
+    let press = |s: &mut Server, p: &mut Fake, key| {
+        s.button(key, true, 1000, p);
+        s.button(key, false, 1010, p);
+    };
+    let (mut s, mut p) = (server(), Fake::new("solidcraft.exe"));
+    // SolidCraft does these itself on a SpaceMouse Pro.
+    for key in [Esc, Shift, Ctrl, Menu, VirtualKey::Fit] {
+        press(&mut s, &mut p, key);
+    }
+    assert_eq!((p.typed.len(), p.menus.len()), (0, 0));
+    press(&mut s, &mut p, K4);
+    assert_eq!(std::mem::take(&mut p.typed), [(0x53, true), (0x53, false)]);
+    press(&mut s, &mut p, K1);
+    assert!(matches!(p.menus[0], MenuControl::Open { .. }));
+    // Not on a device it does not know.
+    let mut s = Server::new(0xC185);
+    let other = Device {
+        pid: 0xC631,
+        ..spacemouse_pro()
+    };
+    s.device_added(other, &mut p);
+    press(&mut s, &mut p, Shift);
+    assert_eq!(p.typed, [(0xA0, true), (0xA0, false)]);
+}
+
+#[test]
 fn radial_menus() {
     let (mut s, mut p) = (server(), Fake::new("SLDWORKS.exe"));
     s.set_foreground(PID, 0, &mut p);

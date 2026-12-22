@@ -589,6 +589,13 @@ impl Server {
         }
     }
 
+    /// Whether the application in front handles this keyboard key of the
+    /// device itself.
+    fn handled(&self, key: VirtualKey, p: &mut impl Platform) -> bool {
+        let app = profile::find(&p.exe_name(self.foreground), "");
+        self.focused.is_none() && app.is_some_and(|a| a.handles(self.device.pid, key))
+    }
+
     /// Number of open connections.
     pub fn connections(&self) -> usize {
         self.conns.len()
@@ -1401,7 +1408,7 @@ impl Server {
     pub fn button(&mut self, key: VirtualKey, pressed: bool, now: u64, p: &mut impl Platform) {
         let keyboard = profile::keyboard_key(key).filter(|_| {
             if pressed {
-                !self.replaced(key, p)
+                !self.replaced(key, p) && !self.handled(key, p)
             } else {
                 !self.held.contains(&key)
             }

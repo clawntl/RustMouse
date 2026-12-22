@@ -24,6 +24,7 @@ pub struct Entry {
 /// Shortcuts of Windows, and those most applications have.
 pub const EVERYWHERE: &str = include_str!("commands/windows.tsv");
 const ORCASLICER: &str = include_str!("commands/orcaslicer.tsv");
+const SOLIDCRAFT: &str = include_str!("commands/solidcraft.tsv");
 
 /// The list of an application, by the title of its profile.
 pub fn of(title: &str) -> impl Iterator<Item = Entry> {
@@ -33,6 +34,7 @@ pub fn of(title: &str) -> impl Iterator<Item = Entry> {
         "KiCad" => include_str!("commands/kicad.tsv"),
         "Fusion" => include_str!("commands/fusion.tsv"),
         "OrcaSlicer" => ORCASLICER,
+        "SolidCraft" => SOLIDCRAFT,
         _ => "",
     })
 }
@@ -56,7 +58,9 @@ pub fn entries(list: &'static str) -> impl Iterator<Item = Entry> {
 pub fn keys(id: &str) -> Option<&'static [KeyStroke]> {
     static ALL: OnceLock<HashMap<&str, Vec<KeyStroke>>> = OnceLock::new();
     let all = ALL.get_or_init(|| {
-        let typed = [EVERYWHERE, ORCASLICER].into_iter().flat_map(entries);
+        let typed = [EVERYWHERE, ORCASLICER, SOLIDCRAFT]
+            .into_iter()
+            .flat_map(entries);
         typed
             .filter_map(|e| Some((e.id, shortcut::parse(e.keys)?)))
             .collect()

@@ -194,6 +194,7 @@ fn installed(title: &str) -> Option<PathBuf> {
                 .collect()
         }
         "OrcaSlicer" => vec![programs.join(r"OrcaSlicer\orca-slicer.exe")],
+        "SolidCraft" => vec![programs.join(r"SolidCraft\solidcraft.exe")],
         "Fusion" => inside(folder("LOCALAPPDATA")?.join(r"Autodesk\webdeploy\production"))
             .into_iter()
             .map(|f| f.join("Fusion360.exe"))
@@ -588,7 +589,9 @@ mod tests {
             // Another version may have fewer.
             let all = tables::of(app.title).count();
             assert!(missing.len() * 10 < all, "{}: {missing:?}", app.title);
-            assert!(icons.offered().len() > 20, "{}", app.title);
+            // SolidCraft has its icons inside the program.
+            let none = app.title == "SolidCraft";
+            assert!(none || icons.offered().len() > 20, "{}", app.title);
         }
     }
 

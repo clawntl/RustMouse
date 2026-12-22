@@ -489,6 +489,9 @@ impl Window {
                 "For every application that is not in the list and does not support the device itself."
             }
             "OrcaSlicer" => "OrcaSlicer has its own speed settings.",
+            "SolidCraft" => {
+                "SolidCraft has its own speed settings, and its own jobs for all keys but 1 to 4."
+            }
             app if own => app,
             _ => "",
         };
@@ -505,7 +508,7 @@ impl Window {
             }
         }
         ui.horizontal(|ui| {
-            if !app.is_empty() && app != "OrcaSlicer" {
+            if !app.is_empty() && !profile.is_some_and(|p| p.reads_device) {
                 let tabs = [(Tab::Buttons, "Buttons and menus"), (Tab::Speed, "Speed")];
                 tidy_ui::segments(ui, &mut self.tab, &tabs);
                 ui.add_space(8.0);
@@ -668,7 +671,7 @@ impl Window {
             commands: &commands,
             everywhere: &self.everywhere,
             // Only a connected application has views and motion.
-            connected: !app.is_empty() && app != "OrcaSlicer",
+            connected: !app.is_empty() && !profile.is_some_and(|p| p.reads_device),
             optional: press != Press::Short,
             untouched: match press {
                 Press::Short => untouched(app, key),
