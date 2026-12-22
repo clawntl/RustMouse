@@ -387,6 +387,25 @@ mod probe {
             .collect()
     }
 
+    /// The files and their contents, once they stop changing: the library
+    /// writes the settings one after another.
+    fn settled_files() -> Vec<(PathBuf, String)> {
+        let read = || -> Vec<(PathBuf, String)> {
+            let text = |f: &PathBuf| std::fs::read_to_string(f).unwrap_or_default();
+            files().into_iter().map(|f| (f.clone(), text(&f))).collect()
+        };
+        let mut last = read();
+        for _ in 0..20 {
+            pump(Duration::from_millis(250));
+            let now = read();
+            if now == last {
+                break;
+            }
+            last = now;
+        }
+        last
+    }
+
     fn ext_files() -> Vec<PathBuf> {
         let dir = folder("LOCALAPPDATA", "Cfg/Ext");
         let own = format!("{}.", std::process::id());
@@ -631,9 +650,8 @@ mod probe {
                 "setting" => change_setting(words[1], words[2]),
                 "files" => {
                     let pid = std::process::id().to_string();
-                    for f in files() {
+                    for (f, text) in settled_files() {
                         let name = f.file_name().unwrap().to_string_lossy();
-                        let text = std::fs::read_to_string(&f).unwrap_or_default();
                         let name = name.replace(&pid, "PID");
                         println!(
                             "file {name} {}",

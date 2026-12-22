@@ -91,6 +91,8 @@ A Rust server only ever runs on 64-bit Windows, so H = 8 bytes in practice; the 
 
 On-demand launch: if connect fails with -3, -4 or -9, siappdll reads `<home>` with `UdInitGetHomeDirW` (spwini), checks `<home>\3DxService.exe`, starts it with `CreateProcessW` when no `SpaceWare Driver Class` window exists, polls `FindWindowW` every 500 ms up to 10 times and retries the connect up to 20 times at 500 ms. RustMouse's server must create a window of that class (or siappdll replacement must launch it) to satisfy this.
 
+RustMouse's siappdll starts `rmservice.exe` if that is next to it (a build folder), otherwise `<home>\3DxService.exe`, without a console window. It never starts 3DxWare's server, which it recognises by the `UdTrans` folder in `<home>`: that one stays resident and takes the device. With only 3DxWare installed and nothing running, connecting fails.
+
 ## 5. Command table
 
 Sender addresses are in `S64`; the x86 DLL uses the same ids, payloads (with H per §3) and reply flags. "R" = wants_reply.

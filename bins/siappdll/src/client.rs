@@ -10,6 +10,9 @@
 //! callbacks), because that code may call back into this DLL.
 
 use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
@@ -20,8 +23,12 @@ use rustmouse_spw_proto::command::{
 use rustmouse_spw_proto::sync::{Opcode, item};
 use rustmouse_spw_proto::{Command, HandleWidth, OpenTarget, Writer, names};
 use windows_sys::Win32::Foundation::{CloseHandle, HWND};
+use windows_sys::Win32::System::LibraryLoader::{
+    GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+    GetModuleFileNameW, GetModuleHandleExW,
+};
 use windows_sys::Win32::System::Threading::{
-    CREATE_NEW_CONSOLE, CREATE_NEW_PROCESS_GROUP, CreateProcessW, NORMAL_PRIORITY_CLASS,
+    CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW, CreateProcessW, NORMAL_PRIORITY_CLASS,
     PROCESS_INFORMATION, STARTF_USESHOWWINDOW, STARTUPINFOW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -288,16 +295,12 @@ impl State {
             // Tests run their own server and must not start the real one.
             return Err(spw_error(error).max(err::NO_DRIVER));
         }
-        let home = registry::home_dir().ok_or(err::FAILED)?;
-        let exe = home.join("3DxService.exe");
-        if !exe.is_file() {
-            return Err(err::FAILED);
-        }
+        let exe = find_server(own_dir(), registry::home_dir()).ok_or(err::FAILED)?;
         let class = wide(names::DRIVER_WINDOW_CLASS);
         // SAFETY: NUL-terminated class name, no title filter.
         let running = || !unsafe { FindWindowW(class.as_ptr(), null()) }.is_null();
         if !running() {
-            launch(&exe, &home)?;
+            launch(&exe)?;
         }
         let mut seen = false;
         for _ in 0..10 {
@@ -721,12 +724,46 @@ impl Opened {
     }
 }
 
-/// Starts the server the way the stock DLL does.
-fn launch(exe: &std::path::Path, home: &std::path::Path) -> Result<(), i32> {
-    let path = |p: &std::path::Path| {
-        use std::os::windows::ffi::OsStrExt;
-        p.as_os_str().encode_wide().chain([0]).collect::<Vec<u16>>()
+/// The folder this DLL (or the program it is linked into) is in.
+fn own_dir() -> Option<PathBuf> {
+    let mut module = null_mut();
+    let mut path = [0u16; 1024];
+    // SAFETY: with FROM_ADDRESS the "name" is any address in the module, here
+    // a static; the reference count stays as it is. `path` has the given
+    // length.
+    let n = unsafe {
+        static HERE: u8 = 0;
+        let flags =
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
+        if GetModuleHandleExW(flags, (&raw const HERE).cast(), &mut module) == 0 {
+            return None;
+        }
+        GetModuleFileNameW(module, path.as_mut_ptr(), path.len() as u32) as usize
     };
+    // A full buffer means the path was cut off.
+    let path = path.get(..n).filter(|p| !p.is_empty() && n < 1024)?;
+    Some(Path::new(&OsString::from_wide(path)).parent()?.to_owned())
+}
+
+/// The RustMouse server to start: `rmservice.exe` next to this DLL (a build
+/// folder), or `3DxService.exe` in the installed home directory, where the
+/// stock DLL looks. Never 3DxWare's own server, which has its transports in
+/// `UdTrans`: it would stay resident and take the device.
+fn find_server(own: Option<PathBuf>, home: Option<PathBuf>) -> Option<PathBuf> {
+    let built = own.map(|d| d.join("rmservice.exe"));
+    let installed = home
+        .filter(|h| !h.join("UdTrans").exists())
+        .map(|h| h.join("3DxService.exe"));
+    [built, installed]
+        .into_iter()
+        .flatten()
+        .find(|exe| exe.is_file())
+}
+
+/// Starts the server, without a console window.
+fn launch(exe: &Path) -> Result<(), i32> {
+    let home = exe.parent().ok_or(err::FAILED)?;
+    let path = |p: &Path| p.as_os_str().encode_wide().chain([0]).collect::<Vec<u16>>();
     let (exe, home) = (path(exe), path(home));
     let startup = STARTUPINFOW {
         cb: size_of::<STARTUPINFOW>() as u32,
@@ -745,7 +782,7 @@ fn launch(exe: &std::path::Path, home: &std::path::Path) -> Result<(), i32> {
             null(),
             null(),
             0,
-            CREATE_NEW_CONSOLE | CREATE_NEW_PROCESS_GROUP | NORMAL_PRIORITY_CLASS,
+            CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP | NORMAL_PRIORITY_CLASS,
             null(),
             home.as_ptr(),
             &startup,
@@ -758,4 +795,33 @@ fn launch(exe: &std::path::Path, home: &std::path::Path) -> Result<(), i32> {
         CloseHandle(process.hProcess);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn starts_only_our_server() {
+        let root = std::env::temp_dir().join(format!("rmtest-home-{}", std::process::id()));
+        let (own, home) = (root.join("own"), root.join("home"));
+        std::fs::create_dir_all(&own).unwrap();
+        std::fs::create_dir_all(&home).unwrap();
+        let find = || find_server(Some(own.clone()), Some(home.clone()));
+        assert_eq!(find(), None);
+        let installed = home.join("3DxService.exe");
+        std::fs::write(&installed, "").unwrap();
+        assert_eq!(find(), Some(installed));
+        // 3DxWare's folder.
+        std::fs::create_dir(home.join("UdTrans")).unwrap();
+        assert_eq!(find(), None);
+        let built = own.join("rmservice.exe");
+        std::fs::write(&built, "").unwrap();
+        assert_eq!(find(), Some(built));
+        assert_eq!(find_server(None, None), None);
+        std::fs::remove_dir_all(&root).unwrap();
+        // This test program's own folder.
+        let exe = std::env::current_exe().unwrap();
+        assert_eq!(own_dir().as_deref(), exe.parent());
+    }
 }
