@@ -183,16 +183,17 @@ How it is made:
 - `ISwAddin` (`{DA306A0D-EAC5-4406-8610-B1DA805D9270}`) derives from `IUnknown`, not `IDispatch`: `ConnectToSW` is the fourth entry of its table (byte 24) and `DisconnectFromSW` the fifth (`swpublished.tlb` 23.0; called so by `sldappu.dll` 35.0.0.5115 at `0x1805308f2`). An add-in with the four `IDispatch` entries in between has `GetTypeInfoCount` called there, which writes into SolidWorks' main object. Our first build did that (2026-12-22): 3Dconnexion's add-in, loaded next, crashed, and SolidWorks kept "Connecting to 3DEXPERIENCE".
 - It logs its start to `%LOCALAPPDATA%\RustMouse\logs\solidworks.log`.
 - It uses SolidWorks' automation interface by the names of its members, with nothing of SolidWorks' type library built in.
-- The device comes over SpaceWare (`siappdll.dll` next to the add-in), not the Magellan messages. By its name alone, Windows finds 3Dconnexion's on a computer with 3DxWare, which starts their server when none runs (seen live, 2026-12-22). z of the translation and rotation are turned to give the numbers of §2.
+- The device comes over SpaceWare (`siappdll.dll` next to the add-in), not the Magellan messages. z of the translation and rotation are turned to give the numbers of §2. By its name alone, Windows finds 3Dconnexion's on a computer with 3DxWare, which starts their server when none runs (seen live, 2026-12-22).
 - While the stock add-in is loaded in the same SolidWorks, it does nothing.
 - Only the newest movement is drawn when SolidWorks is slow, as with the stock one.
 - Options are the part `solidworks` of RustMouse's `settings.json` (`crates/options`), which it reads when a movement begins. The settings window has them on SolidWorks' page.
+
+- Commands `APP_n`, the standard views and fit are posted as the same menu commands as in §5 (the stock add-in's table is `addins/solidworks/src/commands.tsv`). `ShowNamedView2` and `ViewZoomtofit2` change the view without SolidWorks' transition, and `ISldWorks.RunCommand` came late: Full Screen took 1.2 to 1.4 s, but F11 did not (both seen live, 2026-12-22). `RunCommand` is left for numbers that are not in the table.
 
 What it does differently, on purpose:
 
 - **Moving parts** is in the settings window, and can be switched by a key or menu item (command `RustMouse_MoveParts`). A part in a subassembly moves the whole subassembly; the stock add-in refuses it. If the selected part is fixed, fully constrained or not the only selection, the view moves. A part moves as far on the screen as the view would; the stock add-in does not take the view's scale into account.
 - Zooming and turning at once does not make the view drift (§4.1).
-- Commands `APP_n` go through `ISldWorks.RunCommand`, instead of internal menu numbers. The standard views and fit are the same menu commands as in §5: `ShowNamedView2` and `ViewZoomtofit2` change the view without SolidWorks' transition, and `RunCommand` with the numbers of `swCommands_e` came late (both seen live, 2026-12-22).
 - Roll, spin, tilt, the second isometric view and recalled views take a quarter of a second, each picture on a message of its own: SolidWorks does not draw while an add-in changes the view in a loop with `GraphicsRedraw` (seen live, 2026-12-22). The cap does nothing meanwhile.
 - The keys that save and recall views keep them until SolidWorks ends, not in the document, and show no box.
 - The centre of rotation is marked by a small window above the view, not drawn into it. In perspective it is not shown.

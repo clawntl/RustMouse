@@ -266,20 +266,20 @@ impl Addin {
         if !unsafe { IsWindowEnabled(frame) }.as_bool() {
             return;
         }
-        let menu = match kind {
-            // Not one of SolidWorks' numbers: the shortcut bar. The stock
-            // add-in's table has it as this menu item (`0x240d0`).
-            "APP" if number == 1_037_995 => 0x946B,
-            "APP" => {
+        let menu = match (kind, crate::commands::menu(number)) {
+            ("APP", Some(menu)) => menu,
+            // Slower: Full Screen took over a second this way.
+            ("APP", None) => {
                 let began = Instant::now();
                 let done = self.app.call("RunCommand", vec![number.into(), "".into()]);
                 let ms = began.elapsed().as_millis();
                 tracing::info!(id, ms, error = ?done.err(), "command");
                 return;
             }
-            "MNU" | "TLB" => number as usize,
+            ("MNU" | "TLB", _) => number as usize,
             _ => return,
         };
+        tracing::info!(id, menu, "command");
         // SAFETY: SolidWorks' own window, with one of its own commands.
         let _ = unsafe { PostMessageW(Some(frame), WM_COMMAND, WPARAM(menu), LPARAM(0)) };
     }

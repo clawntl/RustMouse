@@ -2,12 +2,13 @@
 
 `RustMouseSW.dll`: moves views, drawings and, if the user wants, the selected part of an assembly with the 3D mouse, and runs the commands of its keys and menus. What 3Dconnexion's add-in does, and how this one differs, is in [docs/spec/solidworks.md](../../docs/spec/solidworks.md).
 
-The view and the view keys work in SolidWorks (owner-tested, 2026-12-22). **Not yet tried there:** moving parts, and the glide of the view keys. `tests/movements.rs` compares its arithmetic with movements recorded in SolidWorks; `tests/session.rs` runs the DLL in a stand-in for SolidWorks.
+The view, its centre of rotation and the view keys work in SolidWorks (owner-tested, 2026-12-22). **Not yet tried there:** moving parts, and the glide of the view keys. `tests/movements.rs` compares its arithmetic with movements recorded in SolidWorks; `tests/session.rs` runs the DLL in a stand-in for SolidWorks.
 
 - `math.rs`: how a movement changes a view or a part. No Windows in it.
 - `object.rs`, `model.rs`: SolidWorks' objects, by the names of their members.
 - `addin.rs`: the device's events, and what they do.
 - `marker.rs`: the mark at the centre of rotation.
+- `commands.rs`, `commands.tsv`: SolidWorks' command numbers and the menu items that run them.
 - `log.rs`: `%LOCALAPPDATA%\RustMouse\logs\solidworks.log`, how it started.
 - `com.rs`: the COM class and its registration.
 

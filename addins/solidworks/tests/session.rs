@@ -630,7 +630,7 @@ mod inside {
             world(|w| is(w.view.rot, isometric_behind()))
         });
         press(VirtualKey::K1);
-        until("Sketch", || called("RunCommand(45,text)") == 1);
+        until("Sketch", || called("WM_COMMAND 0x8074") == 1);
 
         // An assembly: with nothing selected the view moves, about the
         // component in the middle.
