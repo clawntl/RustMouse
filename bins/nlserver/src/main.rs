@@ -102,7 +102,8 @@ fn main() -> ExitCode {
     let done = match args[..] {
         [] => serve(&folder, false),
         ["--stay"] => serve(&folder, true),
-        ["--setup"] => setup(&folder).inspect(|()| println!("nlserver: set up")),
+        ["--setup"] => setup(&folder)
+            .inspect(|()| println!("nlserver: set up; restart any browser that is open")),
         ["--remove"] => remove(&folder).inspect(|()| println!("nlserver: removed")),
         _ => Err("usage: nlserver [--stay | --setup | --remove]".into()),
     };

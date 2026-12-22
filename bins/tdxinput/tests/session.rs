@@ -29,6 +29,8 @@ fn run() -> Vec<String> {
             Some(rest) => format!("event {}", rest.split_once(' ').map_or("", |r| r.1)),
             None => l.to_owned(),
         })
+        // The sign of a zero gets lost in 32-bit builds.
+        .map(|l| l.replace("=-0 ", "=0 "))
         .collect();
     lines.dedup();
     lines
@@ -53,14 +55,14 @@ fn session() {
         "inject motion [0, 0, -76, 0, 0, 0]",
         "event sensor tx=0 ty=0 tz=76 tlen=76 rx=0 ry=0 rz=0 angle=0 period=16",
         "inject motion [5, 0, 0, 0, 0, -1]",
-        "event sensor tx=5 ty=0 tz=-0 tlen=5 rx=0 ry=0 rz=1 angle=1 period=16",
+        "event sensor tx=5 ty=0 tz=0 tlen=5 rx=0 ry=0 rz=1 angle=1 period=16",
         // One zero event for two zero inputs.
         "inject motion [0, 0, 0, 0, 0, 0]",
         "event sensor tx=0 ty=0 tz=0 tlen=0 rx=0 ry=0 rz=0 angle=0 period=16",
         "inject motion [0, 0, 0, 0, 0, 0]",
         "inject motion [0, 0, 0, 40, 30, 0]",
         // The axis is a unit vector, the angle its length.
-        "event sensor tx=0 ty=0 tz=-0 tlen=0 rx=0.8 ry=0.6 rz=-0 angle=50 period=16",
+        "event sensor tx=0 ty=0 tz=0 tlen=0 rx=0.8 ry=0.6 rz=0 angle=50 period=16",
         "event sensor tx=0 ty=0 tz=0 tlen=0 rx=0 ry=0 rz=0 angle=0 period=16",
         "inject key 3 true",
         "event keydown code=3",

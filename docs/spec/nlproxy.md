@@ -193,7 +193,7 @@ Deliberate differences from stock:
 - The CA is limited to 127.51.68.120 by a critical name constraint.
 - Its private key is never written to disk and is gone once it has signed the one server certificate, so nobody can sign another.
 - They last five years.
-- Nothing is written to Firefox's own database. Firefox takes user-trusted CAs from Windows if `security.enterprise_roots.enabled` is on. [open] Whether that is enough in the owner's Firefox.
+- Nothing is written to Firefox's own database. Firefox and its relatives take the user's trusted CAs from Windows if `security.enterprise_roots.enabled` is on, but only when they start, so a browser that was open during `--setup` must be restarted. Seen with Waterfox 153.9.0, where Onshape then worked without any other setting (owner-tested live, 2026-12-22).
 
 Error replies use the stock bridge's URIs (`wamp.error.*`, `com.3dconnexion.wamp.error.unknown_connexion`: `N`, strings). [unknown] Which one stock uses when.
 
