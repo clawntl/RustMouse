@@ -536,10 +536,11 @@ mod inside {
         type Connect =
             unsafe extern "system" fn(*mut c_void, *mut c_void, i32, *mut VARIANT_BOOL) -> HRESULT;
         // SAFETY: as SolidWorks calls it (sldappu.dll 35.0.0.5115,
-        // `0x1805308f2`); `swpublished.tlb` has the method at byte 24.
+        // `0x1805308f2`); `swpublished.tlb` has the method at byte 24,
+        // the fourth entry of eight bytes.
         unsafe {
             let table = *addin.as_raw().cast::<*const Connect>();
-            let connect = *table.add(24 / size_of::<Connect>());
+            let connect = *table.add(3);
             connect(addin.as_raw(), app.as_raw(), 7, &mut ok)
                 .ok()
                 .unwrap();
