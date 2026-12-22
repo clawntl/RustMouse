@@ -773,7 +773,7 @@ impl Window {
 
 /// Widths of the cards.
 const CARD: f32 = 460.0;
-const SPEEDS: f32 = 780.0;
+const SPEEDS: f32 = 820.0;
 
 /// The controls for one set of speeds. `same` is for an application, which may
 /// have the same as all.
@@ -801,7 +801,7 @@ fn speeds(ui: &mut Ui, speed: &mut Speed, same: Option<&mut bool>) {
     }
     ui.add_enabled_ui(on, |ui| {
         let halves = |ui: &mut Ui, add: &mut dyn FnMut(&mut Ui, usize)| {
-            ui.spacing_mut().item_spacing.x = 24.0;
+            ui.spacing_mut().item_spacing.x = 40.0;
             ui.columns(2, |sides| {
                 for (i, ui) in sides.iter_mut().enumerate() {
                     ui.spacing_mut().item_spacing.x = 8.0;
@@ -810,6 +810,7 @@ fn speeds(ui: &mut Ui, speed: &mut Speed, same: Option<&mut bool>) {
             });
         };
         for line in 0..3 {
+            ui.add_space(if line == 0 { 4.0 } else { 14.0 });
             halves(ui, &mut |ui, side| {
                 let i = side * 3 + line;
                 let name = AXES[i];
@@ -846,7 +847,9 @@ fn speeds(ui: &mut Ui, speed: &mut Speed, same: Option<&mut bool>) {
                 }
             });
         }
+        ui.add_space(12.0);
         tidy_ui::rule(ui);
+        ui.add_space(2.0);
         halves(ui, &mut |ui, side| {
             let name = ["Overall speed", "One direction at a time"][side];
             tidy_ui::row(ui, name, "", |ui| {
