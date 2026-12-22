@@ -1,0 +1,70 @@
+# Makes the installer and tries it on a fresh computer that has something like
+# 3DxWare on it: tools/test-setup.ps1.
+name: installer
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+          - target: x86_64-pc-windows-msvc
+            crates: -p rustmouse-ui -p rmservice -p rustmouse-nlserver -p remove3dx -p rustmouse-siappdll -p rustmouse-spwini -p rustmouse-tdxnavlib -p rustmouse-tdxinput
+          - target: i686-pc-windows-msvc
+            crates: -p rustmouse-siappdll -p rustmouse-spwini -p rustmouse-tdxnavlib -p rustmouse-tdxinput
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal -t ${{ matrix.target }}
+      - run: cargo build --release --locked --target ${{ matrix.target }} ${{ matrix.crates }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: |
+            target/${{ matrix.target }}/release/*.exe
+            target/${{ matrix.target }}/release/*.dll
+          if-no-files-found: error
+  kit:
+    runs-on: windows-latest
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: clawntl/tidy-kit
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo build --release --locked -p tidy-pack -p tidy-setup
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kit
+          path: |
+            target/release/tidy-pack.exe
+            target/release/tidy-setup.exe
+          if-no-files-found: error
+  test:
+    needs: [build, kit]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: built
+      - shell: bash
+        run: |
+          x64=built/x86_64-pc-windows-msvc
+          tools/package.sh "$x64" built/i686-pc-windows-msvc
+          built/kit/tidy-pack.exe pack x86_64-pc-windows-msvc "$x64" dist built/kit/tidy-setup.exe
+      - shell: pwsh
+        run: ./tools/test-setup.ps1 (Get-Item dist/*-setup.exe).FullName
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rustmouse-setup
+          path: dist/*

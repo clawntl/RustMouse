@@ -1,0 +1,92 @@
+# What tidy-kit's `tidy-pack` needs to make RustMouse's installer. Every key is
+# explained in crates/tidy-pack/src/config.rs of that repository. The files in
+# `package` are put there by tools/package.sh.
+name = "RustMouse"
+program = "rustmouse-settings"
+description = "Uses 3Dconnexion's 3D mice without 3DxWare"
+publisher = "clawntl"
+homepage = "https://github.com/clawntl/RustMouse"
+license = "AGPL-3.0-only"
+license_file = "LICENSE"
+manifest = "bins/ui/Cargo.toml"
+files = [
+    "package/3DxService.exe",
+    "package/nlserver.exe",
+    "package/remove3dx.exe",
+    "package/x64",
+    "package/x86",
+]
+
+[windows]
+# Never change it: updates find the installed version by it.
+id = "RustMouse"
+icon = "packaging/rustmouse.ico"
+running = ["RustMouse.Running"]
+folders = ["RustMouse"]
+all_users = true
+# Applications load these by name.
+system32 = ["x64/siappdll.dll", "x64/spwini.dll", "x64/TDxNavLib.dll"]
+syswow64 = ["x86/siappdll.dll", "x86/spwini.dll", "x86/TDxNavLib.dll"]
+register = ["x64/TDxInput.dll", "x86/TDxInput.dll"]
+quit = ["3DxService.exe", "nlserver.exe"]
+# Takes the bridge's certificate out of the user's trusted ones.
+cleanup = ["nlserver.exe"]
+# By the starts of their names in Windows' list of apps. bins/remove3dx removes
+# these and what they leave behind.
+conflicts = [
+    "3Dconnexion 3DxWare",
+    "3Dconnexion 3DxWinCore",
+    "3Dconnexion 3DxSoftware",
+    "3Dconnexion Navigation Library Server",
+    "3Dconnexion Add-In for",
+    "3Dconnexion Plug-in for",
+    "3Dconnexion Plug-In for",
+    "3Dconnexion Plugin for",
+    "3Dconnexion Viewer",
+    "3Dconnexion Trainer",
+    "3Dconnexion Assembly Demo",
+]
+remover = "remove3dx.exe"
+
+# What 3DxWare 10.9.14 writes, with our folder (docs/FINDINGS.md §7.1). The
+# clients start 3DxService.exe in the first one's `Home Directory`.
+
+[[windows.values]]
+key = 'SOFTWARE\3Dconnexion\3DxWare'
+name = "Home Directory"
+text = '{folder}\'
+
+[[windows.values]]
+key = 'SOFTWARE\3Dconnexion\3DxWare'
+name = "Version"
+text = '17.9.14.3006'
+
+[[windows.values]]
+key = 'SOFTWARE\WOW6432Node\3Dconnexion\3DxWare'
+name = "Home Directory"
+text = '{folder}\'
+
+[[windows.values]]
+key = 'SOFTWARE\WOW6432Node\3Dconnexion\3DxWare'
+name = "Version"
+text = '17.9.14.3006'
+
+[[windows.values]]
+key = 'SOFTWARE\3Dconnexion\3DxSoftware'
+name = "Home Directory"
+text = '{folder}\'
+
+[[windows.values]]
+key = 'SOFTWARE\3Dconnexion\3DxSoftware'
+name = "Version"
+text = '10.9.14.745'
+
+[[windows.values]]
+key = 'SOFTWARE\WOW6432Node\3Dconnexion\3DxSoftware'
+name = "Home Directory"
+text = '{folder}\'
+
+[[windows.values]]
+key = 'SOFTWARE\WOW6432Node\3Dconnexion\3DxSoftware'
+name = "Version"
+text = '10.9.14.745'

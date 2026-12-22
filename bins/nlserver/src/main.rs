@@ -5,6 +5,7 @@
 //! - `nlserver --setup`: once, before the first use: makes the bridge's
 //!   certificate and has the user's browsers trust it (Windows asks).
 //! - `nlserver --remove`: undoes `--setup` (Windows asks).
+//! - `nlserver --quit`: ends the bridge that is running, for the installer.
 //!
 //! Logs to `%LOCALAPPDATA%\RustMouse\logs\nlserver.log`, at `info` unless
 //! `RUSTMOUSE_LOG` names another level.
@@ -79,6 +80,7 @@ fn serve(folder: &std::path::Path, stay: bool) -> Result<(), Error> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
+    let quit = nlserver::quit::Quit::new()?;
     runtime.block_on(async {
         let server = Server::bind(options)
             .await
@@ -87,7 +89,11 @@ fn serve(folder: &std::path::Path, stay: bool) -> Result<(), Error> {
         init_log();
         tracing::info!("listening");
         println!("nlserver: ready");
-        Ok(server.run().await?)
+        tokio::select! {
+            done = server.run() => done?,
+            () = quit.asked() => tracing::info!("told to quit"),
+        }
+        Ok(())
     })
 }
 
@@ -102,10 +108,14 @@ fn main() -> ExitCode {
     let done = match args[..] {
         [] => serve(&folder, false),
         ["--stay"] => serve(&folder, true),
+        ["--quit"] => match nlserver::quit::quit(std::time::Duration::from_secs(10)) {
+            true => Ok(()),
+            false => Err("the bridge does not end".into()),
+        },
         ["--setup"] => setup(&folder)
             .inspect(|()| println!("nlserver: set up; restart any browser that is open")),
         ["--remove"] => remove(&folder).inspect(|()| println!("nlserver: removed")),
-        _ => Err("usage: nlserver [--stay | --setup | --remove]".into()),
+        _ => Err("usage: nlserver [--stay | --setup | --remove | --quit]".into()),
     };
     match done {
         Ok(()) => ExitCode::SUCCESS,

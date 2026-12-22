@@ -308,6 +308,17 @@ fn quit_command() {
     thread.join().unwrap();
 }
 
+#[test]
+fn the_installer_ends_it() {
+    use rmservice::win::quit;
+
+    let prefix = format!("rmtest-q-{}-", std::process::id());
+    assert!(quit(&prefix, Duration::ZERO), "none is running");
+    let (_input, thread) = start(&prefix, Duration::from_secs(60));
+    assert!(quit(&prefix, Duration::from_secs(10)));
+    thread.join().unwrap();
+}
+
 thread_local! {
     /// `WM_COPYDATA` the Magellan test window got: dwData and data.
     static COPIES: std::cell::RefCell<Vec<(usize, Vec<u8>)>> =

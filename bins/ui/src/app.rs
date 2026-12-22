@@ -937,7 +937,7 @@ const OTHERS: &str = "Other applications";
 fn name_of(path: &Path) -> Option<String> {
     let exe = path.file_name()?.to_str()?;
     let name = settings::app_name(exe, "");
-    let ours = ["rustmouse-settings.exe", "rmservice.exe"];
+    let ours = ["rustmouse-settings.exe", "rmservice.exe", "3dxservice.exe"];
     // The desktop, and the frame around apps from the Store.
     let system = ["explorer.exe", "applicationframehost.exe"];
     (!ours.contains(&&*name) && !system.contains(&&*name)).then_some(name)
@@ -972,7 +972,7 @@ fn updates(api: Option<String>) -> Updates {
     let repo = "clawntl/RustMouse";
     let version = env!("CARGO_PKG_VERSION");
     let mut app = update::App::new(repo, "rustmouse-settings", version);
-    app.files = ["rmservice.exe", "nlserver.exe"].map(String::from).into();
+    app.files = ["3DxService.exe", "nlserver.exe"].map(String::from).into();
     app.api = api.unwrap_or(app.api);
     Updates::new("RustMouse", app)
 }

@@ -38,9 +38,9 @@ use windows_sys::Win32::System::Memory::{
     UnmapViewOfFile,
 };
 use windows_sys::Win32::System::Threading::{
-    CreateEventW, CreateMutexW, CreateSemaphoreW, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
-    PROCESS_SYNCHRONIZE, QueryFullProcessImageNameW, ReleaseSemaphore, SetEvent,
-    WaitForSingleObject,
+    CreateEventW, CreateMutexW, CreateSemaphoreW, OpenMutexW, OpenProcess,
+    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, QueryFullProcessImageNameW,
+    ReleaseSemaphore, SYNCHRONIZATION_SYNCHRONIZE, SetEvent, WaitForSingleObject,
 };
 use windows_sys::Win32::System::WindowsProgramming::PUBLIC_OBJECT_BASIC_INFORMATION;
 use windows_sys::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
@@ -56,8 +56,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     EVENT_SYSTEM_FOREGROUND, FindWindowW, GetForegroundWindow, GetWindowThreadProcessId,
     HWND_BROADCAST, IsWindow, MSG, MsgWaitForMultipleObjects, PM_REMOVE, PeekMessageW,
     PostMessageW, PostQuitMessage, QS_ALLINPUT, RegisterClassW, RegisterWindowMessageW,
-    SW_SHOWNORMAL, TranslateMessage, UnregisterClassW, WINEVENT_OUTOFCONTEXT, WM_DESTROY, WM_QUIT,
-    WNDCLASSW, WS_POPUP,
+    SW_SHOWNORMAL, TranslateMessage, UnregisterClassW, WINEVENT_OUTOFCONTEXT, WM_CLOSE, WM_DESTROY,
+    WM_QUIT, WNDCLASSW, WS_POPUP,
 };
 
 use crate::bridge::{self, News};
@@ -1016,6 +1016,40 @@ fn pump_messages() -> bool {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
+    }
+    true
+}
+
+/// Ends the running server, if there is one, and waits for that. The stock
+/// server has a window of the same class, but not our mutex: it is left alone.
+pub fn quit(prefix: &str, most: Duration) -> bool {
+    let mutex = wide(&format!("{prefix}RustMouseServer"));
+    let class = wide(&format!("{prefix}{}", names::DRIVER_WINDOW_CLASS));
+    let running = || {
+        // SAFETY: a NUL-terminated name; the handle is closed at once.
+        unsafe {
+            let handle = OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, 0, mutex.as_ptr());
+            if !handle.is_null() {
+                CloseHandle(handle);
+            }
+            !handle.is_null()
+        }
+    };
+    let start = Instant::now();
+    while running() {
+        if start.elapsed() >= most {
+            return false;
+        }
+        // Again each time: it may just be starting.
+        // SAFETY: a NUL-terminated class name, no title filter. A window that
+        // is gone by now only makes the call fail.
+        unsafe {
+            let window = FindWindowW(class.as_ptr(), null());
+            if !window.is_null() {
+                PostMessageW(window, WM_CLOSE, 0, 0);
+            }
+        }
+        std::thread::sleep(Duration::from_millis(50));
     }
     true
 }

@@ -208,6 +208,18 @@ Still [unknown]: the 0x2B V3DKey struct and SetTarget's four u32s, and the serve
 - Per-app helper DLLs: `Win64\DLLs\{WinApps,MSOffice,CATIA,iexplore,DriverFunctions,win32utils}.dll`.
 - News/firmware logic (`News::...`, `Run_FirmwareUpgrade`).
 
+### 7.1 What 3DxWare installs [observed]
+
+Read from an installed 10.9.14 (build 26171) on 2026-12-22. `bins/remove3dx` removes all of it; without options it lists what it finds.
+
+- **Products.** One entry that users see, "3Dconnexion 3DxWare 10" (a bundle in `ProgramData\Package Cache`, with a `QuietUninstallString`), and eleven hidden Windows Installer products: 3DxWinCore, 3DxSoftware, Navigation Library Server, Viewer, Trainer, Assembly Demo, and the add-ins for SOLIDWORKS, Solid Edge, Photoshop, Unity and Unreal.
+- **Service and drivers.** `Mgl3DCtlrRPCService` (automatic); drivers `3dxhid`, `KMJHidMini` (`3dxkmj.sys`) and `KMJShim` (`3dxshim.sys`), from the packages `3dxhid.inf`, `3dxkmj.inf` and `winusb_dfu.inf`.
+- **Start with Windows.** `3DxWare Service` in HKLM's `Run`.
+- **Libraries.** `siappdll.dll`, `spwini.dll` and `TDxNavLib.dll` in `System32` and `SysWOW64`.
+- **Registry.** `SOFTWARE\3Dconnexion` (64-bit, 32-bit and per user). `3DxWare` has `Home Directory` (`...\3DxWinCore\`, with a backslash at the end) and `Version` 17.9.14.3006; `3DxSoftware` has `Version` 10.9.14.745. COM classes of TDxInput, the profile server and the add-ins; the SolidWorks add-in `{7B9E5423-5CD9-401A-94A8-D87AF12415CE}`.
+- **A trusted authority.** "3Dconnexion CA (auto-generated)" in the computer's trusted root certificates, for 3DxNLServer.
+- **Settings.** `3Dconnexion` in `ProgramData`, and in each user's `AppData\Roaming` and `AppData\Local`.
+
 ## 8. Other services
 
 - **3DxNLServer**:

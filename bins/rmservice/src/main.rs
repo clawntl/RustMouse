@@ -1,7 +1,8 @@
 //! RustMouse server, installed as `3DxService.exe`.
 //!
 //! Started on demand by the first client and exits when idle. Options, for
-//! development: `--stay` (never exit when idle).
+//! development: `--stay` (never exit when idle). The installer uses `--quit`,
+//! which ends the running server.
 //!
 //! Logs to `%LOCALAPPDATA%\RustMouse\logs\rmservice.log`, at `info` unless
 //! `RUSTMOUSE_LOG` names another level (`off`, `error`, `warn`, `info`,
@@ -36,6 +37,7 @@ fn init_log() {
 fn main() -> std::process::ExitCode {
     use rmservice::win::{Error, Options, Service};
     use std::process::ExitCode;
+    use std::time::Duration;
 
     let mut options = Options {
         rpc: Some(rustmouse_spw_proto::magellan_rpc::ENDPOINT.into()),
@@ -46,6 +48,12 @@ fn main() -> std::process::ExitCode {
     for arg in std::env::args().skip(1) {
         match arg.as_str() {
             "--stay" => options.idle_exit = None,
+            "--quit" => {
+                return match rmservice::win::quit(&options.prefix, Duration::from_secs(10)) {
+                    true => ExitCode::SUCCESS,
+                    false => ExitCode::FAILURE,
+                };
+            }
             other => {
                 eprintln!("rmservice: unknown option {other}");
                 return ExitCode::FAILURE;

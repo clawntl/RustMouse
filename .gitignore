@@ -1,4 +1,7 @@
 /target
+# what tools/package.sh makes
+/package/
+/dist/
 **/*.rs.bk
 *.pdb
 # never commit 3DxWare binaries, captures with personal data, or RE databases

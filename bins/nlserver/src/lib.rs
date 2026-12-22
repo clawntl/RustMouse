@@ -11,6 +11,7 @@
 pub mod cert;
 mod convert;
 mod page;
+pub mod quit;
 pub mod server;
 mod session;
 pub mod trust;
