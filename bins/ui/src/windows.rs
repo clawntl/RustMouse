@@ -5,6 +5,8 @@
 //! block states its invariant.
 
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, channel};
+use std::time::Duration;
 
 use rmservice::settings::Program;
 use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM};
@@ -186,6 +188,35 @@ pub fn browse() -> Option<PathBuf> {
     let end = file.iter().position(|&c| c == 0)?;
     let path = String::from_utf16(&file[..end]).ok()?;
     chosen.then(|| path.into())
+}
+
+/// The names of the connected models.
+pub fn devices() -> Vec<&'static str> {
+    let models = rustmouse_hid::win::connected().unwrap_or_default();
+    models.into_iter().map(|m| m.name).collect()
+}
+
+/// Tells about [`devices`] when they change, until nobody listens. `known` are
+/// those from before.
+pub fn watch_devices(
+    ctx: eframe::egui::Context,
+    mut known: Vec<&'static str>,
+) -> Receiver<Vec<&'static str>> {
+    let (tell, hear) = channel();
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(Duration::from_secs(1));
+            let now = devices();
+            if now != known {
+                known = now.clone();
+                if tell.send(now).is_err() {
+                    return;
+                }
+                ctx.request_repaint();
+            }
+        }
+    });
+    hear
 }
 
 /// Switches the light of the connected devices, for when the server does not

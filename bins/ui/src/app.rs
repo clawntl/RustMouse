@@ -9,7 +9,7 @@ use rmservice::commands::{self, Command};
 use rmservice::profile::{self, PROFILES, Profile};
 use rmservice::settings::{self, Does, Light, Look, Program, SPEED, Settings, Speed, key_name};
 use rustmouse_hid::VirtualKey;
-use tidy_ui::{Button, Choice, Glyph, Icon, Row};
+use tidy_ui::{Button, Choice, Glyph, Icon, Row, Status};
 use tidy_update_ui::{Asked, Options, Updates, update};
 
 use crate::device::{self, Device, Picture};
@@ -74,6 +74,9 @@ pub struct Window {
     /// The device in the pages, and its picture.
     device: &'static Device,
     picture: Picture,
+    /// The models that are connected, and news about them.
+    connected: Vec<&'static str>,
+    watched: Option<std::sync::mpsc::Receiver<Vec<&'static str>>>,
     had_focus: bool,
     /// The file is there, but not as this program writes it.
     unreadable: bool,
@@ -86,8 +89,11 @@ pub struct Window {
 impl Window {
     /// Lets the window use the network and the device. `restart` gets the
     /// updater if the user wants the new version started.
-    pub fn live(mut self, restart: Restart) -> Self {
+    /// With `watch`, it follows which devices are connected.
+    pub fn live(mut self, ctx: &egui::Context, restart: Restart, watch: bool) -> Self {
         self.live = true;
+        let watched = || windows::watch_devices(ctx.clone(), self.connected.clone());
+        self.watched = watch.then(watched);
         self.restart = Some(restart);
         self
     }
@@ -101,10 +107,26 @@ impl Window {
         self
     }
 
-    /// Shows a device instead of the SpaceMouse Pro.
-    pub fn with_device(mut self, device: Option<&'static Device>) -> Self {
-        self.device = device.unwrap_or(self.device);
+    /// With these models connected.
+    pub fn with_devices(mut self, names: Vec<&'static str>) -> Self {
+        self.connect(names);
         self
+    }
+
+    /// Other models are connected now. Shows one of them.
+    fn connect(&mut self, names: Vec<&'static str>) {
+        self.connected = names;
+        let mut there = self.connected.iter().filter_map(|n| device::of_model(n));
+        let first = there.clone().next();
+        if let Some(first) = first.filter(|_| !there.any(|d| d.name == self.device.name)) {
+            self.device = first;
+        }
+    }
+
+    /// Whether a picture's model is connected.
+    fn is_connected(&self, device: &Device) -> bool {
+        let mut there = self.connected.iter().filter_map(|n| device::of_model(n));
+        there.any(|d| d.name == device.name)
     }
 
     /// In this look, instead of the one in the settings.
@@ -137,6 +159,8 @@ impl Window {
             pictures: Pictures::default(),
             device: device::of_model("SpaceMouse Pro").unwrap_or(&device::all()[0]),
             picture: Picture::default(),
+            connected: Vec::new(),
+            watched: None,
             had_focus: false,
             unreadable: false,
             file: None,
@@ -295,6 +319,27 @@ impl Window {
         }
     }
 
+    /// What is connected, and whether the settings are saved.
+    fn status_bar(&self, ui: &mut Ui) {
+        tidy_ui::status_bar(
+            ui,
+            |ui| {
+                for name in &self.connected {
+                    tidy_ui::status(ui, Status::Good, &format!("{name} connected"));
+                }
+                if self.connected.is_empty() {
+                    tidy_ui::status(ui, Status::Idle, "No device connected");
+                }
+            },
+            |ui| {
+                match &self.error {
+                    Some(e) => tidy_ui::status(ui, Status::Error, e),
+                    None => tidy_ui::status(ui, Status::Plain, "Changes are saved automatically"),
+                };
+            },
+        );
+    }
+
     fn start_adding(&mut self) {
         self.adding = Some(Adding {
             programs: windows::programs(),
@@ -438,14 +483,18 @@ impl Window {
         let hint = "Speeds for every application without its own. OrcaSlicer and SolidCraft have \
                     their own settings.";
         tidy_ui::heading_with(ui, "All applications", hint, |ui| {
-            let devices: Vec<_> = device::all()
+            let mut devices: Vec<_> = device::all()
                 .iter()
-                .map(|d| Choice {
-                    value: d.name.clone(),
-                    name: &d.name,
-                    icon: None,
+                .map(|d| {
+                    let enabled = self.is_connected(d);
+                    Choice {
+                        enabled,
+                        note: if enabled { "Connected" } else { "" },
+                        ..Choice::new(d.name.clone(), &d.name)
+                    }
                 })
                 .collect();
+            devices.sort_by_key(|d| !d.enabled);
             let mut name = self.device.name.clone();
             if tidy_ui::dropdown(ui, "Device", &mut name, &devices, 220.0) {
                 self.device = device::of_model(&name).unwrap_or(self.device);
@@ -752,13 +801,12 @@ impl Window {
         let mut options = options(&self.settings);
         options.automatic &= self.live;
         self.updates.poll(ctx, &options);
+        let news = self.watched.as_ref().and_then(|w| w.try_iter().last());
+        if let Some(names) = news {
+            self.connect(names);
+        }
+        self.status_bar(ui);
         tidy_ui::sidebar(ui, |ui| self.sidebar(ui));
-        tidy_ui::footer(ui, |ui| {
-            match &self.error {
-                Some(e) => tidy_ui::error(ui, e),
-                None => tidy_ui::note(ui, "Changes are saved automatically."),
-            };
-        });
         tidy_ui::page(ui, |ui| match self.page.clone() {
             Page::General => self.general(ui),
             Page::App(app) => self.application(ui, &app),
@@ -773,85 +821,70 @@ impl Window {
 }
 
 /// Width of the cards at the right.
-const CARD: f32 = 428.0;
+const CARD: f32 = 440.0;
 
 /// The controls for one set of speeds. `same` is for an application, which may
 /// have the same as all.
 fn speeds(ui: &mut Ui, speed: &mut Speed, same: Option<&mut bool>) {
-    const AXES: [&str; 6] = [
-        "Left / right",
-        "Up / down",
-        "Forward / back",
-        "Tilt",
-        "Spin",
-        "Roll",
-    ];
-    #[derive(Clone, PartialEq)]
-    enum Way {
-        Normal,
-        Reverse,
-        Off,
-    }
+    const MOVES: [&str; 3] = ["Left / right", "Up / down", "Forward / back"];
+    const TURNS: [&str; 3] = ["Tilt", "Spin", "Roll"];
 
-    let mut on = true;
+    ui.horizontal(|ui| {
+        ui.set_min_height(tidy_ui::size::CONTROL);
+        tidy_ui::title(ui, "Speed");
+        let right = egui::Layout::right_to_left(egui::Align::Center);
+        ui.with_layout(right, |ui| {
+            let own = same.as_ref().is_none_or(|same| !**same);
+            if own
+                && *speed != Speed::default()
+                && tidy_ui::button(ui, "Reset", Button::Quiet).clicked()
+            {
+                *speed = Speed::default();
+            }
+        });
+    });
     if let Some(same) = same {
         let name = "Same as all applications";
         tidy_ui::row(ui, name, "", |ui| tidy_ui::switch(ui, name, same));
-        on = !*same;
+        if *same {
+            return;
+        }
+        tidy_ui::rule(ui);
+        ui.add_space(4.0);
     }
-    ui.add_enabled_ui(on, |ui| {
-        for (i, name) in AXES.into_iter().enumerate() {
-            if i > 0 {
-                ui.add_space(18.0);
-            }
-            let mut way = match (speed.off[i], speed.reversed[i]) {
-                (true, _) => Way::Off,
-                (_, true) => Way::Reverse,
-                _ => Way::Normal,
-            };
-            let (reversed, moves) = (speed.reversed[i], !speed.off[i]);
-            let mut changed = false;
-            tidy_ui::picture_field(
+    ui.spacing_mut().item_spacing.y = 2.0;
+    let name = "Overall";
+    let gauge = |ui: &Ui, rect: Rect| pictures::overall(ui, rect);
+    tidy_ui::picture_row(ui, gauge, name, |ui| {
+        // As long as the others, which have a button here.
+        ui.add_space(40.0);
+        tidy_ui::level(ui, name, &mut speed.overall, None, SPEED);
+    });
+    for (first, title, names) in [(0, "Move", MOVES), (3, "Turn", TURNS)] {
+        ui.add_space(14.0);
+        tidy_ui::caption(ui, title);
+        ui.add_space(2.0);
+        for (i, name) in (first..).zip(names) {
+            let (moves, reversed) = (!speed.off[i], speed.reversed[i]);
+            let mut on = moves;
+            tidy_ui::picture_row(
                 ui,
                 |ui, rect| pictures::motion(ui, rect, i, reversed, moves),
                 name,
                 |ui| {
-                    let ways = [
-                        (Way::Normal, "Normal"),
-                        (Way::Reverse, "Reverse"),
-                        (Way::Off, "Off"),
-                    ];
-                    changed = tidy_ui::segments(ui, &mut way, &ways);
-                },
-                |ui| {
-                    ui.add_enabled_ui(moves, |ui| {
-                        tidy_ui::slider(ui, name, &mut speed.axes[i], SPEED)
-                    });
+                    let way = format!("Reverse {}", name.to_lowercase());
+                    tidy_ui::icon_toggle(ui, Glyph::Swap, &way, &mut speed.reversed[i]);
+                    tidy_ui::level(ui, name, &mut speed.axes[i], Some(&mut on), SPEED);
                 },
             );
-            if changed {
-                speed.off[i] = way == Way::Off;
-                if way != Way::Off {
-                    speed.reversed[i] = way == Way::Reverse;
-                }
-            }
+            speed.off[i] = !on;
         }
-        ui.add_space(16.0);
-        tidy_ui::rule(ui);
-        ui.add_space(4.0);
-        let name = "Overall speed";
-        tidy_ui::row(ui, name, "", |ui| {
-            tidy_ui::slider(ui, name, &mut speed.overall, SPEED)
-        });
-        let name = "One direction at a time";
-        tidy_ui::row(ui, name, "", |ui| {
-            tidy_ui::switch(ui, name, &mut speed.dominant)
-                .on_hover_text("Only the strongest movement counts");
-            let changed = *speed != Speed::default();
-            if tidy_ui::button_enabled(ui, changed, "Reset", Button::Normal).clicked() {
-                *speed = Speed::default();
-            }
-        });
+    }
+    ui.add_space(12.0);
+    tidy_ui::rule(ui);
+    let name = "One direction at a time";
+    tidy_ui::row(ui, name, "Only the strongest movement counts", |ui| {
+        tidy_ui::switch(ui, name, &mut speed.dominant)
     });
 }
 
@@ -1042,7 +1075,7 @@ mod tests {
             let folder = std::env::temp_dir().join(name);
             let path = folder.join("settings.json");
             let window = Harness::builder()
-                .with_size([1200.0, 950.0])
+                .with_size([1200.0, 860.0])
                 .build_ui_state(
                     move |ui, w: &mut Option<Window>| match w {
                         Some(w) => w.frame(ui),
@@ -1157,9 +1190,42 @@ mod tests {
     }
 
     #[test]
+    fn devices_come_and_go() {
+        let mut t = Test::new("device");
+        assert!(t.window.query_by_label("No device connected").is_some());
+        let connect = |t: &mut Test, names: &[&'static str]| {
+            let w = t.window.state_mut().as_mut().unwrap();
+            w.connect(names.to_vec());
+            let shown = w.device.name.clone();
+            t.window.run();
+            shown
+        };
+        let shown = connect(&mut t, &["SpaceMouse Compact", "CadMouse"]);
+        assert_eq!(shown, "SpaceMouse Compact");
+        let status = "SpaceMouse Compact connected";
+        assert!(t.window.query_by_label(status).is_some());
+        // Only what is there can be chosen.
+        for (name, then) in [("SpaceNavigator", shown), ("CadMouse", "CadMouse".into())] {
+            t.window
+                .get_by_role_and_label(Role::ComboBox, "Device")
+                .click();
+            t.window.run();
+            t.click(name);
+            assert_eq!(t.window.state().as_ref().unwrap().device.name, then);
+        }
+        // The chosen one stays while it is there, and when there is none.
+        assert_eq!(connect(&mut t, &["SpaceMouse Pro", "CadMouse"]), "CadMouse");
+        assert_eq!(connect(&mut t, &[]), "CadMouse");
+        // A receiver for any device has no picture.
+        assert_eq!(connect(&mut t, &["Universal Receiver"]), "CadMouse");
+        let wireless = "SpaceMouse Pro Wireless Receiver";
+        assert_eq!(connect(&mut t, &[wireless]), "SpaceMouse Pro");
+    }
+
+    #[test]
     fn speeds_and_added_applications() {
         let mut t = Test::new("speed");
-        t.click("Reverse");
+        t.click("Reverse left / right");
         let path = t.folder.join("settings.json");
         assert!(Settings::load(&path).unwrap().speed.reversed[0]);
         let w = t.window.state_mut().as_mut().unwrap();

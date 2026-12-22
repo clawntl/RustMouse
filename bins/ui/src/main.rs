@@ -61,8 +61,8 @@ fn main() -> eframe::Result {
     }
     let viewport = eframe::egui::ViewportBuilder::default()
         .with_title(TITLE)
-        .with_inner_size([1200.0, 950.0])
-        .with_min_inner_size([1120.0, 740.0]);
+        .with_inner_size([1200.0, 860.0])
+        .with_min_inner_size([1080.0, 700.0]);
     let viewport = if picture.is_some() {
         // Not over the user's work.
         viewport
@@ -84,11 +84,14 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |cc| {
             let window = app::Window::new(&cc.egui_ctx, path, picture);
-            let device = device.or_else(device::connected);
-            let window = window.with_device(device).with_look(look);
+            let window = match device {
+                Some(d) => window.with_devices(vec![&d.name]),
+                None => window.with_devices(windows::devices()),
+            };
+            let window = window.with_look(look);
             let window = window.with_releases_at(&cc.egui_ctx, releases);
             Ok(Box::new(match live {
-                true => window.live(left),
+                true => window.live(&cc.egui_ctx, left, device.is_none()),
                 false => window,
             }))
         }),

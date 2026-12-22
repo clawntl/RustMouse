@@ -160,6 +160,23 @@ pub fn lookup(vid: u16, pid: u16) -> Option<&'static Model> {
     MODELS.iter().find(|d| d.vid == vid && d.pid == pid)
 }
 
+/// The model of a Windows HID device path, which has the IDs as
+/// `vid_046d&pid_c62b`, or over Bluetooth LE as `vid&02256f_pid&c638`.
+pub fn of_path(path: &str) -> Option<&'static Model> {
+    let path = path.to_ascii_lowercase();
+    let id = |name: &str| {
+        let rest = &path[path.find(name)? + name.len()..];
+        // In front of the vendor over Bluetooth: who gave out the number.
+        let digits = match rest.strip_prefix('_') {
+            Some(digits) => digits,
+            None if name == "vid" => rest.strip_prefix("&02")?,
+            None => rest.strip_prefix('&')?,
+        };
+        u16::from_str_radix(digits.get(..4)?, 16).ok()
+    };
+    lookup(id("vid")?, id("pid")?)
+}
+
 /// Whether the vendor ID belongs to a vendor that has shipped 3D mice.
 pub fn is_3d_mouse_vendor(vid: u16) -> bool {
     vid == VID_LOGITECH || vid == VID_3DCONNEXION
@@ -191,6 +208,29 @@ mod tests {
         assert_eq!(d.kind, Kind::SpaceMouse);
         assert_eq!(d.buttons, ButtonMap::VirtualKeyPlusOne);
         assert!(lookup(0x046D, 0xC52B).is_none());
+    }
+
+    #[test]
+    fn models_of_paths() {
+        let name = |path: &str| of_path(path).map(|m| m.name);
+        let usb =
+            r"\\?\hid#vid_046d&pid_c62b#7&1d0c5a4&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}";
+        assert_eq!(name(usb), Some("SpaceMouse Pro"));
+        let part = r"\\?\HID#VID_256F&PID_C654&MI_01&Col01#8&2f&0&0000#{4d1e55b2}";
+        assert_eq!(name(part), Some("CadMouse Pro Wireless"));
+        let le =
+            r"\\?\hid#{00001812-0000-1000-8000-00805f9b34fb}_dev_vid&02256f_pid&c638_rev&0112#9";
+        assert_eq!(name(le), Some("SpaceMouse Pro Wireless Bluetooth Edition"));
+        for other in [
+            "",
+            "vid",
+            "vid_04",
+            r"\\?\hid#vid_046d&pid_c52b#7",
+            "vid_zzzz&pid_c62b",
+            "vid&02\u{e9}",
+        ] {
+            assert_eq!(name(other), None, "{other}");
+        }
     }
 
     #[test]

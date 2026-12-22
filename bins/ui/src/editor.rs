@@ -220,9 +220,8 @@ impl Editor {
         .into_iter()
         .filter(|&k| offered(k))
         .map(|k| Choice {
-            value: k,
-            name: k.title(context.untouched),
             icon: Some(k.glyph().into()),
+            ..Choice::new(k, k.title(context.untouched))
         })
         .collect();
         let changed = tidy_ui::field(ui, "Action", |ui| {
@@ -251,7 +250,10 @@ impl Editor {
                     let icon = pictures.view(ui.ctx(), &value);
                     let icon = icon.or(Some(Glyph::Cube.into()));
                     let name = view_title(k);
-                    Choice { value, name, icon }
+                    Choice {
+                        icon,
+                        ..Choice::new(value, name)
+                    }
                 });
                 let changed = tidy_ui::field(ui, "View", |ui| {
                     let width = ui.available_width();
@@ -416,7 +418,7 @@ impl Editor {
     ) {
         self.item = self.item.filter(|&i| i < menu.items.len());
         let Some(i) = self.item else {
-            tidy_ui::title(ui, &format!("Menu of {title}"));
+            tidy_ui::title(ui, &format!("{title}: radial menu"));
             tidy_ui::field(ui, "Title", |ui| {
                 tidy_ui::text_field(ui, &mut menu.title, "Title", ui.available_width())
             });
@@ -447,29 +449,10 @@ impl Editor {
     }
 
     fn menu_buttons(&mut self, ui: &mut Ui, menu: &mut MenuText) {
-        let count = menu.items.len();
-        ui.add_space(2.0);
-        ui.horizontal(|ui| {
-            let room = count < *MENU_ITEMS.end();
-            if tidy_ui::button_enabled(ui, room, "Add item", Button::Normal).clicked() {
-                let at = self.item.map_or(count, |i| i + 1);
-                let does = Does::Keys("Ctrl+S".into());
-                let label = "Save".into();
-                menu.items.insert(at, ItemText { label, does });
-                self.item = Some(at);
-                self.forget();
-            } else if let Some(i) = self.item {
-                let spare = count > *MENU_ITEMS.start();
-                if tidy_ui::button_enabled(ui, spare, "Remove", Button::Normal).clicked() {
-                    menu.items.remove(i);
-                    self.item = None;
-                    self.forget();
-                }
-            }
-        });
-        ui.horizontal(|ui| {
+        ui.add_space(6.0);
+        if let Some(i) = self.item {
             let count = menu.items.len();
-            if let Some(i) = self.item {
+            ui.horizontal(|ui| {
                 for (title, to) in [
                     ("Move back", (i + count - 1) % count),
                     ("Move on", (i + 1) % count),
@@ -479,6 +462,24 @@ impl Editor {
                         self.item = Some(to);
                     }
                 }
+                let spare = count > *MENU_ITEMS.start();
+                if tidy_ui::button_enabled(ui, spare, "Remove", Button::Normal).clicked() {
+                    menu.items.remove(i);
+                    self.item = None;
+                    self.forget();
+                }
+            });
+        }
+        ui.horizontal(|ui| {
+            let count = menu.items.len();
+            let room = count < *MENU_ITEMS.end();
+            if tidy_ui::button_enabled(ui, room, "Add item", Button::Normal).clicked() {
+                let at = self.item.map_or(count, |i| i + 1);
+                let does = Does::Keys("Ctrl+S".into());
+                let label = "Save".into();
+                menu.items.insert(at, ItemText { label, does });
+                self.item = Some(at);
+                self.forget();
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if tidy_ui::button(ui, "Done", Button::Primary).clicked() {

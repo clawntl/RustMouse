@@ -281,6 +281,19 @@ pub fn enumerate() -> io::Result<Vec<DeviceInfo>> {
     Ok(hid_paths()?.into_iter().filter_map(query).collect())
 }
 
+/// The models that are connected, also those without a cap. Opens none of them.
+pub fn connected() -> io::Result<Vec<&'static devices::Model>> {
+    let mut found: Vec<&'static devices::Model> = Vec::new();
+    for path in hid_paths()? {
+        let model = path.to_str().and_then(devices::of_path);
+        // One device has several paths.
+        if let Some(m) = model.filter(|&m| !found.contains(&m)) {
+            found.push(m);
+        }
+    }
+    Ok(found)
+}
+
 /// An open device, read with overlapped I/O.
 ///
 /// A read that times out stays pending and is completed by the next call to

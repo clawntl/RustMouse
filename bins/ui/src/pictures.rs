@@ -189,7 +189,8 @@ pub fn motion(ui: &Ui, rect: Rect, axis: usize, reversed: bool, on: bool) {
         let mut outline = arc(x, top, 14.0, 5.5, PI, TAU);
         outline.extend(arc(x, bottom, 12.5, 5.5, 0.0, PI));
         painter.add(Shape::convex_polygon(outline, fade(side), edge));
-        let face = arc(x, top, 14.0, 5.5, 0.0, TAU);
+        // Without the first point again at the end: egui wants different ones.
+        let face = arc(x, top, 14.0, 5.5, 0.0, TAU * 27.0 / 28.0);
         painter.add(Shape::convex_polygon(face, fade(cap), edge));
     };
 
@@ -219,6 +220,29 @@ pub fn motion(ui: &Ui, rect: Rect, axis: usize, reversed: bool, on: bool) {
             arrow(arc(28.0, 34.0, 24.0, 25.0, PI + 0.35, TAU - 0.35));
             draw_cap();
         }
+    }
+}
+
+/// All directions together: the cap with an arrow to each side.
+pub fn overall(ui: &Ui, rect: Rect) {
+    let t = Theme::of(ui.ctx());
+    let unit = rect.width() / 56.0;
+    let at = |x: f32, y: f32| rect.min + vec2(x, y) * unit;
+    let ink = t.accent;
+    let middle = at(28.0, 28.0);
+    ui.painter()
+        .circle(middle, 9.0 * unit, t.hover, Stroke::new(1.0, t.dim));
+    for way in [
+        vec2(1.0, 0.0),
+        vec2(0.0, 1.0),
+        vec2(-1.0, 0.0),
+        vec2(0.0, -1.0),
+    ] {
+        let (tip, back) = (middle + way * 24.0 * unit, middle + way * 17.0 * unit);
+        let across = way.rot90() * 4.4 * unit;
+        let head = vec![tip, back + across, back - across];
+        ui.painter()
+            .add(Shape::convex_polygon(head, ink, Stroke::NONE));
     }
 }
 

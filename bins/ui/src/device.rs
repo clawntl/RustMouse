@@ -164,12 +164,6 @@ pub fn of_model(name: &str) -> Option<&'static Device> {
     all().iter().find(|d| d.name == name)
 }
 
-/// The picture for the connected device.
-pub fn connected() -> Option<&'static Device> {
-    let devices = rustmouse_hid::win::enumerate().ok()?;
-    devices.iter().find_map(|d| of_model(d.model?.name))
-}
-
 impl Device {
     fn new(raw: Raw) -> Self {
         let body: Vec<_> = raw.body.iter().map(Body::outline).collect();
