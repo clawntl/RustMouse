@@ -21,7 +21,7 @@ Frida script for NavLib clients, for example KiCad. It hooks the exports of the 
 
 ## `swtrace.js`
 
-Frida script for the stock SolidWorks add-in. Attach it to `SLDWORKS.EXE`, not to 3DxService. Around each movement it logs the input, the view before and after, the centre of rotation, and the dragged part; also the commands and view keys. It records no document names. It hooks functions of `TDxSW64.dll` 3.8.0.21825 by address and refuses any other file. What to do while it records is in docs/spec/solidworks.md §9. Not yet run.
+Frida script for the stock SolidWorks add-in. Attach it to `SLDWORKS.EXE`, not to 3DxService. Around each movement it logs the input, the view before and after, the centre of rotation, and the dragged part; also the commands and view keys. It records no document names. It hooks functions of `TDxSW64.dll` 3.8.0.21825 by address and refuses any other file. What to do while it records is in docs/spec/solidworks.md §9.
 
 ## TDxInput
 

@@ -111,7 +111,7 @@ Recorded traces become golden tests in `rustmouse-spw-proto`.
 | 8 | `nlserver` | yes | Onshape works | done |
 | 9 | Magellan window messages + RPC endpoint in `rmservice` (no broker service) | yes | its callers work; nothing resident | done |
 | 10 | UI apps, actions, legacy-app helpers, our own profiles | yes | settings parity | settings window, actions, menus and profiles done; 3D test and legacy-app helpers open |
-| 11 | **Rust SolidWorks add-in** | yes | feature parity with the stock add-in with no 3DxWare installed | the stock add-in is studied ([spec](spec/solidworks.md)); recording it, then writing ours |
+| 11 | **Rust SolidWorks add-in** | yes | feature parity with the stock add-in with no 3DxWare installed | the stock add-in is studied and recorded ([spec](spec/solidworks.md)); ours is not written |
 | 12 | Installer, made with our kit (`tidy-setup`; `tidy.toml`, `tools/package.sh`): System32/SysWOW64 DLLs, COM registration, registry values, clean uninstall; removes 3DxWare completely after the user agrees (`bins/remove3dx`). Done in code. The server starts with Windows (`bins/rmservice/src/startup.rs`), which serves the apps and browsers that never launch it; web pages are set up in the settings window. Open: add-in registration (Phase 11) | – | `tools/test-setup.ps1` in CI (`installer.yml`): installs over something like 3DxWare, updates, uninstalls; then once on a computer with the real 3DxWare | built and tried in CI; not yet on a computer with the real 3DxWare |
 | 13 | Pairing, DFU (optional, low priority) | yes | per item; not needed for a complete RustMouse | not started |
 
@@ -121,7 +121,7 @@ CLAUDE.md (Status) has the details of each phase.
 
 In this order (owner, 2026-12-22). **3DxWare stays installed on the dev machine until item 4**: the add-in has to be compared with the stock one in SolidWorks.
 
-1. **SolidWorks add-in** (Phase 11): the stock one is studied ([spec](spec/solidworks.md)). Next: record it at work in SolidWorks (`tools/oracle/swtrace.js`), write ours, compare.
+1. **SolidWorks add-in** (Phase 11): the stock one is studied and its movements are recorded ([spec](spec/solidworks.md)). Next: write ours, compare.
 2. **3D test in the settings window** (Phase 10): a page with a 3D model that the device moves, and which shows the six axes and the pressed keys, so that users can check their device without another application. It replaces `3DxTest.exe` and the trainer's demo.
 3. **Settings comparison with the stock driver** (Phase 6): only when the owner asks for it.
 4. **Replace 3DxWare on the dev machine** (Phase 12): first complete the copies in `oracle/` (`3DxTrainer`, `DemoPrograms` and all of `Cfg` are missing) and have a 3DxWare installer at hand. Then try every application of §3.2 with the installed RustMouse.

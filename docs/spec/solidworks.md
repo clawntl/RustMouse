@@ -2,7 +2,7 @@
 
 What 3Dconnexion's add-in for SolidWorks does. This is the behaviour our own add-in (Phase 11) has to reproduce.
 
-Source: static analysis of `3DxSolidWorks\TDxSW64.dll` 3.8.0.21825 (3DxWare 10.9.14, SHA-256 `653dd997f464d7a98afc84f4144b6b4e124a6e2507955f3aa92325483a949e3d`). Addresses are RVAs in that file. Interface and method names come from SolidWorks' own type library, `sldworks.tlb` of SOLIDWORKS 3DEXPERIENCE R2027x, matched by vtable offset. Everything is **[static]** unless marked otherwise: it was read, not yet seen running. `tools/oracle/swtrace.js` records it at work (§9).
+Source: static analysis of `3DxSolidWorks\TDxSW64.dll` 3.8.0.21825 (3DxWare 10.9.14, SHA-256 `653dd997f464d7a98afc84f4144b6b4e124a6e2507955f3aa92325483a949e3d`). Addresses are RVAs in that file. Interface and method names come from SolidWorks' own type library, `sldworks.tlb` of SOLIDWORKS 3DEXPERIENCE R2027x, matched by vtable offset. Everything is **[static]** unless marked otherwise. **[trace]** was seen in the recording made with `tools/oracle/swtrace.js` (§9).
 
 ## 1. Identity and registration
 
@@ -64,7 +64,11 @@ Order of work:
 
 Read with `HasPerspective`, `Scale2`, `IOrientation2` (16 doubles) and `ITranslation2`; written back with `Scale2`, `IOrientation2`, `ITranslation2`, then `GraphicsRedraw`.
 
-- **Rotation** about the centre *p* (in view space): `T(−p)·R·T(p)`, with row vectors. R is made from the three angles at once (`0x410c0`), with s and c the sines and cosines:
+Checked against 3950 recorded movements in SolidWorks (2026-12-22: a part, an assembly and a drawing from its own samples, parallel and perspective): the formulas below give the recorded scale, orientation and translation to within 1e-15 **[trace]**. 281 more scrolled the feature tree and left the view as it was.
+
+`IOrientation2` is a 4×4 matrix by rows: the 3×3 rotation *O*, with a shift *d* in elements 12 to 14 and 1 in the last. SolidWorks shows a model point *x* at `scale·(x·O + d) + T`, with row vectors, *T* being `ITranslation2`. One movement:
+
+- **Rotation** `O' = O·R`. The centre *p* (model space, metres) stays where it is through *d*, not through *T*: with `q = p·O + d`, `d' = (d − q)·R + q`. R is made from the three angles at once (`0x410c0`), with s and c the sines and cosines:
 
   ```
   cy·cz             cy·sz             −sy
@@ -72,8 +76,9 @@ Read with `HasPerspective`, `Scale2`, `IOrientation2` (16 doubles) and `ITransla
   cx·sy·cz + sx·sz  cx·sy·sz − sx·cz  cx·cy
   ```
 
-- **Zoom**: scale × (1 + 4·tz), kept between 0.0001 and 1000000. The middle of the window stays where it is.
-- **Pan**: tx and ty are added to the translation.
+- **Zoom**: `scale' = scale·(1 + 4·tz)`, kept between 0.0001 and 1000000.
+- **Translation**: `T' = T + (tx, ty, tz)`. In a parallel view, x and y are also multiplied by scale'/scale first, so that the middle of the window stays. In perspective they are not.
+- The stock add-in takes the model point at the middle of the window before the rotation and uses it after it, so x and y drift slightly when zooming and rotating in one movement: with `v = −T/scale`, it adds `((v − q)·R + q)·(scale − scale')` where the exact correction is `v·(scale − scale')`. Ours should use the exact one.
 - With `KeepInView`, the centre of rotation is held inside the view's rectangle.
 - With `ZoomToCursor` and the middle mouse button held, tz counts double, the point under the cursor stays, and there is no pan or rotation.
 - A view that is linked to others (`Linked`) is not rotated.
@@ -109,7 +114,7 @@ There is an older way with `ISetXformAndSolve` and a collision search of its own
 
 ### 4.5 Drawings
 
-No rotation. tx, ty and tz are multiplied by (sheet width + sheet height) / 0.4953. `Change` turns (ty, tz) into (−tz, ty). With `MoveDrawingViews` and a view selected, that view moves (`0x42320`), and is also scaled when `ScaleConstant` is 0.
+No rotation. tx and ty are multiplied by (sheet width + sheet height) / 0.4953, tz is not; the depth of the translation does not change. Zooming keeps the middle of the sheet's place in the window: `T' = T·k + c·(1 − k) + (tx, ty)·f`, with k = scale'/scale and c half the sheet's size (0.2159, 0.1397 for the 17 × 11 inch sheet) **[trace]**. `Change` turns (ty, tz) into (−tz, ty). With `MoveDrawingViews` and a view selected, that view moves (`0x42320`), and is also scaled when `ScaleConstant` is 0.
 
 ## 5. View keys (`WM_COPYDATA` 0x11, `0x32eb0`)
 
@@ -149,7 +154,7 @@ It gives the driver the list of commands per document type, with names and pictu
 
 ## 8. Open
 
-- The signs and the frame of the pivot as they come out in SolidWorks (§4.1): to be checked with recorded movements.
+- Moving parts (§4.4) is not recorded: the switch for it could not be found in SolidWorks. Neither are `KeepInView`, `ZoomToCursor` with the middle button, a centre or axis set by the user, `Change` and `MoveDrawingViews`.
 - What `StopPartDetach` and `MoreAccurate` change, and when the older way of moving parts (§4.4) is used.
 - Which toolbar command each of `TDX_0` to `TDX_7` is.
 - Whether SolidWorks turns the view itself when the stock add-in is off. (With RustMouse's server and the stock add-in, it works: owner-tested, 2026-12-22.)
@@ -166,4 +171,4 @@ It gives the driver the list of commands per document type, with names and pictu
 6. A drawing: pan and zoom.
 7. The cursor over the feature tree: move the cap.
 
-The movements then become golden tests of our add-in's arithmetic.
+Done on 2026-12-22 but for "Move selected objects" and keys 1–4, with copies of SolidWorks' samples (`sldBenchmarking\Macro`: `cavity.sldprt`, `pipingassembly.sldasm`, `cavity.slddrw`) and RustMouse's server. The recording is `oracle/solidworks-motion.trace` (not in the repository); an extract becomes the golden test of our add-in's arithmetic.
