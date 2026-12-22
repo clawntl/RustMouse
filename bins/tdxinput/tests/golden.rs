@@ -43,6 +43,31 @@ fn dump(file: &Path) -> Vec<String> {
     text.lines().map(str::to_owned).collect()
 }
 
+/// Compares type library dumps. The stock ones are from a 64-bit process,
+/// and oleaut32 gives sizes and offsets in the reader's pointers. A 32-bit
+/// process leaves those out; the 64-bit one compares them, for the
+/// libraries of both platforms.
+fn same_library(ours: &[String], stock: &[String]) {
+    if cfg!(target_pointer_width = "64") {
+        return same(ours, stock);
+    }
+    let sized = |word: &&str| {
+        ["align=", "size=", "vtbl="]
+            .iter()
+            .any(|n| word.starts_with(n))
+    };
+    let strip = |lines: &[String]| -> Vec<String> {
+        let strip = |l: &String| {
+            l.split(' ')
+                .filter(|w| !sized(w))
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        lines.iter().map(strip).collect()
+    };
+    same(&strip(ours), &strip(stock));
+}
+
 /// The library `typelib::build` writes (`examples/gentlb.rs`), for both
 /// platforms.
 #[test]
@@ -57,7 +82,7 @@ fn typelib_built() {
         assert!(status.success());
         let ours = dump(&file);
         let _ = std::fs::remove_file(&file);
-        same(&ours, &golden(&format!("typelib/{arch}.txt")));
+        same_library(&ours, &golden(&format!("typelib/{arch}.txt")));
     }
 }
 
@@ -71,7 +96,7 @@ fn typelib_embedded() {
     } else {
         "x86"
     };
-    same(&ours, &golden(&format!("typelib/{arch}.txt")));
+    same_library(&ours, &golden(&format!("typelib/{arch}.txt")));
 }
 
 #[test]
