@@ -229,14 +229,19 @@ impl Search<'_> {
                 RAY_OFFSET.into(),
             ];
             let count = self.document.call("RayIntersections", args);
-            if !count.is_ok_and(|c| i32::try_from(&c).is_ok_and(|n| n > 0)) {
-                continue;
-            }
-            // Nine numbers for each: which body, ray and kind, then the point.
+            let count = count.ok().and_then(|c| i32::try_from(&c).ok());
+            let count = usize::try_from(count.unwrap_or(0)).unwrap_or(0);
+            // For each: which body, ray and kind, then the point. Six numbers
+            // (seen in SolidWorks 35.0), or nine where it adds the normal.
             let points = self
                 .document
                 .numbers("GetRayIntersectionsPoints", Vec::new());
-            for hit in points.unwrap_or_default().chunks_exact(9) {
+            let points = points.filter(|_| count > 0).unwrap_or_default();
+            let each = points.len() / count.max(1);
+            if each < 6 {
+                continue;
+            }
+            for hit in points.chunks_exact(each) {
                 let p = [hit[3], hit[4], hit[5]];
                 let p = place.map_or(p, |t| t.point(p));
                 let distance = dot(sub(p, self.from), self.direction);

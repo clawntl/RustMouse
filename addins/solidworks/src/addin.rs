@@ -223,7 +223,10 @@ impl Addin {
                 Event::Motion(axes, _) => state.moved(Input::from_device(axes)),
                 Event::Zero(_) => state.rest(),
                 Event::Command(function, true) => {
+                    let began = Instant::now();
                     let command = state.view_key(function);
+                    let ms = began.elapsed().as_millis();
+                    tracing::info!(function, ms, "view key");
                     if state.turning.is_some() {
                         // SAFETY: our own window.
                         unsafe { SetTimer(Some(self.window), STEP, 10, None) };
@@ -268,9 +271,10 @@ impl Addin {
             // add-in's table has it as this menu item (`0x240d0`).
             "APP" if number == 1_037_995 => 0x946B,
             "APP" => {
-                if let Err(error) = self.app.call("RunCommand", vec![number.into(), "".into()]) {
-                    tracing::warn!(id, %error, "command");
-                }
+                let began = Instant::now();
+                let done = self.app.call("RunCommand", vec![number.into(), "".into()]);
+                let ms = began.elapsed().as_millis();
+                tracing::info!(id, ms, error = ?done.err(), "command");
                 return;
             }
             "MNU" | "TLB" => number as usize,
@@ -346,6 +350,7 @@ struct Turning {
     last: View,
     change: Change,
     started: Instant,
+    pictures: u32,
 }
 
 enum Change {
@@ -694,16 +699,16 @@ impl State {
         self.finish_turning();
         let document = model::document(&self.app);
         let view = document.view()?;
-        // `swCommands_e`.
+        // The items of its menus that the stock add-in uses (`0x32eb0`).
         let command = match function {
-            FIT => 332,
-            FRONT => 161,
-            BACK => 162,
-            TOP => 163,
-            LEFT => 164,
-            RIGHT => 165,
-            BOTTOM => 166,
-            ISO1 => 167,
+            FIT => 0x8534,
+            FRONT => 0x832B,
+            BACK => 0x832C,
+            TOP => 0x832D,
+            LEFT => 0x832E,
+            RIGHT => 0x832F,
+            BOTTOM => 0x8330,
+            ISO1 => 0x8331,
             _ => 0,
         };
         if document.kind == Kind::Drawing && function != FIT {
@@ -715,7 +720,7 @@ impl State {
                 self.centre = None;
             }
             self.look = Some(Instant::now());
-            return Some(format!("APP_{command}"));
+            return Some(format!("MNU_{command}"));
         }
         let old = model::read(&view)?;
         let quarter = std::f64::consts::FRAC_PI_2;
@@ -753,6 +758,7 @@ impl State {
             last: old,
             change,
             started: Instant::now(),
+            pictures: 0,
         });
     }
 
@@ -779,10 +785,13 @@ impl State {
         };
         model::write(&turning.view, &turning.last, &new);
         turning.last = new;
+        turning.pictures += 1;
         if t < 1.0 {
             turning.document.object.run("GraphicsRedraw");
             self.turning = Some(turning);
         } else {
+            let ms = turning.started.elapsed().as_millis();
+            tracing::info!(ms, pictures = turning.pictures, "turned");
             turning.view.run("StopDynamics");
             turning.document.object.run("GraphicsRedraw");
             self.look_for_centre(&turning.document, &turning.view);

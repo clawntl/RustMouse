@@ -64,6 +64,7 @@ mod inside {
     };
     use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
     use windows::Win32::System::Variant::VARIANT;
+    use windows::Win32::UI::WindowsAndMessaging::WM_COMMAND;
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DispatchMessageW, GetWindowRect, MSG, PM_REMOVE, PeekMessageW,
         TranslateMessage, WINDOW_EX_STYLE, WS_POPUP,
@@ -211,14 +212,19 @@ mod inside {
                 (Document, "RayIntersections") => {
                     let point = |i: usize| numbers(&args[i]).try_into().ok();
                     self.ray = Some((point(1)?, point(2)?));
-                    1.into()
+                    3.into()
                 }
                 // The ray meets the body in the plane through its middle.
                 (Document, "GetRayIntersectionsPoints") => {
                     let (from, way) = self.ray?;
                     let t = -(0..3).map(|i| from[i] * way[i]).sum::<f64>();
-                    let p: Vec3 = std::array::from_fn(|i| from[i] + way[i] * t);
-                    list(&[0.0, 0.0, 0.0, p[0], p[1], p[2], 0.0, 0.0, 1.0])
+                    // Six numbers for each, as SolidWorks 35.0 has it; the
+                    // nearest is not the first.
+                    let hit = |more: f64| {
+                        let p: Vec3 = std::array::from_fn(|i| from[i] + way[i] * (t + more));
+                        [0.0, 0.0, 1.0, p[0], p[1], p[2]]
+                    };
+                    list(&[hit(0.002), hit(0.0), hit(0.003)].concat())
                 }
                 (View, "Scale2") => self.view.scale.into(),
                 (View, "Orientation2") => list(&self.view.orientation()),
@@ -368,6 +374,9 @@ mod inside {
             // SAFETY: this thread's messages.
             unsafe {
                 while PeekMessageW(&mut m, None, 0, 0, PM_REMOVE).as_bool() {
+                    if m.message == WM_COMMAND {
+                        world(|w| w.log.push(format!("WM_COMMAND {:#x}", m.wParam.0)));
+                    }
                     let _ = TranslateMessage(&m);
                     DispatchMessageW(&m);
                 }
@@ -582,11 +591,9 @@ mod inside {
             device.send(DeviceInput::Button(key, false));
         };
         press(VirtualKey::Top);
-        until("the view from above", || {
-            called("RunCommand(163,text)") == 1
-        });
+        until("the view from above", || called("WM_COMMAND 0x832d") == 1);
         press(VirtualKey::Fit);
-        until("fit", || called("RunCommand(332,text)") == 1);
+        until("fit", || called("WM_COMMAND 0x8534") == 1);
         let before = world(|w| w.view.rot);
         press(VirtualKey::RollCw);
         let quarter = Rot::of([0.0, 0.0, -std::f64::consts::FRAC_PI_2]);

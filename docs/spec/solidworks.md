@@ -95,6 +95,7 @@ A centre or axis that the user has set wins. Otherwise, with `AutoPivot`, the la
 
 1. If all eight corners of the model's box are inside the window (`0x58750`), it is the middle of that box (`0x56400`). For a part the box is that of its visible bodies, for an assembly `IAssemblyDoc.IGetBox` (`0x58400`).
 2. Otherwise a ray through the middle of the visible view, with a radius of 1/60 of the view's larger side in model units (`IModelDoc2.IRayIntersections`; `0x58d20`, `0x57350`). In perspective it starts at the eye. The nearest hit wins. Assemblies are searched component by component, visible and fully resolved ones only (`0x57840`).
+   `GetRayIntersectionsPoints` then gives six numbers for each hit: body, ray, kind (1 a face, 4 near an edge) and the point, in no order that can be relied on (measured with SolidWorks 35.0.0 and options 10, 2026-12-22).
 3. Nothing hit: once more with three times the radius. Still nothing: the centre does not change.
 
 **Set by the user**, with commands of the add-in's toolbar or a key:
@@ -191,7 +192,7 @@ What it does differently, on purpose:
 
 - **Moving parts** is in the settings window, and can be switched by a key or menu item (command `RustMouse_MoveParts`). A part in a subassembly moves the whole subassembly; the stock add-in refuses it. If the selected part is fixed, fully constrained or not the only selection, the view moves. A part moves as far on the screen as the view would; the stock add-in does not take the view's scale into account.
 - Zooming and turning at once does not make the view drift (§4.1).
-- Commands `APP_n`, the standard views and fit go through `ISldWorks.RunCommand` with the numbers of `swCommands_e` (front 161 to isometric 167, fit 332), instead of internal menu numbers. `ShowNamedView2` and `ViewZoomtofit2` change the view without SolidWorks' transition (seen live, 2026-12-22).
+- Commands `APP_n` go through `ISldWorks.RunCommand`, instead of internal menu numbers. The standard views and fit are the same menu commands as in §5: `ShowNamedView2` and `ViewZoomtofit2` change the view without SolidWorks' transition, and `RunCommand` with the numbers of `swCommands_e` came late (both seen live, 2026-12-22).
 - Roll, spin, tilt, the second isometric view and recalled views take a quarter of a second, each picture on a message of its own: SolidWorks does not draw while an add-in changes the view in a loop with `GraphicsRedraw` (seen live, 2026-12-22). The cap does nothing meanwhile.
 - The keys that save and recall views keep them until SolidWorks ends, not in the document, and show no box.
 - The centre of rotation is marked by a small window above the view, not drawn into it. In perspective it is not shown.
