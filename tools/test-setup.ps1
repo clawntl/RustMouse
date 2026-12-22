@@ -44,8 +44,8 @@ New-Item 'HKLM:\SOFTWARE\3Dconnexion\3DxViewer10' -Force | Out-Null
 Set-Content $system 'made by 3Dconnexion'
 $subject = 'C=MO, O=3Dconnexion SAM, CN=3Dconnexion CA (auto-generated)'
 $made = New-SelfSignedCertificate -Subject $subject -CertStoreLocation Cert:\LocalMachine\My
-Export-Certificate $made "$env:RUNNER_TEMP\ca.cer" | Out-Null
-Import-Certificate "$env:RUNNER_TEMP\ca.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+Export-Certificate -Cert $made -FilePath "$env:RUNNER_TEMP\ca.cer" | Out-Null
+Import-Certificate -FilePath "$env:RUNNER_TEMP\ca.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
 $settings = "$env:APPDATA\3Dconnexion\3DxWare\Cfg"
 New-Item $settings -ItemType Directory | Out-Null
 Set-Content "$settings\mine.xml" 'mine'
