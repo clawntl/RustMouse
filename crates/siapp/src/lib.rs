@@ -6,7 +6,11 @@
 use rustmouse_spw_proto::event::kind;
 
 #[cfg(windows)]
+mod publish;
+#[cfg(windows)]
 mod win;
+#[cfg(windows)]
+pub use publish::{Action, Image, ImageSource};
 #[cfg(windows)]
 pub use win::Connection;
 

@@ -17,10 +17,10 @@ use std::time::{Duration, Instant};
 use rustmouse_capi::wide;
 use rustmouse_navlib::{App, Engine, Settings, Value};
 use rustmouse_nl_proto::property::Property;
+use rustmouse_siapp::{Action, Image};
 use windows_sys::Win32::UI::WindowsAndMessaging::RegisterWindowMessageW;
 
 use crate::config;
-use crate::ffi::Accessor;
 use crate::siapp::{self, Connection, Event};
 use crate::window::Window;
 
@@ -38,10 +38,22 @@ pub fn get(handle: u64) -> Option<Arc<Instance>> {
     all.get(&id).cloned()
 }
 
+/// The app's side of an instance: its properties. The calls come from the
+/// thread that created the instance, or with `multithreaded` from any.
+pub trait Client: Send + Sync {
+    /// Whether the app can be asked for the property. If not, what it
+    /// wrote last counts.
+    fn readable(&self, name: &str) -> bool;
+    /// Asks the app for a property.
+    fn read(&self, name: &str) -> Option<Value>;
+    /// Sets a property of the app, if it has it.
+    fn write(&self, name: &str, value: &Value);
+}
+
 /// What `NlCreate` was given.
 pub struct Setup {
     pub name: String,
-    pub accessors: Vec<Accessor>,
+    pub client: Box<dyn Client>,
     /// Callbacks may come from a thread of the library's own.
     pub multithreaded: bool,
     /// Matrices have the translation in the last column.
@@ -61,7 +73,7 @@ enum Work {
 pub struct Instance {
     pub id: u32,
     name: String,
-    accessors: HashMap<&'static str, Accessor>,
+    client: Box<dyn Client>,
     row_major: bool,
     pub nonqueued: bool,
     /// Whether the timer should run.
@@ -111,11 +123,7 @@ impl Instance {
         let instance = Arc::new(Self {
             id,
             name: setup.name,
-            accessors: setup
-                .accessors
-                .into_iter()
-                .map(|a| (a.property.name, a))
-                .collect(),
+            client: setup.client,
             row_major: setup.row_major,
             nonqueued: setup.nonqueued,
             ticking: AtomicBool::new(false),
@@ -136,9 +144,10 @@ impl Instance {
             return None;
         };
         *lock(&instance.window) = Some(window);
-        instance.connect();
-        // Seen inside the stock NlCreate [kicad.navlib].
+        // Seen inside the stock NlCreate [kicad.navlib]. Before connecting:
+        // from then on the instance's own thread may write, too.
         Host(&instance).set("hit.selectionOnly", Value::Bool(false));
+        instance.connect();
         Some(id.into())
     }
 
@@ -209,6 +218,20 @@ impl Instance {
         if let Some(d) = &*lock(&self.device) {
             // SAFETY: the caller's promise.
             unsafe { d.write_images(images, count) };
+        }
+    }
+
+    /// [`Self::publish_actions`] for Rust callers.
+    pub fn publish_sets(&self, sets: &[Action]) {
+        if let Some(d) = &*lock(&self.device) {
+            d.publish_actions(sets);
+        }
+    }
+
+    /// [`Self::publish_images`] for Rust callers.
+    pub fn publish_icons(&self, images: &[Image]) {
+        if let Some(d) = &*lock(&self.device) {
+            d.publish_images(images);
         }
     }
 
@@ -437,11 +460,11 @@ impl App for Host<'_> {
         if i.closed.load(Ordering::SeqCst) {
             return None;
         }
-        let Some(accessor) = i.accessors.get(name).filter(|a| a.readable()) else {
+        if !i.client.readable(name) {
             // Apps may push values instead (`NlWriteValue`).
             return lock(&i.values).get(name).cloned();
-        };
-        let value = accessor.read(i.row_major)?;
+        }
+        let value = i.client.read(name)?;
         lock(&i.values).insert(name, value.clone());
         Some(value)
     }
@@ -452,8 +475,6 @@ impl App for Host<'_> {
             return;
         }
         lock(&i.values).insert(name, value.clone());
-        if let Some(a) = i.accessors.get(name) {
-            a.write(&value, i.row_major);
-        }
+        i.client.write(name, &value);
     }
 }

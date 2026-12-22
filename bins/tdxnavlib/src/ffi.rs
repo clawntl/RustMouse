@@ -1,11 +1,14 @@
 //! The C types of the NavLib API (SDK `navlib.h`, `navlib_types.h`,
 //! `navlib_defines.h`) and their conversion to [`Value`].
 
+use std::collections::HashMap;
 use std::ffi::{CStr, CString, c_char, c_void};
 
 use rustmouse_capi::Ptr;
 use rustmouse_navlib::Value;
 use rustmouse_nl_proto::property::{Access, Property, ValueType, errc, property, result_code};
+
+use crate::instance::Client;
 
 /// `value_t`: the type and a union as large as a matrix. The union holds
 /// doubles, so it is at offset 8 on x86 too.
@@ -145,6 +148,38 @@ impl Accessor {
         }
         // SAFETY: as in `read`; `text` lives until the end of the function.
         unsafe { set(self.param, self.name.as_ptr(), &v) };
+    }
+}
+
+/// The accessors an app gave to `NlCreate`.
+pub struct Accessors {
+    list: HashMap<&'static str, Accessor>,
+    row_major: bool,
+}
+
+impl Accessors {
+    pub fn new(list: &[CAccessor], row_major: bool) -> Self {
+        let list = list.iter().filter_map(Accessor::new);
+        Self {
+            list: list.map(|a| (a.property.name, a)).collect(),
+            row_major,
+        }
+    }
+}
+
+impl Client for Accessors {
+    fn readable(&self, name: &str) -> bool {
+        self.list.get(name).is_some_and(Accessor::readable)
+    }
+
+    fn read(&self, name: &str) -> Option<Value> {
+        self.list.get(name)?.read(self.row_major)
+    }
+
+    fn write(&self, name: &str, value: &Value) {
+        if let Some(a) = self.list.get(name) {
+            a.write(value, self.row_major);
+        }
     }
 }
 

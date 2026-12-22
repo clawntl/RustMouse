@@ -14,15 +14,18 @@
 mod config;
 mod ffi;
 mod instance;
+mod navigation;
 mod siapp;
 mod window;
 
 pub use ffi::{CAccessor, CValue, CreateOptions};
+pub use instance::Client;
+pub use navigation::{Navigation, find_property};
 pub use rustmouse_capi::Ptr;
 use rustmouse_navlib::Value;
 use rustmouse_nl_proto::property::{Property, ValueType, errc, result_code};
 
-use ffi::Accessor;
+use ffi::Accessors;
 use instance::{Instance, Setup};
 
 /// `nlOptions_t::nonqueued_messages`.
@@ -63,15 +66,12 @@ pub extern "C" fn NlCreate(
             }
             _ => (false, 0),
         };
+        let row_major = options & ROW_MAJOR != 0;
         let setup = Setup {
             name,
-            accessors: accessors
-                .get_n(count)
-                .iter()
-                .filter_map(Accessor::new)
-                .collect(),
+            client: Box::new(Accessors::new(&accessors.get_n(count), row_major)),
             multithreaded,
-            row_major: options & ROW_MAJOR != 0,
+            row_major,
             nonqueued: options & NONQUEUED != 0,
         };
         handle.set(Instance::create(setup).ok_or(errc::ERROR)?);
@@ -150,6 +150,19 @@ pub extern "C" fn NlReadValue(handle: u64, name: Ptr<u8>, value: Ptr<CValue>) ->
     })
 }
 
+/// Properties that only the library sets.
+fn library_only(name: &str) -> bool {
+    matches!(
+        name,
+        "events.keyPress"
+            | "events.keyRelease"
+            | "transaction"
+            | "pivot.visible"
+            | "device.present"
+            | "settings"
+    )
+}
+
 /// Tells the library a property's value, or that it changed.
 #[unsafe(no_mangle)]
 pub extern "C" fn NlWriteValue(handle: u64, name: Ptr<u8>, value: Ptr<CValue>) -> i32 {
@@ -157,9 +170,7 @@ pub extern "C" fn NlWriteValue(handle: u64, name: Ptr<u8>, value: Ptr<CValue>) -
         let i = instance::get(handle).ok_or(errc::INVALID_ARGUMENT)?;
         let p = ffi::name_arg(name).ok_or(errc::PROPERTY_NOT_FOUND)?;
         match p.name {
-            // Only the library sets these.
-            "events.keyPress" | "events.keyRelease" | "transaction" | "pivot.visible"
-            | "device.present" | "settings" => return Err(errc::PROPERTY_NOT_FOUND),
+            name if library_only(name) => return Err(errc::PROPERTY_NOT_FOUND),
             // The settings program shows the app's commands and icons.
             "commands.tree" => {
                 let tree = ffi::pointer(value, p.ty).ok_or(errc::INVALID_ARGUMENT)?;

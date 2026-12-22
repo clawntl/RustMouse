@@ -7,7 +7,8 @@ use rustmouse_capi::wide;
 use windows_sys::Win32::Foundation::{HMODULE, HWND};
 use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 
-use crate::{DeviceInfo, Event, decode};
+use crate::publish::{Images, Tree};
+use crate::{Action, DeviceInfo, Event, Image, decode};
 
 /// `SiGetEvent` found an event.
 const IS_EVENT: i32 = 5;
@@ -194,6 +195,22 @@ impl Connection {
         };
         // SAFETY: an open handle; the images are the caller's promise.
         unsafe { f(self.handle, images, count) == 0 }
+    }
+
+    /// Publishes the app's commands: a list of sets.
+    pub fn publish_actions(&self, sets: &[Action]) -> bool {
+        let tree = Tree::new(sets);
+        // SAFETY: a well-formed tree that lives until the call returns.
+        unsafe { self.write_actions(tree.root().cast()) }
+    }
+
+    /// Publishes the icons of the app's commands.
+    pub fn publish_images(&self, images: &[Image]) -> bool {
+        let images = Images::new(images);
+        let entries = images.entries();
+        // SAFETY: the entries and what they point to live until the call
+        // returns.
+        unsafe { self.write_images(entries.as_ptr().cast(), entries.len() as u32) }
     }
 
     /// Makes a set of the app's commands the current one.

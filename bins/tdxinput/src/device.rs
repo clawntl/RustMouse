@@ -10,12 +10,12 @@
 #![allow(non_snake_case)]
 
 use std::collections::HashMap;
-use std::ffi::{CString, c_char, c_void};
+use std::ffi::c_void;
 use std::mem::ManuallyDrop;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, OnceLock, Weak};
 
-use rustmouse_siapp::{Connection, Event};
+use rustmouse_siapp::{Action, Connection, Event, Image, ImageSource};
 use windows::Win32::Foundation::{
     E_FAIL, E_INVALIDARG, E_POINTER, E_UNEXPECTED, HWND, LPARAM, LRESULT, VARIANT_BOOL, WPARAM,
 };
@@ -503,28 +503,6 @@ impl Core {
     }
 }
 
-/// `SiAppCmdWriteActions`' node, `SiActionNodeEx`.
-#[repr(C)]
-struct ActionNodeEx {
-    size: u32,
-    kind: u32,
-    next: *const ActionNodeEx,
-    children: *const ActionNodeEx,
-    id: *const c_char,
-    label: *const c_char,
-    description: *const c_char,
-}
-
-/// `SiAppCmdWriteActionImages`' entry, `SiImage`: 0x30 bytes on x64,
-/// 0x2C on x86.
-#[repr(C)]
-struct SiImage {
-    size: u32,
-    kind: i32,
-    id: *const c_char,
-    union: [usize; 32 / size_of::<usize>()],
-}
-
 /// The objects of a `VT_ARRAY | VT_DISPATCH` with one dimension.
 fn dispatch_array(v: &VARIANT) -> Option<Vec<IDispatch>> {
     // SAFETY: the caller's VARIANT, read by its tag; the array is only
@@ -554,8 +532,12 @@ fn dispatch_array(v: &VARIANT) -> Option<Vec<IDispatch>> {
     }
 }
 
-fn utf8(s: &str) -> CString {
-    CString::new(s.replace('\0', "")).unwrap_or_default()
+/// A text property of one of the app's objects.
+fn text<T>(object: &T, get: unsafe fn(&T, *mut BSTR) -> HRESULT) -> String {
+    let mut b = BSTR::new();
+    // SAFETY: a live object and a valid out pointer.
+    let _ = unsafe { get(object, &mut b) };
+    String::from_utf16_lossy(&b)
 }
 
 #[implement(
@@ -683,60 +665,27 @@ impl ISimpleDevice_Impl for Device_Impl {
         let Some(objects) = dispatch_array(&actions) else {
             return E_INVALIDARG;
         };
-        let mut strings: Vec<CString> = Vec::new();
-        let mut keep = |s: CString| {
-            strings.push(s);
-            strings.last().map_or(std::ptr::null(), |s| s.as_ptr())
-        };
-        let mut nodes: Vec<ActionNodeEx> = Vec::new();
-        for object in &objects {
-            let Ok(node) = object.cast::<IActionNode>() else {
-                continue;
-            };
-            let mut field = |f: unsafe fn(&IActionNode, *mut BSTR) -> HRESULT| {
-                let mut b = BSTR::new();
-                // SAFETY: a live object and a valid out pointer.
-                let _ = unsafe { f(&node, &mut b) };
-                keep(utf8(&String::from_utf16_lossy(&b)))
-            };
-            let id = field(IActionNode::get_Id);
-            let label = field(IActionNode::get_Label);
-            let description = field(IActionNode::get_Description);
-            nodes.push(ActionNodeEx {
-                size: size_of::<ActionNodeEx>() as u32,
+        let children = objects
+            .iter()
+            .filter_map(|object| object.cast::<IActionNode>().ok())
+            .map(|node| Action {
                 kind: 2,
-                next: std::ptr::null(),
-                children: std::ptr::null(),
-                id,
-                label,
-                description,
-            });
-        }
-        // Link them once the vector no longer moves.
-        let base = nodes.as_ptr();
-        let count = nodes.len();
-        for (i, node) in nodes.iter_mut().enumerate() {
-            if i + 1 < count {
-                // SAFETY: an element of the same vector.
-                node.next = unsafe { base.add(i + 1) };
-            }
-        }
-        let set = utf8(ACTION_SET);
-        let label = utf8(&lock(&self.0.name));
-        let root = ActionNodeEx {
-            size: size_of::<ActionNodeEx>() as u32,
+                id: text(&node, IActionNode::get_Id),
+                label: text(&node, IActionNode::get_Label),
+                description: Some(text(&node, IActionNode::get_Description)),
+                children: Vec::new(),
+            })
+            .collect();
+        let set = Action {
             kind: 0,
-            next: std::ptr::null(),
-            children: if count > 0 { base } else { std::ptr::null() },
-            id: set.as_ptr(),
-            label: label.as_ptr(),
-            description: std::ptr::null(),
+            id: ACTION_SET.into(),
+            label: lock(&self.0.name).clone(),
+            description: None,
+            children,
         };
-        let ok = lock(&self.0.connection).as_ref().is_some_and(|c| {
-            // SAFETY: a well-formed tree that lives until the call returns.
-            let written = unsafe { c.write_actions((&raw const root).cast()) };
-            written && c.activate_set(ACTION_SET)
-        });
+        let ok = lock(&self.0.connection)
+            .as_ref()
+            .is_some_and(|c| c.publish_actions(&[set]) && c.activate_set(ACTION_SET));
         if !ok {
             return E_FAIL;
         }
@@ -750,18 +699,10 @@ impl ISimpleDevice_Impl for Device_Impl {
         let Some(objects) = dispatch_array(&images) else {
             return E_INVALIDARG;
         };
-        let mut strings: Vec<CString> = Vec::new();
-        let mut data: Vec<Vec<u8>> = Vec::new();
-        let mut entries: Vec<SiImage> = Vec::new();
+        let mut list = Vec::new();
         for object in &objects {
             let Ok(image) = object.cast::<IActionImage>() else {
                 continue;
-            };
-            let text = |f: unsafe fn(&IActionImage, *mut BSTR) -> HRESULT| {
-                let mut b = BSTR::new();
-                // SAFETY: a live object and a valid out pointer.
-                let _ = unsafe { f(&image, &mut b) };
-                utf8(&String::from_utf16_lossy(&b))
             };
             let (mut kind, mut index) = (0, 0);
             // SAFETY: a live object and valid out pointers.
@@ -769,22 +710,18 @@ impl ISimpleDevice_Impl for Device_Impl {
                 let _ = image.get_Type(&mut kind);
                 let _ = image.get_Index(&mut index);
             }
-            let mut union = [0usize; 32 / size_of::<usize>()];
-            let mut keep = |s: CString| {
-                strings.push(s);
-                strings.last().map_or(0, |s| s.as_ptr() as usize)
-            };
-            match kind {
-                1 => {
-                    union[0] = keep(text(IActionImage::get_FilePath));
-                    union[1] = index as u32 as usize;
-                }
+            let index = index as u32;
+            let source = match kind {
+                1 => ImageSource::File {
+                    path: text(&image, IActionImage::get_FilePath),
+                    index,
+                },
                 // The stock library leaves the index of a resource 0.
-                2 => {
-                    union[0] = keep(text(IActionImage::get_FilePath));
-                    union[1] = keep(text(IActionImage::get_ResourceId));
-                    union[2] = keep(text(IActionImage::get_ResourceType));
-                }
+                2 => ImageSource::Resource {
+                    file: text(&image, IActionImage::get_FilePath),
+                    id: text(&image, IActionImage::get_ResourceId),
+                    kind: text(&image, IActionImage::get_ResourceType),
+                },
                 3 => {
                     let mut v = crate::com::Var(VARIANT::default());
                     // SAFETY: a live object and a valid out pointer.
@@ -792,26 +729,18 @@ impl ISimpleDevice_Impl for Device_Impl {
                     let Some(bytes) = bytes_of(&v.0) else {
                         continue;
                     };
-                    union[0] = bytes.as_ptr() as usize;
-                    union[1] = bytes.len();
-                    union[2] = index as u32 as usize;
-                    data.push(bytes);
+                    ImageSource::Data { bytes, index }
                 }
                 _ => continue,
-            }
-            let id = keep(text(IActionImage::get_Id)) as *const c_char;
-            entries.push(SiImage {
-                size: size_of::<SiImage>() as u32,
-                kind,
-                id,
-                union,
+            };
+            list.push(Image {
+                id: text(&image, IActionImage::get_Id),
+                source,
             });
         }
-        let ok = lock(&self.0.connection).as_ref().is_some_and(|c| {
-            // SAFETY: the entries and what they point to live until the
-            // call returns.
-            unsafe { c.write_images(entries.as_ptr().cast(), entries.len() as u32) }
-        });
+        let ok = lock(&self.0.connection)
+            .as_ref()
+            .is_some_and(|c| c.publish_images(&list));
         if ok { HRESULT(0) } else { E_UNEXPECTED }
     }
 }

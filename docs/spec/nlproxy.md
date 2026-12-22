@@ -54,7 +54,17 @@ The reply is `101 Switching Protocols` with `Sec-WebSocket-Protocol: wamp`. It c
 - Client frames are masked, as the WebSocket spec requires.
 - The page closes with status 1001 (going away).
 
-[unknown] Which Origins the stock bridge accepts. Onshape's was accepted; a RustMouse bridge must at least accept it.
+[unknown] Which Origins the stock bridge accepts. Onshape's was accepted.
+
+### 1.3 Preflight (`N`, strings)
+
+The stock bridge also answers CORS and private-network preflights: its strings include `Access-Control-Request-Private-Network`, `Access-Control-Allow-Private-Network`, `Access-Control-Allow-Methods` and `Access-Control-Allow-Headers`. Chromium-based browsers may ask before a public page can reach a loopback address. Firefox did not ask in the trace.
+
+### 1.4 Certificates (`create_cert.dll`, and the certificates on the dev machine)
+
+- Setup makes a CA, "3Dconnexion CA (auto-generated)": RSA 2048, two years, path length 0. It is in the Root stores of both the machine and the user.
+- The CA signs a server certificate for `IP:127.51.68.120, DNS:127.51.68.120`.
+- The bridge has NSS calls and a `Mozilla\Firefox` path (`N`), so it probably adds its CA to Firefox's own certificate database.
 
 ## 2. WAMP v1
 
@@ -103,7 +113,7 @@ The page calls `3dx_rpc:update` with arguments `"3dconnexion:3dcontroller/<n>"` 
 | `focus` | bool | tab gains or loses focus. The bridge answered these late (~1.3 s) under the recorder; 3 were unanswered at close. |
 | `frame` | `{"timingSource":1}` once, then `{"time": <ms>}` | `timingSource` 1 = the page drives the animation loop; `time` once per animation frame while the view moves (`requestAnimationFrame` timestamp) |
 | `commands` | `{"activeSet": id, "tree": {…}}` | command tree the user can bind to buttons |
-| `images` | `[{"id", "type":"image/svg+xml", "data": base64, …}]` | icons for those commands (data elided in the trace) |
+| `images` | `[{"id", "type": 3, "index": 0, "data": base64}]` | icons for those commands, as SVG files (`SiImage` type 3 is "data") |
 
 ### 3.3 Server → page: calls carried in EVENTs
 
@@ -161,3 +171,30 @@ Properties are NavLib properties (the same names as the TDxNavLib C API):
 - In one burst of zero events the server posted 21 notifications whose seq repeated the previous one. This happened while the bridge was slowed by the recorder and has not been seen with any other client.
 
 `UdTrans\3DxNLServerTrans.dll` exists too, but in this session the bridge's traffic went through s80trans. [unknown] What `3DxNLServerTrans` carries.
+
+## 5. RustMouse's bridge
+
+`bins/nlserver` hosts our `tdxnavlib` as a Rust library (`Navigation`, `Client`), as the stock one hosts `TDxNavLib.dll`. Each controller is one navigation instance, and the page is its app. `bins/nlserver/tests/session.rs` runs a whole session over TLS on our siappdll and rmservice, with Onshape's recorded answers.
+
+What each connection does:
+- **Threads.** One thread serves all sockets. Each page also has a thread for its calls, because an instance may wait for the page's answers, and the socket thread brings those.
+- **Reads** wait up to a second. A page that closes ends them at once. The engine reads at a motion's start and end and not per frame, so the round trips do not slow the animation. In the Walk model it also reads `model.floorPlane` during the motion.
+- **Updates** are not waited for.
+
+Deliberate differences from stock:
+- Calls into the page wait for its SUBSCRIBE (§3.1).
+- Only icons that the page sends as data are used. Icon types 1 and 2 name files on this computer, and a web page has no business with those.
+- A page has at most 16 controllers, a message at most 32 MB, and there are at most 128 connections.
+- It exits after 10 minutes without a connection (`--stay`: never).
+
+**Origins.** Any Origin is accepted and echoed. A page gets nothing but the device's motion and buttons, and only while it says that it has the focus and its browser is in front.
+
+**Certificates** (`src/cert.rs`). `nlserver --setup` makes them, keeps them in `%LOCALAPPDATA%\RustMouse\web`, and adds the CA to the current user's Root store; Windows asks first. `--remove` undoes both.
+- The CA is limited to 127.51.68.120 by a critical name constraint.
+- Its private key is never written to disk and is gone once it has signed the one server certificate, so nobody can sign another.
+- They last five years.
+- Nothing is written to Firefox's own database. Firefox takes user-trusted CAs from Windows if `security.enterprise_roots.enabled` is on. [open] Whether that is enough in the owner's Firefox.
+
+Error replies use the stock bridge's URIs (`wamp.error.*`, `com.3dconnexion.wamp.error.unknown_connexion`: `N`, strings). [unknown] Which one stock uses when.
+
+[open] Who starts the bridge. A browser cannot, and nothing may be resident. docs/PLAN.md has rmservice start it when web support is on, which helps only while rmservice runs. This belongs to the installer's phase.

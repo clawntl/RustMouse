@@ -8,5 +8,39 @@ license.workspace = true
 repository.workspace = true
 publish = false
 
+[lib]
+name = "nlserver"
+
+[[bin]]
+name = "nlserver"
+path = "src/main.rs"
+
 [lints]
 workspace = true
+
+[target."cfg(windows)".dependencies]
+base64 = "0.23"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
+rustmouse-navlib = { path = "../../crates/navlib" }
+rustmouse-nl-proto = { path = "../../crates/nl-proto" }
+rustmouse-siapp = { path = "../../crates/siapp" }
+rustmouse-tdxnavlib = { path = "../tdxnavlib" }
+serde_json = "1"
+time = { version = "0.3", default-features = false, features = ["std"] }
+tokio = { version = "1", default-features = false, features = ["rt", "net", "time", "sync", "macros", "io-util"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
+
+[target."cfg(windows)".dev-dependencies]
+rmservice = { path = "../rmservice" }
+rustmouse-capi = { path = "../../crates/capi" }
+rustmouse-dllexports = { path = "../../crates/dllexports" }
+rustmouse-hid = { path = "../../crates/hid" }
+# Its DLL, for tests/session.rs.
+rustmouse-siappdll = { path = "../siappdll" }
+rustmouse-spw-proto = { path = "../../crates/spw-proto" }
+windows-sys = { version = "0.101.0", features = ["Win32_System_LibraryLoader"] }
