@@ -175,10 +175,12 @@ Done on 2026-12-22 but for "Move selected objects" and keys 1–4, with copies o
 
 ## 10. Our add-in
 
-`addins/solidworks` (`RustMouseSW.dll`, Rust). Its arithmetic is checked against the recording, and the built DLL runs in a stand-in for SolidWorks with our siappdll and server (`tests/session.rs`). **It has not been tried in SolidWorks yet.**
+`addins/solidworks` (`RustMouseSW.dll`, Rust). Its arithmetic is checked against the recording, and the built DLL runs in a stand-in for SolidWorks with our siappdll and server (`tests/session.rs`). **It has not worked in SolidWorks yet**: the first try (2026-12-22) failed as described below, and the corrected build has not been tried.
 
 How it is made:
 
+- `ISwAddin` (`{DA306A0D-EAC5-4406-8610-B1DA805D9270}`) derives from `IUnknown`, not `IDispatch`: `ConnectToSW` is the fourth entry of its table (byte 24) and `DisconnectFromSW` the fifth (`swpublished.tlb` 23.0; called so by `sldappu.dll` 35.0.0.5115 at `0x1805308f2`). An add-in with the four `IDispatch` entries in between has `GetTypeInfoCount` called there, which writes into SolidWorks' main object. Our first build did that (2026-12-22): 3Dconnexion's add-in, loaded next, crashed, and SolidWorks kept "Connecting to 3DEXPERIENCE".
+- It logs its start to `%LOCALAPPDATA%\RustMouse\logs\solidworks.log`.
 - It uses SolidWorks' automation interface by the names of its members, with nothing of SolidWorks' type library built in.
 - The device comes over SpaceWare (`siappdll.dll`), not the Magellan messages. z of the translation and rotation are turned to give the numbers of §2.
 - While the stock add-in is loaded in the same SolidWorks, it does nothing.

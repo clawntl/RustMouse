@@ -26,6 +26,7 @@ fn session() {
         .args(["--exact", "session", "--nocapture"])
         .env(INNER, "1")
         .env("APPDATA", &folder)
+        .env("LOCALAPPDATA", &folder)
         .env("ADDIN", built_file(None, "RustMouseSW.dll"))
         .env(
             "SIAPP",
@@ -519,8 +520,19 @@ mod inside {
         let addin = addin();
         let app: IDispatch = Fake(What::App).into();
         let mut ok = VARIANT_BOOL(0);
-        // SAFETY: as SolidWorks calls it.
-        unsafe { addin.ConnectToSW(&app, 7, &mut ok).ok().unwrap() };
+        // By its place in the table, as SolidWorks does, not by our own
+        // declaration: the first method after those of IUnknown.
+        type Connect =
+            unsafe extern "system" fn(*mut c_void, *mut c_void, i32, *mut VARIANT_BOOL) -> HRESULT;
+        // SAFETY: as SolidWorks calls it (sldappu.dll 35.0.0.5115,
+        // `0x1805308f2`); `swpublished.tlb` has the method at byte 24.
+        unsafe {
+            let table = *addin.as_raw().cast::<*const Connect>();
+            let connect = *table.add(24 / size_of::<Connect>());
+            connect(addin.as_raw(), app.as_raw(), 7, &mut ok)
+                .ok()
+                .unwrap();
+        }
         assert!(ok.as_bool());
         // The connection is made a little later.
         until("the add-in connects", || {

@@ -21,6 +21,8 @@ rustmouse-dllexports = { path = "../../crates/dllexports" }
 [dependencies]
 rustmouse-options = { path = "../../crates/options" }
 rustmouse-siapp = { path = "../../crates/siapp" }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
 
 [target."cfg(windows)".dependencies]
 windows = { version = "0.101.0", features = [

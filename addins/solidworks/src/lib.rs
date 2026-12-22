@@ -17,6 +17,8 @@ pub mod addin;
 #[doc(hidden)]
 pub mod com;
 #[cfg(windows)]
+mod log;
+#[cfg(windows)]
 mod marker;
 #[cfg(windows)]
 mod model;

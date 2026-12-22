@@ -7,13 +7,10 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 
 use windows::Win32::Foundation::{
-    CLASS_E_CLASSNOTAVAILABLE, CLASS_E_NOAGGREGATION, E_NOTIMPL, E_POINTER, E_UNEXPECTED, S_FALSE,
+    CLASS_E_CLASSNOTAVAILABLE, CLASS_E_NOAGGREGATION, E_POINTER, E_UNEXPECTED, S_FALSE,
     VARIANT_BOOL,
 };
-use windows::Win32::System::Com::{
-    DISPATCH_FLAGS, DISPPARAMS, EXCEPINFO, IClassFactory, IClassFactory_Impl, IDispatch,
-    IDispatch_Impl, ITypeInfo,
-};
+use windows::Win32::System::Com::{IClassFactory, IClassFactory_Impl, IDispatch};
 use windows::Win32::System::LibraryLoader::{
     GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
     GetModuleFileNameW, GetModuleHandleExW,
@@ -23,7 +20,6 @@ use windows::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, REG_DWORD, REG_SZ, RegCloseKey,
     RegCreateKeyW, RegDeleteKeyW, RegDeleteTreeW, RegOpenKeyExW, RegQueryInfoKeyW, RegSetValueExW,
 };
-use windows::Win32::System::Variant::VARIANT;
 use windows::core::{
     BOOL, GUID, HRESULT, HSTRING, IUnknown, Interface, PCWSTR, Ref, Result, implement, interface,
 };
@@ -33,9 +29,12 @@ use crate::object::Object;
 /// Our own class: never the stock add-in's, which may still be installed.
 pub const CLSID: GUID = GUID::from_u128(0x1B514D2C_5C78_4873_A30B_3D05EB48E1E3);
 
-/// `ISwAddin` of SolidWorks' `swpublished.tlb`, a dual interface.
+/// `ISwAddin` of SolidWorks' `swpublished.tlb` (version 23.0). Although
+/// `ConnectToSW` is given an `IDispatch`, the interface itself is not one: its
+/// first method comes right after those of `IUnknown` (`oVft` 24 of 40 bytes).
+/// SolidWorks calls it there, so anything else in that place is called instead.
 #[interface("DA306A0D-EAC5-4406-8610-B1DA805D9270")]
-pub unsafe trait ISwAddin: IDispatch {
+pub unsafe trait ISwAddin: IUnknown {
     /// SolidWorks has started, or the user has switched the add-in on.
     pub fn ConnectToSW(&self, sw: Ref<IDispatch>, cookie: i32, ok: *mut VARIANT_BOOL) -> HRESULT;
     /// It ends, or the user has switched it off.
@@ -43,7 +42,14 @@ pub unsafe trait ISwAddin: IDispatch {
 }
 
 fn guard(f: impl FnOnce() -> HRESULT) -> HRESULT {
-    catch_unwind(AssertUnwindSafe(f)).unwrap_or(E_UNEXPECTED)
+    catch_unwind(AssertUnwindSafe(f)).unwrap_or_else(|panic| {
+        let text = panic
+            .downcast_ref::<String>()
+            .map(String::as_str)
+            .or_else(|| panic.downcast_ref::<&str>().copied());
+        tracing::error!(text, "panic");
+        E_UNEXPECTED
+    })
 }
 
 fn answer(out: *mut VARIANT_BOOL, value: bool) -> HRESULT {
@@ -61,10 +67,21 @@ struct Class;
 impl ISwAddin_Impl for Class_Impl {
     unsafe fn ConnectToSW(&self, sw: Ref<IDispatch>, _: i32, ok: *mut VARIANT_BOOL) -> HRESULT {
         guard(|| {
+            crate::log::start();
             let started = match sw.as_ref() {
-                Some(sw) => crate::addin::start(Object(sw.clone())),
-                None => false,
+                Some(sw) => {
+                    tracing::info!("SolidWorks starts the add-in");
+                    let app = Object(sw.clone());
+                    let version = app.text("RevisionNumber");
+                    tracing::info!(?version, "SolidWorks answers");
+                    crate::addin::start(app)
+                }
+                None => {
+                    tracing::error!("SolidWorks passed no object");
+                    false
+                }
             };
+            tracing::info!(started, "start ends");
             answer(ok, started)
         })
     }
@@ -72,41 +89,9 @@ impl ISwAddin_Impl for Class_Impl {
     unsafe fn DisconnectFromSW(&self, ok: *mut VARIANT_BOOL) -> HRESULT {
         guard(|| {
             crate::addin::stop();
+            tracing::info!("SolidWorks stops the add-in");
             answer(ok, true)
         })
-    }
-}
-
-/// SolidWorks uses the interface itself.
-impl IDispatch_Impl for Class_Impl {
-    fn GetTypeInfoCount(&self) -> Result<u32> {
-        Ok(0)
-    }
-    fn GetTypeInfo(&self, _: u32, _: u32) -> Result<ITypeInfo> {
-        Err(E_NOTIMPL.into())
-    }
-    fn GetIDsOfNames(
-        &self,
-        _: *const GUID,
-        _: *const PCWSTR,
-        _: u32,
-        _: u32,
-        _: *mut i32,
-    ) -> Result<()> {
-        Err(E_NOTIMPL.into())
-    }
-    fn Invoke(
-        &self,
-        _: i32,
-        _: *const GUID,
-        _: u32,
-        _: DISPATCH_FLAGS,
-        _: *const DISPPARAMS,
-        _: *mut VARIANT,
-        _: *mut EXCEPINFO,
-        _: *mut u32,
-    ) -> Result<()> {
-        Err(E_NOTIMPL.into())
     }
 }
 

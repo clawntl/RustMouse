@@ -97,12 +97,14 @@ pub fn start(app: Object) -> bool {
 pub fn start_with(app: Object, settings: Option<PathBuf>) -> bool {
     stop();
     let Some(window) = create_window() else {
+        tracing::error!(error = %windows::core::Error::from_thread(), "no window");
         return false;
     };
     let addin = Rc::new(Addin {
         window,
         connection: RefCell::new(None),
         tried: Cell::new(None),
+        idle: Cell::new(None),
         events: RefCell::default(),
         commands: RefCell::default(),
         state: RefCell::new(State::new(app.clone(), File::new(settings))),
@@ -128,6 +130,8 @@ struct Addin {
     app: Object,
     connection: RefCell<Option<Connection>>,
     tried: Cell<Option<Instant>>,
+    /// Whether it had no connection when that was last logged.
+    idle: Cell<Option<bool>>,
     events: RefCell<VecDeque<Event>>,
     /// Commands for SolidWorks, which are run when nothing else is.
     commands: RefCell<VecDeque<String>>,
@@ -255,9 +259,16 @@ impl Addin {
             let stock = self.app.object("GetAddInObject", vec![STOCK.into()]);
             let connected = self.connection.borrow().is_some();
             if stock.is_some() {
+                if self.idle.replace(Some(true)) != Some(true) {
+                    tracing::info!("idle: 3Dconnexion's add-in is loaded");
+                }
                 self.connection.take();
             } else if !connected {
                 let new = Connection::open(NAME, self.window.0 as usize, HINTS);
+                let failed = new.is_none();
+                if self.idle.replace(Some(failed)) != Some(failed) {
+                    tracing::info!(connected = !failed, "connection to the server");
+                }
                 self.connection.replace(new);
             }
         }

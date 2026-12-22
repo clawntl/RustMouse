@@ -2951,6 +2951,8 @@ dependencies = [
  "rustmouse-siapp",
  "rustmouse-siappdll",
  "rustmouse-spw-proto",
+ "tracing",
+ "tracing-subscriber",
  "windows 0.101.0",
  "windows-core 0.101.0",
 ]
