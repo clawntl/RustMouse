@@ -11,9 +11,12 @@
 //! `--settings <file>` works on another file, `--device <model>` shows another
 //! device than the connected one, and `--look <light|dark>` is for this once.
 //! In debug builds, `--releases <address>` looks for updates at a server of
-//! one's own instead of GitHub, and `--picture <file.bmp> <page> [bank|speed] [key] [item]
-//! [x,y]...` draws a page into a picture and exits; `item` opens the key's
-//! menu, and the points are clicked.
+//! one's own instead of GitHub.
+//!
+//! `--screenshot <file.png>` draws the window into a picture and exits
+//! ([`tidy_app::Shot`]), after any `--click <x>,<y>`. `--page <page>
+//! [bank|speed] [key] [item]`, as the last option, opens that page; `item`
+//! opens the key's menu.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -32,11 +35,11 @@ mod windows;
 
 #[cfg(windows)]
 fn main() -> eframe::Result {
-    const TITLE: &str = "RustMouse Settings";
-
-    let mut args = std::env::args().skip(1);
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let shot = tidy_app::Shot::from_args(&mut args);
+    let mut args = args.into_iter();
     let mut path = rmservice::settings::path();
-    let mut picture = None;
+    let mut page = Vec::new();
     let mut device = None;
     let mut look = None;
     let mut releases = None;
@@ -52,50 +55,31 @@ fn main() -> eframe::Result {
                 }
             }
             "--releases" if cfg!(debug_assertions) => releases = args.next(),
-            "--picture" if cfg!(debug_assertions) => picture = Some(args.by_ref().collect()),
+            "--page" => page = args.by_ref().collect(),
             _ => eprintln!("rustmouse-settings: unknown option {arg}"),
         }
     }
-    if picture.is_none() && windows::show_open(TITLE) {
-        return Ok(());
-    }
-    let viewport = eframe::egui::ViewportBuilder::default()
-        .with_title(TITLE)
-        .with_inner_size([1200.0, 860.0])
-        .with_min_inner_size([1080.0, 700.0]);
-    let viewport = if picture.is_some() {
-        // Not over the user's work.
-        viewport
-            .with_position([-20000.0, -20000.0])
-            .with_active(false)
-            .with_taskbar(false)
-    } else {
-        viewport
-    };
-    let options = eframe::NativeOptions {
-        viewport,
-        ..Default::default()
-    };
-    let live = picture.is_none();
+    let live = shot.is_none();
     let restart = app::Restart::default();
     let left = restart.clone();
-    let result = eframe::run_native(
-        "rustmouse-settings",
-        options,
-        Box::new(move |cc| {
-            let window = app::Window::new(&cc.egui_ctx, path, picture);
+    let result = tidy_app::Start::new("RustMouse Settings", "rustmouse-settings")
+        .size([1200.0, 860.0], [1080.0, 700.0])
+        .running("RustMouse.Running")
+        .one_window()
+        .shot(shot)
+        .run(move |cc| {
+            let window = app::Window::new(&cc.egui_ctx, path, page);
             let window = match device {
                 Some(d) => window.with_devices(vec![&d.name]),
                 None => window.with_devices(windows::devices()),
             };
             let window = window.with_look(look);
             let window = window.with_releases_at(&cc.egui_ctx, releases);
-            Ok(Box::new(match live {
+            Box::new(match live {
                 true => window.live(&cc.egui_ctx, left, device.is_none()),
                 false => window,
-            }))
-        }),
-    );
+            })
+        });
     // Only now, or the new one would find this window and stop.
     if let Some(updates) = restart.take()
         && let Err(e) = updates.restart()

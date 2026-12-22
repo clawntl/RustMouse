@@ -1087,7 +1087,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -2668,6 +2668,7 @@ dependencies = [
  "rustmouse-spw-proto",
  "serde",
  "serde_json",
+ "tidy-store",
  "tracing",
  "tracing-subscriber",
  "windows-sys 0.101.0",
@@ -2723,7 +2724,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -2781,7 +2782,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -2972,6 +2973,8 @@ dependencies = [
  "rustmouse-radial",
  "serde",
  "serde_json",
+ "tidy-app",
+ "tidy-store",
  "tidy-ui",
  "tidy-update-ui",
  "windows-sys 0.101.0",
@@ -3367,7 +3370,7 @@ dependencies = [
  "getrandom 0.4.4",
  "once_cell",
  "rustix 1.1.7",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -3420,9 +3423,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "tidy-app"
+version = "0.1.0"
+source = "git+https://github.com/clawntl/tidy-kit#7fdabe34fb99a22abb9aa7dd047ab078e70d79d5"
+dependencies = [
+ "eframe",
+ "png",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "tidy-store"
+version = "0.1.0"
+source = "git+https://github.com/clawntl/tidy-kit#7fdabe34fb99a22abb9aa7dd047ab078e70d79d5"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "tidy-theme"
 version = "0.1.0"
-source = "git+https://github.com/clawntl/tidy-kit#656f45ca92583ae6671f9772979d51ebc140bdc6"
+source = "git+https://github.com/clawntl/tidy-kit#7fdabe34fb99a22abb9aa7dd047ab078e70d79d5"
 dependencies = [
  "egui",
 ]
@@ -3430,7 +3452,7 @@ dependencies = [
 [[package]]
 name = "tidy-ui"
 version = "0.1.0"
-source = "git+https://github.com/clawntl/tidy-kit#656f45ca92583ae6671f9772979d51ebc140bdc6"
+source = "git+https://github.com/clawntl/tidy-kit#7fdabe34fb99a22abb9aa7dd047ab078e70d79d5"
 dependencies = [
  "egui",
  "tidy-theme",
@@ -3439,7 +3461,7 @@ dependencies = [
 [[package]]
 name = "tidy-update"
 version = "0.1.0"
-source = "git+https://github.com/clawntl/tidy-kit#656f45ca92583ae6671f9772979d51ebc140bdc6"
+source = "git+https://github.com/clawntl/tidy-kit#7fdabe34fb99a22abb9aa7dd047ab078e70d79d5"
 dependencies = [
  "flate2",
  "semver",
@@ -3454,7 +3476,7 @@ dependencies = [
 [[package]]
 name = "tidy-update-ui"
 version = "0.1.0"
-source = "git+https://github.com/clawntl/tidy-kit#656f45ca92583ae6671f9772979d51ebc140bdc6"
+source = "git+https://github.com/clawntl/tidy-kit#7fdabe34fb99a22abb9aa7dd047ab078e70d79d5"
 dependencies = [
  "tidy-ui",
  "tidy-update",
@@ -4734,7 +4756,7 @@ dependencies = [
  "memchr",
  "nix",
  "typed-path",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "zeroize",
  "zopfli",
 ]

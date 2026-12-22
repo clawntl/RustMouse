@@ -1,4 +1,4 @@
-//! What the window needs from Windows: its other instance, the programs that
+//! What the window needs from Windows: the programs that
 //! run, a file dialog, and the light of the device.
 //!
 //! This is a Windows-API boundary module, so `unsafe` is allowed here; every
@@ -22,33 +22,13 @@ use windows_sys::Win32::UI::Controls::Dialogs::{
 };
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, FindWindowW, GW_OWNER, GWL_EXSTYLE, GetWindow, GetWindowLongW,
-    GetWindowTextLengthW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, SW_RESTORE,
-    SetForegroundWindow, ShowWindow, WS_EX_TOOLWINDOW,
+    EnumWindows, GW_OWNER, GWL_EXSTYLE, GetWindow, GetWindowLongW, GetWindowTextLengthW,
+    GetWindowThreadProcessId, IsWindowVisible, WS_EX_TOOLWINDOW,
 };
 use windows_sys::core::BOOL;
 
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
-}
-
-/// Brings an open window with this title to the front. `false` if there is
-/// none.
-pub fn show_open(title: &str) -> bool {
-    let title = wide(title);
-    // SAFETY: `title` ends with a zero; the other calls take any window
-    // handle, also of a window closed meanwhile.
-    unsafe {
-        let window = FindWindowW(std::ptr::null(), title.as_ptr());
-        if window.is_null() {
-            return false;
-        }
-        if IsIconic(window) != 0 {
-            ShowWindow(window, SW_RESTORE);
-        }
-        SetForegroundWindow(window);
-    }
-    true
 }
 
 /// The programs that have a window in the taskbar, by name.

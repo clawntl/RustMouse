@@ -9,6 +9,7 @@ use rmservice::commands::{self, Command};
 use rmservice::profile::{self, PROFILES, Profile};
 use rmservice::settings::{self, Does, Light, Look, Program, SPEED, Settings, Speed, key_name};
 use rustmouse_hid::VirtualKey;
+use tidy_store::Store;
 use tidy_ui::{Button, Choice, Glyph, Icon, Row, Status};
 use tidy_update_ui::{Asked, Options, Updates, update};
 
@@ -53,11 +54,11 @@ struct Adding {
 pub type Restart = Rc<RefCell<Option<Updates>>>;
 
 pub struct Window {
-    path: Option<PathBuf>,
-    settings: Settings,
-    /// What the file has.
-    saved: Settings,
+    store: Store<Settings>,
+    /// What went wrong other than with the settings file.
     error: Option<String>,
+    /// Shown instead of the look in the settings, which was the second one.
+    look: Option<(Look, Look)>,
     page: Page,
     tab: Tab,
     bank: String,
@@ -78,12 +79,6 @@ pub struct Window {
     connected: Vec<&'static str>,
     watched: Option<std::sync::mpsc::Receiver<Vec<&'static str>>>,
     had_focus: bool,
-    /// The file is there, but not as this program writes it.
-    unreadable: bool,
-    /// Draw a page to this file and exit: frames so far, and the file.
-    file: Option<(u32, String)>,
-    /// Clicked before that, one after the other.
-    clicks: Vec<egui::Pos2>,
 }
 
 impl Window {
@@ -131,20 +126,16 @@ impl Window {
 
     /// In this look, instead of the one in the settings.
     pub fn with_look(mut self, look: Option<Look>) -> Self {
-        if let Some(look) = look {
-            self.settings.look = look;
-            self.saved.look = look;
-        }
+        self.look = look.map(|look| (look, self.store.value.look));
         self
     }
 
-    pub fn new(ctx: &egui::Context, path: Option<PathBuf>, picture: Option<Vec<String>>) -> Self {
+    pub fn new(ctx: &egui::Context, path: Option<PathBuf>, page: Vec<String>) -> Self {
         tidy_ui::theme::install(ctx);
         let mut window = Self {
-            path,
-            settings: Settings::default(),
-            saved: Settings::default(),
+            store: Store::open(path),
             error: None,
+            look: None,
             page: Page::General,
             tab: Tab::Buttons,
             bank: String::new(),
@@ -162,90 +153,40 @@ impl Window {
             connected: Vec::new(),
             watched: None,
             had_focus: false,
-            unreadable: false,
-            file: None,
-            clicks: Vec::new(),
         };
-        window.load();
-        if let Some(args) = picture {
-            let mut args = args.into_iter();
-            window.file = args.next().map(|file| (0, file));
-            match args.next().as_deref() {
-                None | Some("general") => {}
-                Some("other") => window.open(Page::App(String::new())),
-                Some("settings") => window.open(Page::Settings),
-                Some("updates") => {
-                    window.open(Page::Settings);
-                    window.section = Section::Updates;
-                }
-                Some("add") => window.start_adding(),
-                Some(app) => window.open(Page::App(app.into())),
+        // Which page to show, for pictures: see `main.rs`.
+        let mut args = page.into_iter();
+        match args.next().as_deref() {
+            None | Some("general") => {}
+            Some("other") => window.open(Page::App(String::new())),
+            Some("settings") => window.open(Page::Settings),
+            Some("updates") => {
+                window.open(Page::Settings);
+                window.section = Section::Updates;
             }
-            if let Some(bank) = args.next() {
-                if bank == "speed" {
-                    window.tab = Tab::Speed;
-                } else {
-                    window.bank = bank;
-                }
+            Some("add") => window.start_adding(),
+            Some(app) => window.open(Page::App(app.into())),
+        }
+        if let Some(bank) = args.next() {
+            if bank == "speed" {
+                window.tab = Tab::Speed;
+            } else {
+                window.bank = bank;
             }
-            if let Some(key) = args.next() {
-                let named = |k: &VirtualKey| key_name(*k) == key;
-                window.key = VirtualKey::ALL
-                    .into_iter()
-                    .find(named)
-                    .unwrap_or(window.key);
-            }
-            if let Some(item) = args.next().filter(|i| !i.is_empty()) {
-                window.editor.open_menu(item.parse().ok());
-            }
-            for at in args {
-                let (x, y) = at.split_once(',').unwrap_or_default();
-                if let (Ok(x), Ok(y)) = (x.parse(), y.parse()) {
-                    window.clicks.push(egui::pos2(x, y));
-                }
-            }
+        }
+        if let Some(key) = args.next() {
+            let named = |k: &VirtualKey| key_name(*k) == key;
+            let key = VirtualKey::ALL.into_iter().find(named);
+            window.key = key.unwrap_or(window.key);
+        }
+        if let Some(item) = args.next().filter(|i| !i.is_empty()) {
+            window.editor.open_menu(item.parse().ok());
         }
         window
     }
 
-    fn load(&mut self) {
-        let Some(path) = &self.path else {
-            self.error = Some("There is no folder for the settings.".into());
-            return;
-        };
-        match Settings::load(path) {
-            Ok(s) => {
-                self.settings = s.clone();
-                self.saved = s;
-                self.error = None;
-                self.unreadable = false;
-            }
-            Err(e) => {
-                // Not overwritten until the user changes something, and kept
-                // then.
-                self.unreadable = true;
-                self.error = Some(format!("The settings file cannot be read: {e}"));
-            }
-        }
-    }
-
-    fn save(&mut self) {
-        let Some(path) = &self.path else { return };
-        if std::mem::take(&mut self.unreadable)
-            && let Err(e) = std::fs::rename(path, path.with_extension("json.old"))
-        {
-            eprintln!("{e}");
-        }
-        // Also after a failure: once is enough, until the next change.
-        self.saved = self.settings.clone();
-        self.error = self
-            .settings
-            .save(path)
-            .err()
-            .map(|e| format!("The settings cannot be saved: {e}"));
-    }
-
     fn open(&mut self, page: Page) {
+        self.error = None;
         self.bank = String::new();
         self.commands = Vec::new();
         self.key = VirtualKey::Menu;
@@ -261,7 +202,7 @@ impl Window {
     fn sidebar(&mut self, ui: &mut Ui) {
         let mut open = None;
         let mut names: Vec<&str> = PROFILES.iter().map(|p| p.title).collect();
-        let added = self.settings.apps.keys().map(String::as_str);
+        let added = self.store.value.apps.keys().map(String::as_str);
         names.extend(added.filter(|n| !n.is_empty() && profile_named(n).is_none()));
         // What is below the list stays in sight.
         let height = ui.available_height() - 100.0;
@@ -284,11 +225,11 @@ impl Window {
                     let grid = Glyph::Grid.into();
                     entry(ui, Page::General, "All applications", grid);
                     for name in names {
-                        let program = self.settings.apps.get(name);
+                        let program = self.store.value.apps.get(name);
                         let program = program.and_then(|a| a.program.as_ref());
                         let path = program.map(|p| p.path.as_path());
                         let icon = self.pictures.app(ui.ctx(), name, path);
-                        let title = title_of(&self.settings, name);
+                        let title = title_of(&self.store.value, name);
                         entry(ui, Page::App(name.into()), &title, icon);
                     }
                     let icon = self.pictures.app(ui.ctx(), "", None);
@@ -306,7 +247,7 @@ impl Window {
                     icon: Some(Glyph::Gear.into()),
                     selected: self.page == Page::Settings,
                     // There is something new.
-                    changed: self.updates.available(&options(&self.settings)),
+                    changed: self.updates.available(&options(&self.store.value)),
                     ..Row::default()
                 };
                 if tidy_ui::list_row(ui, row).clicked() && self.page != Page::Settings {
@@ -332,7 +273,7 @@ impl Window {
                 }
             },
             |ui| {
-                match &self.error {
+                match self.error.as_deref().or(self.store.error()) {
                     Some(e) => tidy_ui::status(ui, Status::Error, e),
                     None => tidy_ui::status(ui, Status::Plain, "Changes are saved automatically"),
                 };
@@ -352,7 +293,7 @@ impl Window {
         let Some(adding) = &mut self.adding else {
             return;
         };
-        let (pictures, settings) = (&mut self.pictures, &self.settings);
+        let (pictures, settings) = (&mut self.pictures, &self.store.value);
         let mut open = true;
         let mut cancel = false;
         let chosen = tidy_ui::dialog(ui, "Add application", 420.0, &mut open, |ui| {
@@ -410,7 +351,12 @@ impl Window {
         {
             // One with a profile has a page already.
             if profile_named(&name).is_none() {
-                self.settings.apps.entry(name.clone()).or_default().program = Some(program);
+                self.store
+                    .value
+                    .apps
+                    .entry(name.clone())
+                    .or_default()
+                    .program = Some(program);
             }
             self.open(Page::App(name));
         }
@@ -422,9 +368,9 @@ impl Window {
         let sections = [(Section::General, "General"), (Section::Updates, "Updates")];
         tidy_ui::tabs(ui, &mut self.section, &sections);
         if self.section == Section::Updates {
-            let mut options = options(&self.settings);
+            let mut options = options(&self.store.value);
             let asked = self.updates.page(ui, &mut options);
-            self.settings.updates = settings::Updates {
+            self.store.value.updates = settings::Updates {
                 preview: options.preview,
                 automatic: options.automatic,
             };
@@ -448,7 +394,7 @@ impl Window {
                     (Look::Light, "Light"),
                     (Look::Dark, "Dark"),
                 ];
-                tidy_ui::segments(ui, &mut self.settings.look, &looks);
+                tidy_ui::segments(ui, &mut self.store.value.look, &looks);
             });
         });
         tidy_ui::card(ui, Some("Device"), |ui| {
@@ -459,7 +405,7 @@ impl Window {
                     (Light::On, "On"),
                     (Light::Off, "Off"),
                 ];
-                let light = &mut self.settings.light;
+                let light = &mut self.store.value.light;
                 // The server does the same if it runs.
                 if tidy_ui::segments(ui, light, &lights) && self.live {
                     windows::light(*light != Light::Off);
@@ -503,7 +449,7 @@ impl Window {
         let Self {
             picture,
             device,
-            settings,
+            store,
             ..
         } = self;
         tidy_ui::beside(
@@ -512,19 +458,20 @@ impl Window {
             |ui, free| {
                 picture.show(ui, free, device, None, |_| Default::default());
             },
-            |ui| speeds(ui, &mut settings.speed, None),
+            |ui| speeds(ui, &mut store.value.speed, None),
         );
     }
 
     fn application(&mut self, ui: &mut Ui, app: &str) {
         let profile = profile_named(app);
         let changed = self
-            .settings
+            .store
+            .value
             .apps
             .get(app)
             .is_some_and(|a| *a != Default::default());
         let own = profile.is_none() && !app.is_empty();
-        let title = title_of(&self.settings, app);
+        let title = title_of(&self.store.value, app);
         let hint = match app {
             "" => {
                 "For every application that is not in the list and does not support the device itself."
@@ -538,7 +485,7 @@ impl Window {
             tidy_ui::button_enabled(ui, changed || own, reset, Button::Normal).clicked()
         });
         if reset {
-            self.settings.apps.remove(app);
+            self.store.value.apps.remove(app);
             self.editor = Editor::default();
             if own {
                 self.open(Page::General);
@@ -572,8 +519,8 @@ impl Window {
     }
 
     fn speed(&mut self, ui: &mut Ui, app: &str) {
-        let general = self.settings.speed;
-        let own = self.settings.apps.get(app).and_then(|a| a.speed);
+        let general = self.store.value.speed;
+        let own = self.store.value.apps.get(app).and_then(|a| a.speed);
         let mut same = own.is_none();
         let mut shown = own.unwrap_or(general);
         let (picture, device) = (&mut self.picture, self.device);
@@ -587,7 +534,7 @@ impl Window {
         );
         let new = (!same).then_some(shown);
         if own != new {
-            self.settings.apps.entry(app.into()).or_default().speed = new;
+            self.store.value.apps.entry(app.into()).or_default().speed = new;
         }
     }
 
@@ -666,7 +613,7 @@ impl Window {
 
     /// What the user set.
     fn own(&self, app: &str, key: VirtualKey) -> Option<&Does> {
-        let a = self.settings.apps.get(app)?;
+        let a = self.store.value.apps.get(app)?;
         a.buttons.get(&self.bank)?.get(&key_name(key))
     }
 
@@ -675,7 +622,7 @@ impl Window {
         // The server's order: this bank, then the bank "", the user before
         // the profile in each.
         let any = || {
-            let a = self.settings.apps.get(app)?;
+            let a = self.store.value.apps.get(app)?;
             a.buttons.get("")?.get(&key_name(key)).cloned()
         };
         let built_in = |bank: &str| profile?.in_bank(bank, key).map(Does::from);
@@ -687,7 +634,7 @@ impl Window {
                 } else if app.is_empty() {
                     general()
                 } else {
-                    let rest = self.settings.apps.get("");
+                    let rest = self.store.value.apps.get("");
                     let rest = rest.and_then(|a| a.buttons.get("")?.get(&key_name(key)).cloned());
                     rest.or_else(general)
                 }
@@ -703,7 +650,7 @@ impl Window {
     }
 
     fn set(&mut self, app: &str, key: VirtualKey, does: Option<Does>) {
-        let a = self.settings.apps.entry(app.into()).or_default();
+        let a = self.store.value.apps.entry(app.into()).or_default();
         let keys = a.buttons.entry(self.bank.clone()).or_default();
         match does {
             Some(does) => keys.insert(key_name(key), does),
@@ -712,7 +659,7 @@ impl Window {
         a.buttons.retain(|_, keys| !keys.is_empty());
         // An application the user added stays in the list.
         if *a == Default::default() && (app.is_empty() || profile_named(app).is_some()) {
-            self.settings.apps.remove(app);
+            self.store.value.apps.remove(app);
         }
     }
 
@@ -732,25 +679,6 @@ impl Window {
             Some(Does::Settings) => "RustMouse settings".into(),
         }
     }
-
-    /// Saves the picture once the page has settled.
-    fn take_picture(&mut self, ctx: &egui::Context) {
-        let Some((frames, file)) = &mut self.file else {
-            return;
-        };
-        *frames += 1;
-        if *frames == 12 + 8 * self.clicks.len() as u32 {
-            let (file, window) = (file.clone(), ctx.clone());
-            let done = egui::ScreenshotCallback::new(move |image| {
-                if let Err(e) = std::fs::write(&file, crate::preview::bitmap(&image)) {
-                    eprintln!("{e}");
-                }
-                window.send_viewport_cmd(egui::ViewportCommand::Close);
-            });
-            ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(done));
-        }
-        ctx.request_repaint();
-    }
 }
 
 impl eframe::App for Window {
@@ -758,33 +686,17 @@ impl eframe::App for Window {
         self.frame(ui);
     }
 
-    fn raw_input_hook(&mut self, _: &egui::Context, input: &mut egui::RawInput) {
-        let Some((frames, _)) = self.file else { return };
-        if let Some(&pos) = self.clicks.get(frames as usize / 8) {
-            input.events.push(egui::Event::PointerMoved(pos));
-            if let pressed @ (4 | 5) = frames % 8 {
-                input.events.push(egui::Event::PointerButton {
-                    pos,
-                    button: egui::PointerButton::Primary,
-                    pressed: pressed == 4,
-                    modifiers: Default::default(),
-                });
-            }
-        }
-    }
-
     fn on_exit(&mut self, _: Option<&eframe::glow::Context>) {
-        if self.settings != self.saved {
-            self.save();
-        }
+        self.store.save_changes();
     }
 }
 
 impl Window {
     fn frame(&mut self, ui: &mut Ui) {
         let ctx = &ui.ctx().clone();
-        self.take_picture(ctx);
-        let look = match self.settings.look {
+        let set = self.store.value.look;
+        let shown = self.look.filter(|(_, was)| *was == set);
+        let look = match shown.map_or(set, |(look, _)| look) {
             Look::System => egui::ThemePreference::System,
             Look::Light => egui::ThemePreference::Light,
             Look::Dark => egui::ThemePreference::Dark,
@@ -794,11 +706,11 @@ impl Window {
         }
         // Another window may have changed the file meanwhile.
         let focus = ctx.input(|i| i.focused);
-        if focus && !std::mem::replace(&mut self.had_focus, focus) && self.settings == self.saved {
-            self.load();
+        if focus && !std::mem::replace(&mut self.had_focus, focus) && !self.store.changed() {
+            self.store.reload();
         }
         self.had_focus = focus;
-        let mut options = options(&self.settings);
+        let mut options = options(&self.store.value);
         options.automatic &= self.live;
         self.updates.poll(ctx, &options);
         let news = self.watched.as_ref().and_then(|w| w.try_iter().last());
@@ -814,8 +726,8 @@ impl Window {
         });
         self.add_dialog(ui);
         // Not for every step of a slider.
-        if self.settings != self.saved && !ctx.input(|i| i.pointer.any_down()) {
-            self.save();
+        if !ctx.input(|i| i.pointer.any_down()) {
+            self.store.save_changes();
         }
     }
 }
@@ -1080,7 +992,7 @@ mod tests {
                     move |ui, w: &mut Option<Window>| match w {
                         Some(w) => w.frame(ui),
                         // The fonts come with the next frame.
-                        None => *w = Some(Window::new(ui.ctx(), Some(path.clone()), None)),
+                        None => *w = Some(Window::new(ui.ctx(), Some(path.clone()), Vec::new())),
                     },
                     None,
                 );
@@ -1270,7 +1182,7 @@ mod tests {
         std::fs::create_dir_all(&t.folder).unwrap();
         let path = t.folder.join("settings.json");
         std::fs::write(&path, "mine").unwrap();
-        t.window.state_mut().as_mut().unwrap().load();
+        t.window.state_mut().as_mut().unwrap().store.reload();
         t.window.run();
         assert_eq!(std::fs::read(&path).unwrap(), b"mine");
         t.click("One direction at a time");

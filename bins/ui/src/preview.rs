@@ -84,26 +84,3 @@ impl Preview {
         }
     }
 }
-
-/// A 24-bit bitmap file.
-pub fn bitmap(image: &ColorImage) -> Vec<u8> {
-    let [width, height] = image.resolution();
-    let row = (width * 3).next_multiple_of(4);
-    let mut out = b"BM".to_vec();
-    let size = (54 + row * height) as u32;
-    let header = [size, 0, 54, 40, width as u32, height as u32];
-    for v in header
-        .into_iter()
-        .chain([1 | 24 << 16, 0, 0, 2835, 2835, 0, 0])
-    {
-        out.extend(v.to_le_bytes());
-    }
-    for line in image.pixels().chunks(width).rev() {
-        let start = out.len();
-        for p in line {
-            out.extend([p.b(), p.g(), p.r()]);
-        }
-        out.resize(start + row, 0);
-    }
-    out
-}

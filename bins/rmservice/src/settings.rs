@@ -276,28 +276,19 @@ pub fn app_name(exe: &str, app: &str) -> String {
 
 /// `%APPDATA%\RustMouse\settings.json`.
 pub fn path() -> Option<PathBuf> {
-    let base = PathBuf::from(std::env::var_os("APPDATA")?);
-    Some(base.join("RustMouse").join("settings.json"))
+    let folder = tidy_store::Folders::new("RustMouse").settings()?;
+    Some(folder.join("settings.json"))
 }
 
 impl Settings {
     /// Reads the file. There is none before the first change.
     pub fn load(path: &Path) -> io::Result<Self> {
-        match std::fs::read(path) {
-            Ok(text) => Ok(serde_json::from_slice(&text)?),
-            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Self::default()),
-            Err(e) => Err(e),
-        }
+        tidy_store::read(path)
     }
 
     /// Writes the file. The server never sees half of it.
     pub fn save(&self, path: &Path) -> io::Result<()> {
-        if let Some(folder) = path.parent() {
-            std::fs::create_dir_all(folder)?;
-        }
-        let new = path.with_extension("json.new");
-        std::fs::write(&new, serde_json::to_vec_pretty(self)?)?;
-        std::fs::rename(&new, path)
+        tidy_store::write(path, self)
     }
 }
 
