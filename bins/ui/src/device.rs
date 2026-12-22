@@ -705,9 +705,15 @@ impl Picture {
         let area = ui.max_rect().shrink(EDGE);
         let free = free.shrink(EDGE);
         let size = device.bounds.size();
-        // As large as fits, with the part without keys behind the card.
+        // As large as fits. If a key can be chosen, the part without keys may
+        // be behind the card, so that the keys are larger.
+        let clear = if selected.is_some() {
+            device.used
+        } else {
+            size.y
+        };
         let scale = (area.height() / size.y)
-            .min(free.height() / device.used)
+            .min(free.height() / clear)
             .min(area.width() / size.x)
             // The small ones would be out of proportion.
             .min(
@@ -720,7 +726,7 @@ impl Picture {
         let top = if size.y * scale <= free.height() {
             free.center().y - size.y * scale / 2.0
         } else {
-            free.center().y - device.used * scale / 2.0
+            free.center().y - clear * scale / 2.0
         };
         let top = top
             .min(area.bottom() - size.y * scale)
