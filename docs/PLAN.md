@@ -125,7 +125,7 @@ In this order (owner, 2026-12-22). **3DxWare stays installed on the dev machine 
 2. **3D test in the settings window** (Phase 10): a page with a 3D model that the device moves, and which shows the six axes and the pressed keys, so that users can check their device without another application. It replaces `3DxTest.exe` and the trainer's demo.
 3. **Settings comparison with the stock driver** (Phase 6): only when the owner asks for it.
 4. **Replace 3DxWare on the dev machine** (Phase 12): first complete the copies in `oracle/` (`3DxTrainer`, `DemoPrograms` and all of `Cfg` are missing) and have a 3DxWare installer at hand. Then try every application of §3.2 with the installed RustMouse.
-5. **First release**: make the repository public, set a version. Updates work from then on.
+5. **First release**: set a version (the repository is public since 2026-12-22). Updates work from then on.
 
 Any time:
 
