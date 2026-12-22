@@ -64,6 +64,7 @@ fn main() -> eframe::Result {
     let left = restart.clone();
     let result = tidy_app::Start::new("RustMouse Settings", "rustmouse-settings")
         .size([1200.0, 860.0], [1080.0, 700.0])
+        .icon(include_bytes!("../../../packaging/rustmouse.png"))
         .running("RustMouse.Running")
         .one_window()
         .shot(shot)
