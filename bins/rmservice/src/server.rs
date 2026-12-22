@@ -22,8 +22,8 @@ use rustmouse_spw_proto::magellan::{
 use rustmouse_spw_proto::sync::{Opcode, SyncPacket, SyncReply, item, server_hash_code, wstr_at};
 use rustmouse_spw_proto::{Command, DecodeError, HandleWidth, OpenTarget, Reader, Writer};
 
-use crate::profile::{self, Action, KeyStroke, Menu, Profile};
-use crate::settings::{self, Light, Settings};
+use crate::profile::{self, Action, Click, KeyStroke, Menu, Motion, Profile};
+use crate::settings::{self, Light, Press, SPEED, Settings, Speed};
 
 /// Motion events are at least this far apart (stock: about 16 ms).
 const MOTION_INTERVAL: u64 = 16;
@@ -80,6 +80,12 @@ pub fn led_report(pid: u16, on: bool) -> Option<[u8; 2]> {
     (pid != 0xC63C).then_some([4, u8::from(on)])
 }
 
+/// A key held this long is a long press, in milliseconds.
+const LONG_PRESS: u64 = 450;
+/// A key pressed again within this time after it was released is a double
+/// press.
+const DOUBLE_PRESS: u64 = 280;
+
 const TRANSLATION: u32 = 0x07;
 const ROTATION: u32 = 0x38;
 
@@ -115,6 +121,12 @@ pub trait Platform {
     fn send_magellan(&mut self, hwnd: u64, message: ToApp);
     /// Types on the keyboard, in whatever window has the keyboard focus.
     fn type_keys(&mut self, keys: &[KeyStroke]);
+    /// Types text, whatever keys the keyboard has for it.
+    fn type_text(&mut self, text: &str);
+    /// Clicks where the mouse pointer is.
+    fn click(&mut self, click: Click);
+    /// Opens a program, a file, a folder or a web page.
+    fn launch(&mut self, target: &str);
     /// Opens the settings window.
     fn open_settings(&mut self);
     /// Works the radial menu. [`Server::menu_closed`] gets the outcome.
@@ -243,6 +255,56 @@ enum Attached {
     Grabber(u64),
     /// Every connection of this process.
     Process(u32),
+}
+
+/// A key with a long or double press, while it is not clear which it is.
+#[derive(Debug, Clone, Copy)]
+struct Waiting {
+    key: VirtualKey,
+    /// It is up again.
+    up: bool,
+    until: u64,
+}
+
+/// What [`Motion`] actions changed.
+#[derive(Debug, Clone, Copy)]
+struct Changed {
+    /// Turning and moving are off.
+    turn: bool,
+    moves: bool,
+    dominant: bool,
+    speed: f32,
+}
+
+impl Changed {
+    const NOTHING: Self = Self {
+        turn: false,
+        moves: false,
+        dominant: false,
+        speed: 1.0,
+    };
+
+    fn change(&mut self, motion: Motion) {
+        // Doubles in three steps.
+        const STEP: f32 = 1.26;
+        match motion {
+            Motion::Turn => self.turn = !self.turn,
+            Motion::Move => self.moves = !self.moves,
+            Motion::Dominant => self.dominant = !self.dominant,
+            Motion::Faster => self.speed = (self.speed * STEP).min(*SPEED.end()),
+            Motion::Slower => self.speed = (self.speed / STEP).max(*SPEED.start()),
+        }
+    }
+
+    fn apply(&self, speed: &Speed) -> Speed {
+        let mut speed = *speed;
+        for (i, off) in speed.off.iter_mut().enumerate() {
+            *off |= if i < 3 { self.moves } else { self.turn };
+        }
+        speed.dominant ^= self.dominant;
+        speed.overall *= self.speed;
+        speed
+    }
 }
 
 #[derive(Debug)]
@@ -443,6 +505,10 @@ pub struct Server {
     next_motion: u64,
     /// Keys whose press went to `focused`.
     held: Vec<VirtualKey>,
+    waiting: Option<Waiting>,
+    /// Keys whose long or double press is going on.
+    extra: Vec<VirtualKey>,
+    changed: Changed,
     /// Keyboard keys held down for the user, by device key.
     typed: Vec<(VirtualKey, u16)>,
     menu: Option<OpenMenu>,
@@ -484,6 +550,9 @@ impl Server {
             moving: None,
             next_motion: 0,
             held: Vec::new(),
+            waiting: None,
+            extra: Vec::new(),
+            changed: Changed::NOTHING,
             typed: Vec::new(),
             menu: None,
             menu_key: None,
@@ -504,7 +573,8 @@ impl Server {
     /// The deflection as a connection gets it.
     fn deflection(&self, handle: u64) -> Option<[i32; 6]> {
         let c = self.conns.iter().find(|c| c.handle == handle)?;
-        Some(c.filter(self.settings.speed(&c.settings).apply(self.axes)))
+        let speed = self.changed.apply(self.settings.speed(&c.settings));
+        Some(c.filter(speed.apply(self.axes)))
     }
 
     /// Whether the user gave this keyboard key of the device another meaning
@@ -1213,8 +1283,12 @@ impl Server {
         }
         // Also without motion (`actions-sample` trace, t=135838).
         self.zero(self.focused, now, p);
+        // Too late for a second press, and for what was not decided.
+        self.waiting.take_if(|w| w.up);
         for key in std::mem::take(&mut self.held) {
-            self.key_event(key, false, now, p);
+            if self.waiting.take_if(|w| w.key == key).is_none() {
+                self.key_up(key, now, p);
+            }
         }
         self.focused = target;
         self.query(target, now);
@@ -1367,7 +1441,100 @@ impl Server {
             // the focus moved here.
             _ => return,
         }
-        self.key_event(key, pressed, now, p);
+        if pressed {
+            self.key_down(key, now, p);
+        } else {
+            self.key_up(key, now, p);
+        }
+    }
+
+    /// What a long or double press of a key does in the application in front.
+    fn extra_action(&self, key: VirtualKey, press: Press, p: &mut impl Platform) -> Option<Action> {
+        match self.conns.iter().find(|c| Some(c.handle) == self.focused) {
+            Some(c) => self.settings.extra(&c.settings, &c.bank, key, press),
+            None => {
+                let exe = p.exe_name(self.foreground);
+                self.settings.extra_unconnected(&exe, key, press)
+            }
+        }
+    }
+
+    /// A key went down: a short press, unless it has to wait for a longer or
+    /// a second one.
+    fn key_down(&mut self, key: VirtualKey, now: u64, p: &mut impl Platform) {
+        if let Some(w) = self.waiting.take() {
+            if w.key == key && w.up {
+                if let Some(action) = self.extra_action(key, Press::Double, p) {
+                    return self.extra_down(key, action, p);
+                }
+            }
+            // Another key: the first was a short press.
+            self.short(w, now, p);
+        }
+        let mut has = |press| self.extra_action(key, press, p).is_some();
+        if has(Press::Long) || has(Press::Double) {
+            let until = now + LONG_PRESS;
+            let up = false;
+            self.waiting = Some(Waiting { key, up, until });
+        } else {
+            self.key_event(key, true, now, p);
+        }
+    }
+
+    fn key_up(&mut self, key: VirtualKey, now: u64, p: &mut impl Platform) {
+        if let Some(i) = self.extra.iter().position(|&k| k == key) {
+            self.extra.remove(i);
+            // The release of a command.
+            if let Some(handle) = self.focused {
+                let mut conns = self.conns.iter();
+                let down = |c: &Conn| c.handle == handle && c.actions.iter().any(|a| a.0 == key);
+                if conns.any(down) {
+                    self.key_to(handle, key, false, None, p);
+                }
+            }
+        } else if let Some(mut w) = self.waiting.take_if(|w| w.key == key) {
+            w.up = true;
+            w.until = now + DOUBLE_PRESS;
+            if self.extra_action(key, Press::Double, p).is_some() {
+                self.waiting = Some(w);
+            } else {
+                self.short(w, now, p);
+            }
+        } else {
+            self.key_event(key, false, now, p);
+        }
+    }
+
+    /// It was a short press after all, and may be over already.
+    fn short(&mut self, w: Waiting, now: u64, p: &mut impl Platform) {
+        self.key_event(w.key, true, now, p);
+        if w.up {
+            if self.menu.as_ref().is_some_and(|m| m.key == w.key) {
+                p.menu(MenuControl::Key(false));
+            }
+            self.key_event(w.key, false, now, p);
+        }
+    }
+
+    /// Starts what a long or double press does.
+    fn extra_down(&mut self, key: VirtualKey, action: Action, p: &mut impl Platform) {
+        self.extra.push(key);
+        match self.focused {
+            Some(handle) => self.key_to(handle, key, true, Some(action), p),
+            None => self.alone(key, action, p),
+        }
+    }
+
+    /// The time to decide about a waiting key is over.
+    fn decide(&mut self, now: u64, p: &mut impl Platform) {
+        let Some(w) = self.waiting.take_if(|w| w.until <= now) else {
+            return;
+        };
+        let long = self.extra_action(w.key, Press::Long, p);
+        match long.filter(|_| !w.up) {
+            Some(action) => self.extra_down(w.key, action, p),
+            None => self.short(w, now, p),
+        }
     }
 
     /// Lets go of the keyboard keys held down for the user.
@@ -1387,17 +1554,14 @@ impl Server {
     fn key_event(&mut self, key: VirtualKey, pressed: bool, now: u64, p: &mut impl Platform) {
         for l in self.listeners() {
             if key != VirtualKey::Rotate {
-                self.key_to(l, key, pressed, p);
+                self.key_to(l, key, pressed, None, p);
             }
         }
         let Some(handle) = self.focused else {
             if pressed {
                 let exe = p.exe_name(self.foreground);
-                match self.settings.unconnected(&exe, key) {
-                    Some(Action::Keys(keys)) => p.type_keys(keys),
-                    Some(Action::Menu(menu)) => self.open_menu(menu, key, None, p),
-                    Some(Action::Settings) => p.open_settings(),
-                    _ => {}
+                if let Some(action) = self.settings.unconnected(&exe, key) {
+                    self.alone(key, action, p);
                 }
             }
             return;
@@ -1408,18 +1572,53 @@ impl Server {
             }
             return;
         }
-        self.key_to(handle, key, pressed, p);
+        self.key_to(handle, key, pressed, None, p);
     }
 
-    /// A key event in the form this connection asked for.
-    fn key_to(&mut self, handle: u64, key: VirtualKey, pressed: bool, p: &mut impl Platform) {
+    /// Does an action where no application is connected.
+    fn alone(&mut self, key: VirtualKey, action: Action, p: &mut impl Platform) {
+        match action {
+            Action::Menu(menu) => self.open_menu(menu, key, None, p),
+            action => {
+                self.ours(action, p);
+            }
+        }
+    }
+
+    /// Does an action that RustMouse does itself. `false` if it is another.
+    fn ours(&mut self, action: Action, p: &mut impl Platform) -> bool {
+        match action {
+            Action::Keys(keys) => p.type_keys(keys),
+            Action::Text(text) => p.type_text(text),
+            Action::Launch(target) => p.launch(target),
+            Action::Click(click) => p.click(click),
+            Action::Motion(motion) => self.changed.change(motion),
+            Action::Settings => p.open_settings(),
+            Action::Nothing => {}
+            Action::Command(_) | Action::Key(_) | Action::Menu(_) => return false,
+        }
+        true
+    }
+
+    /// A key event in the form this connection asked for. A press does
+    /// `given` instead of what the key does.
+    fn key_to(
+        &mut self,
+        handle: u64,
+        key: VirtualKey,
+        pressed: bool,
+        given: Option<Action>,
+        p: &mut impl Platform,
+    ) {
         let focused = self.focused == Some(handle);
         let Some(c) = self.conns.iter_mut().find(|c| c.handle == handle) else {
             return;
         };
         let down = c.actions.iter().position(|d| d.0 == key);
         let action = match (pressed, down) {
-            (true, _) => self.settings.action(&c.settings, c.profile, &c.bank, key),
+            (true, _) => {
+                given.or_else(|| self.settings.action(&c.settings, c.profile, &c.bank, key))
+            }
             (false, Some(i)) => Some(c.actions.remove(i).1),
             (false, None) => None,
         };
@@ -1433,8 +1632,14 @@ impl Server {
                     self.open_menu(menu, key, Some(handle), p);
                 }
             }
-            Some(Action::Keys(_) | Action::Settings) if !focused => {}
-            Some(action) => self.act(handle, action, pressed, p),
+            Some(action @ (Action::Command(_) | Action::Key(_))) => {
+                self.act(handle, action, pressed, p);
+            }
+            Some(action) => {
+                if pressed && focused {
+                    self.ours(action, p);
+                }
+            }
             None => self.act(handle, Action::Key(key), pressed, p),
         }
     }
@@ -1450,20 +1655,13 @@ impl Server {
                 self.send_app(handle, event, p);
                 return;
             }
-            Action::Keys(keys) => {
-                if pressed {
-                    p.type_keys(keys);
-                }
-                return;
-            }
-            Action::Settings => {
-                if pressed {
-                    p.open_settings();
-                }
-                return;
-            }
-            Action::Menu(_) | Action::Nothing => return,
             Action::Key(key) => key,
+            action => {
+                if pressed {
+                    self.ours(action, p);
+                }
+                return;
+            }
         };
         let Some(c) = self.conn(handle) else { return };
         let event = match c.style {
@@ -1518,14 +1716,10 @@ impl Server {
             return;
         };
         tracing::debug!(menu = open.menu.title, label, "chosen");
-        match (open.handle, *action) {
-            (Some(h), action) => {
-                self.act(h, action, true, p);
-                self.act(h, action, false, p);
-            }
-            (None, Action::Keys(keys)) => p.type_keys(keys),
-            (None, Action::Settings) => p.open_settings(),
-            (None, _) => {}
+        let action = action.typed();
+        if let (false, Some(h)) = (self.ours(action, p), open.handle) {
+            self.act(h, action, true, p);
+            self.act(h, action, false, p);
         }
     }
 
@@ -1593,11 +1787,13 @@ impl Server {
             .map(|q| q.0)
             .chain(motion)
             .chain(heard)
+            .chain(self.waiting.map(|w| w.until))
             .min()
     }
 
     /// Does the work that is due.
     pub fn tick(&mut self, now: u64, p: &mut impl Platform) {
+        self.decide(now, p);
         let (due, later): (Vec<_>, Vec<_>) = std::mem::take(&mut self.queries)
             .into_iter()
             .partition(|q| q.0 <= now);

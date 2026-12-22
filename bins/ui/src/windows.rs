@@ -146,10 +146,13 @@ fn description(path: &Path) -> Option<String> {
     }
 }
 
-/// Asks for a program file. Waits until the user has chosen.
-pub fn browse() -> Option<PathBuf> {
-    let filter = wide("Programs (*.exe)\0*.exe\0");
-    let title = wide("Choose a program");
+/// Asks for a program, or for any file. Waits until the user has chosen.
+pub fn browse(program: bool) -> Option<PathBuf> {
+    let (filter, title) = match program {
+        true => ("Programs (*.exe)\0*.exe\0", "Choose a program"),
+        false => ("All files (*.*)\0*.*\0", "Choose a program or a file"),
+    };
+    let (filter, title) = (wide(filter), wide(title));
     let mut file = [0u16; 1024];
     // SAFETY: all-zero is valid for this structure: null pointers and none of
     // the options.

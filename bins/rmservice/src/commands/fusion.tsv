@@ -1,0 +1,145 @@
+# Command IDs of Fusion's toolbar (Fusion/UI/FusionUI/Resources/Toolbar/TabToolbars.xml of deployment dad436f0) with their names in English, and icon folders there.
+	SketchCreate	Sketch	app:sketch/sketch_create
+	SketchStop	Finish Sketch	app:finish/sketchFinish
+	Extrude	Extrude	app:solid/extrude
+	Revolve	Revolve	app:solid/revolve
+	Sweep	Sweep	app:solid/sweep
+	SolidLoft	Loft	app:solid/loft
+	FusionRibCommand	Rib	app:solid/rib
+	FusionWebCommand	Web	app:solid/web
+	EmbossCmd	Emboss	app:Modeling/Emboss
+	FusionHoleCommand	Hole	app:solid/hole
+	FusionThreadCommand	Thread	app:solid/thread
+	PrimitiveBox	Box	app:solid/primitive_box
+	PrimitiveCylinder	Cylinder	app:solid/primitive_cylinder
+	PrimitiveSphere	Sphere	app:solid/primitive_sphere
+	PrimitiveTorus	Torus	app:solid/primitive_torus
+	PrimitiveCoil	Coil	app:solid/primitive_coil
+	PrimitivePipe	Pipe	app:solid/primitive_pipe
+	PatternRectangular	Rectangular Pattern	app:pattern/pattern_rectangular
+	PatternCircular	Circular Pattern	app:pattern/pattern_circular
+	PatternOnPath	Pattern on Path	app:pattern/pattern_path
+	MirrorCommand	Mirror	app:pattern/pattern_mirror
+	FusionSurfaceThickenCommand	Thicken	app:solid/thicken
+	FusionPressPullCommand	Press Pull	app:modify/presspull
+	FusionFilletEdgesCommand	Fillet	app:solid/fillet
+	FusionChamferCommand	Chamfer	app:solid/chamfer
+	FusionShellBodyCommand	Shell	app:solid/shell
+	FusionDraftCommand	Draft	app:solid/draft
+	ModifyScale	Scale	app:modify/scale
+	FusionCombineCommand	Combine	app:modify/combine
+	FusionOffsetFacesCommand	Offset Face	app:Modeling/OffsetFaces
+	FusionReplaceFaceCommand	Replace Face	app:modify/replace_face
+	FusionSplitFaceCommand	Split Face	app:modify/split_face
+	FusionSplitBodyCommand	Split Body	app:modify/split
+	FusionPartingLineSplitCmd	Silhouette Split	app:modify/silhouette_split
+	FusionMoveCommand	Move/Copy	app:Assembly/Move
+	AlignCmd	Align	app:Assembly/Align
+	ArrangeCommand	Arrange	app:Assembly/Arrange
+	FusionDeleteCommand	Delete	app:modify/delete
+	PhysicalMaterialCommand	Physical Material	app:view/material
+	AppearanceCommand	Appearance	own:palette
+	ChangeParameterCommand	Change Parameters	app:Parameters/ParametersCommand
+	FusionComputeAllCommand	Compute All	app:Modeling/ComputeAll
+	FusionCreateNewComponentCommand	New Component	app:NewComponent
+	AssemblyMateCommand	Joint	app:Assembly/joint
+	AsBuiltConstraintCmd	As-Built Joint	app:Assembly/JointAsBuilt
+	JointOrigin	Joint Origin	app:Assembly/JointOrigin
+	RigidGroupCmd	Rigid Group	app:Assembly/RigidGroup
+	FusionMotionRelationshipCommand	Motion Link	app:Assembly/MotionLink
+	FusionMotionStudyCommand	Motion Study	app:Assembly/MotionStudy/Toolbar
+	FusionMoveJointsCommand	Drive Joints	app:Assembly/MoveJoints
+	FusionDuplicateWithJointsCommand	Duplicate with Joints	app:Assembly/DuplicateWithJoint
+	SnapshotCmd	Capture Position	app:Assembly/Snapshot
+	FusionFastenersCommand	Insert Fastener	app:Fasteners/icon
+	WorkPlaneOffsetFromPlaneCommand	Offset Plane	app:construction/plane_offset
+	ConstructionPlaneAtAngleCommand	Plane at Angle	app:construction/plane_angle
+	ConstructionTangentPlaneCommand	Tangent Plane	app:construction/plane_tangent
+	ConstructionMidPlaneCommand	Midplane	app:construction/plane_midplane
+	ConstructionPlaneFromTwoEdgesCommand	Plane Through Two Edges	app:construction/plane_two_axis
+	ConstructionPlaneFromThreePointsCommand	Plane Through Three Points	app:construction/plane_three_points
+	ConstructionPlaneAlongPathCommand	Plane Along Path	app:construction/plane_onpath
+	ConstructionAxisThroughCylinderCommand	Axis Through Cylinder	app:construction/axis_center
+	ConstructionAxisFromTwoPlanesCommand	Axis Through Two Planes	app:construction/axis_two_planes
+	ConstructionAxisThroughTwoPointsCommand	Axis Through Two Points	app:construction/axis_two_points
+	ConstructionAxisThroughEdgeCommand	Axis Through Edge	app:construction/axis_line
+	ConstructionPointFromPointCommand	Point at Vertex	app:construction/point_vertex
+	ConstructionPointThroughTwoEdgesCommand	Point Through Two Edges	app:construction/point_two_edges
+	ConstructionPointFromThreePlanesCommand	Point Through Three Planes	app:construction/point_three_planes
+	ConstructionPointFromCircleOrSphereCommand	Point at Center	app:construction/point_center
+	MeasureCommand	Measure	app:tools/measure
+	InterferenceCheckCommand	Interference	app:Assembly/interference
+	FusionHalfSectionViewCommand	Section Analysis	app:VisualAnalysis/HalfSection
+	FusionCenterOfMassCommand	Center of Mass	app:VisualAnalysis/CenterOfMass
+	FusionZebraAnalysisCommand	Zebra Analysis	app:VisualAnalysis/Zebra
+	FusionDraftAnalysisCommand	Draft Analysis	app:VisualAnalysis/Draft
+	FusionCurvatureMapAnalysisCommand	Curvature Map	app:VisualAnalysis/CurvatureMap
+	FusionAccessibilityAnalysisCommand	Accessibility Analysis	app:VisualAnalysis/Accessibility
+	FusionMinimumRadiusAnalysisCommand	Minimum Radius Analysis	app:VisualAnalysis/MinimumRadius
+	FusionAddCanvasCommand	Canvas	app:Image/AddCanvas
+	FusionAddEditDecalCommand	Decal	app:Image/EditDecal
+	ThreeDprintCmdDef	3D Print	app:File/ThreeDprint
+	DrawPolyline	Line	app:sketch/draw_polyline
+	SketchMidpointLine	Midpoint Line	app:sketch/draw_midpointLine
+	ShapeRectangleTwoPoint	Rectangle	app:sketch/shape_rectangle_twopoint
+	ShapeRectangleThreePoint	3-Point Rectangle	app:sketch/shape_rectangle_threepoint
+	ShapeRectangleCenter	Center Rectangle	app:sketch/shape_rectangle_center
+	CircleCenterRadius	Circle	app:sketch/circle_diameter
+	CircleTwoPoint	2-Point Circle	app:sketch/circle_two_point
+	CircleThreePoint	3-Point Circle	app:sketch/circle_three_point
+	CircleElipse	Ellipse	app:sketch/circle_elipse
+	ArcThreePoint	3-Point Arc	app:sketch/arc_three_point
+	ArcCenterTwoPoint	Center Point Arc	app:sketch/arc_center_radius
+	ArcTangent	Tangent Arc	app:sketch/arc_tangent
+	ShapePolygonCircumscribed	Circumscribed Polygon	app:sketch/shape_polygon_circum
+	ShapePolygonInscribed	Inscribed Polygon	app:sketch/shape_polygon_inscribed
+	ShapePolygonEdge	Edge Polygon	app:sketch/shape_polygon_edge
+	ShapeSlotCenterToCenter	Slot	app:sketch/shape_slot_center_center
+	ShapeSlotOverall	Overall Slot	app:sketch/shape_slot_overall
+	DrawSpline	Spline	app:sketch/draw_spline
+	ConicCurveCmd	Conic Curve	app:sketch/conic
+	DrawPoint	Point	app:sketch/draw_point
+	MTextCmd	Text	app:sketch/text_multiline
+	FilletSketchCmd	Sketch Fillet	app:sketch/fillet
+	ChamferSketchEqualDistance	Sketch Chamfer	app:sketch/chamfer_equal_dist
+	Offset	Offset	app:sketch/offset
+	TrimSketchCmd	Trim	app:sketch/edit_trim
+	ExtendSketchCmd	Extend	app:sketch/edit_extend
+	BreakSketchCmd	Break	app:sketch/break
+	SketchScaleCmd	Sketch Scale	app:sketch/scale
+	MirrorSketchCommand	Sketch Mirror	app:sketch/pattern_mirror
+	RectangularSketchPatternCommand	Rectangular Sketch Pattern	app:sketch/pattern_rectangular
+	CircularSketchPatternCommand	Circular Sketch Pattern	app:sketch/pattern_circular
+	SketchDimension	Sketch Dimension	app:sketch/dimension
+	Include3DGeometry	Include 3D Geometry	app:sketch/include3dgeometry
+	IntersectionCurve	Intersection Curve	app:sketch/intersection_curve
+	ProjectToSurface	Project to Surface	app:sketch/project_tosurface
+	ProjectNewCmd	Project	app:sketch/project
+	ConstraintHorizontalVertical	Horizontal/Vertical	app:sketch/Constraint_HorizontalVertical
+	ConstraintCoincident	Coincident	app:sketch/Constraint_Coincident
+	ConstraintTangent	Tangent	app:sketch/Constraint_Tangent
+	ConstraintEqual	Equal	app:sketch/Constraint_Equal
+	ConstraintParallel	Parallel	app:sketch/Constraint_Parallel
+	ConstraintPerpendicular	Perpendicular	app:sketch/Constraint_Perpendicular
+	ConstraintFix	Fix/Unfix	app:sketch/Constraint_Fix
+	ConstraintMidPoint	Midpoint	app:sketch/Constraint_MidPoint
+	ConstraintConcentric	Concentric	app:sketch/Constraint_Concentric
+	ConstraintCollinear	Collinear	app:sketch/Constraint_Collinear
+	ConstraintSymmetry	Symmetry	app:sketch/Constraint_Symmetry
+	SurfaceExtrude	Surface Extrude	app:surface/extrude
+	SurfaceRevolve	Surface Revolve	app:surface/revolve
+	SurfaceSweep	Surface Sweep	app:surface/sweep
+	SurfaceLoft	Surface Loft	app:surface/loft
+	FusionSurfacePatchCommand	Patch	app:surface/patch
+	FusionSurfaceRuledCommand	Ruled Surface	app:surface/ruled
+	FusionSurfaceOffsetCommand	Offset Surface	app:surface/offset
+	FusionSurfaceTrimCommand	Surface Trim	app:surface/trim
+	FusionSurfaceUntrimCommand	Surface Untrim	app:surface/untrim
+	FusionExtendCommand	Surface Extend	app:surface/extend
+	FusionSurfaceStitchCommand	Stitch	app:surface/stitch
+	FusionSurfaceUnStitchCommand	Unstitch	app:surface/unstitch
+	FusionSurfaceReverseNormalCommand	Reverse Normal	app:modify/surface_reverse_normal
+	FusionSheetMetalFlangeCommand	Flange	own:sheet
+	FusionJoinByBendCommand	Bend	own:sheet
+	FusionSheetmetalUnfoldCommand	Unfold	own:sheet
+	FusionSheetmetalRefoldCommand	Refold Faces	own:sheet

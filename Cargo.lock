@@ -2662,6 +2662,7 @@ dependencies = [
 name = "rmservice"
 version = "0.0.0"
 dependencies = [
+ "flate2",
  "rustmouse-appext",
  "rustmouse-hid",
  "rustmouse-radial",

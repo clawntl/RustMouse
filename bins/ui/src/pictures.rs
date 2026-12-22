@@ -5,13 +5,14 @@
 use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
 use std::path::Path;
+use std::rc::Rc;
 
 use eframe::egui::{
     self, Color32, ColorImage, Context, Pos2, Rect, Shape, Stroke, TextureHandle, Ui, pos2, vec2,
 };
 use rmservice::commands::Command;
-use rmservice::icons;
-use rmservice::profile::{Action, Profile};
+use rmservice::icons::{self, Icons};
+use rmservice::profile::Profile;
 use rmservice::settings::Does;
 use tidy_ui::{Glyph, Icon, Theme};
 
@@ -19,16 +20,17 @@ use tidy_ui::{Glyph, Icon, Theme};
 #[derive(Default)]
 pub struct Pictures {
     apps: HashMap<String, Option<TextureHandle>>,
-    /// Of commands and views, by application and action.
-    actions: HashMap<(&'static str, String), Entry>,
+    /// By application and name.
+    icons: HashMap<(&'static str, String), Option<TextureHandle>>,
     /// The icons were made for a dark background.
     dark: bool,
-}
-
-enum Entry {
-    None,
-    File(Vec<u8>),
-    Ready(TextureHandle),
+    /// Where those of the application on the page come from.
+    source: Option<(&'static str, Icons)>,
+    /// The names of commands' icons, by application and ID.
+    commands: HashMap<(&'static str, String), Option<String>>,
+    /// The name of the last action's icon.
+    action: Option<(&'static str, String, Does, Option<String>)>,
+    offered: Option<(&'static str, Rc<[String]>)>,
 }
 
 fn pixels(ctx: &Context) -> u32 {
@@ -69,74 +71,98 @@ impl Pictures {
         image.unwrap_or(Glyph::Window.into())
     }
 
-    /// Reads the icons of commands, all at once: they are in few files.
-    pub fn read(&mut self, profile: &'static Profile, commands: &[&Command]) {
-        let new: Vec<_> = commands
-            .iter()
-            .filter(|c| {
-                let key = (profile.title, c.id.clone());
-                !self.actions.contains_key(&key)
-            })
-            .collect();
-        if new.is_empty() {
-            return;
+    /// The icons of an application.
+    pub fn source(&mut self, app: Option<&'static Profile>) -> &Icons {
+        let title = app.map_or("", |p| p.title);
+        if self.source.as_ref().is_none_or(|s| s.0 != title) {
+            self.source = Some((title, Icons::of(app)));
         }
-        let items: Vec<_> = new
-            .iter()
-            .map(|c| {
-                // Once for each command, as they are remembered here.
-                let id: &'static str = c.id.clone().leak();
-                (c.label.clone(), Some(Action::Command(id)))
-            })
-            .collect();
-        for (c, file) in new.iter().zip(icons::preview(Some(profile), &items)) {
-            let entry = file.map_or(Entry::None, Entry::File);
-            self.actions.insert((profile.title, c.id.clone()), entry);
-        }
+        &self.source.as_ref().expect("made above").1
     }
 
-    /// Of a command whose icon was [`read`](Self::read).
-    pub fn command(&mut self, ctx: &Context, profile: &Profile, id: &str) -> Option<Icon> {
-        self.ready(ctx, (profile.title, id.into()))
-    }
-
-    /// Of a view.
-    pub fn view(&mut self, ctx: &Context, key: &str) -> Option<Icon> {
-        let id = ("", key.to_owned());
-        if !self.actions.contains_key(&id) {
-            let items = [(String::new(), Does::Button(key.into()).action())];
-            let file = icons::preview(None, &items).remove(0);
-            let entry = file.map_or(Entry::None, Entry::File);
-            self.actions.insert(id.clone(), entry);
-        }
-        self.ready(ctx, id)
-    }
-
-    fn ready(&mut self, ctx: &Context, id: (&'static str, String)) -> Option<Icon> {
+    /// An icon by its name.
+    pub fn icon(
+        &mut self,
+        ctx: &Context,
+        app: Option<&'static Profile>,
+        name: &str,
+    ) -> Option<Icon> {
         let dark = Theme::of(ctx).dark;
         if std::mem::replace(&mut self.dark, dark) != dark {
-            // The files are not kept: read again, for the other colours.
-            self.actions.clear();
-            return None;
+            self.icons.clear();
         }
-        let entry = self.actions.get_mut(&id)?;
-        if let Entry::File(file) = entry {
-            let size = pixels(ctx);
-            *entry = match rustmouse_radial::draw_icon(file, size, dark) {
-                Some(mut bgra) => {
-                    for p in bgra.as_chunks_mut::<4>().0 {
-                        p.swap(0, 2);
-                    }
-                    let image = ColorImage::from_rgba_premultiplied([size as usize; 2], &bgra);
-                    let options = egui::TextureOptions::LINEAR;
-                    Entry::Ready(ctx.load_texture(&id.1, image, options))
-                }
-                None => Entry::None,
+        // Ours are the same everywhere.
+        let app = app.filter(|_| !name.starts_with("own:"));
+        let id = (app.map_or("", |p| p.title), name.to_owned());
+        if !self.icons.contains_key(&id) {
+            let file = match app {
+                Some(_) => self.source(app).named(name),
+                None => icons::own(name),
             };
+            let size = pixels(ctx);
+            let drawn = file.and_then(|f| rustmouse_radial::draw_icon(&f, size, dark));
+            let texture = drawn.map(|mut bgra| {
+                for p in bgra.as_chunks_mut::<4>().0 {
+                    p.swap(0, 2);
+                }
+                let image = ColorImage::from_rgba_premultiplied([size as usize; 2], &bgra);
+                ctx.load_texture(name, image, egui::TextureOptions::LINEAR)
+            });
+            self.icons.insert(id.clone(), texture);
         }
-        match entry {
-            Entry::Ready(t) => Some(Icon::Image(t.id())),
-            _ => None,
+        let texture = self.icons[&id].as_ref()?;
+        Some(Icon::Image(texture.id()))
+    }
+
+    /// Of a command.
+    pub fn command(
+        &mut self,
+        ctx: &Context,
+        app: Option<&'static Profile>,
+        command: &Command,
+    ) -> Option<Icon> {
+        let id = (app.map_or("", |p| p.title), command.id.clone());
+        let name = match self.commands.get(&id) {
+            Some(name) => name.clone(),
+            None => {
+                let name = self
+                    .source(app)
+                    .name_for(&command.label, &Does::Command(command.id.clone()));
+                self.commands.insert(id, name.clone());
+                name
+            }
+        };
+        self.icon(ctx, app, &name?)
+    }
+
+    /// The name of an action's own icon.
+    pub fn name_for(
+        &mut self,
+        app: Option<&'static Profile>,
+        label: &str,
+        does: &Does,
+    ) -> Option<String> {
+        let title = app.map_or("", |p| p.title);
+        match &self.action {
+            Some((a, l, d, name)) if (*a, &**l, d) == (title, label, does) => name.clone(),
+            _ => {
+                let name = self.source(app).name_for(label, does);
+                self.action = Some((title, label.into(), does.clone(), name.clone()));
+                name
+            }
+        }
+    }
+
+    /// The names of the application's icons.
+    pub fn offered(&mut self, app: Option<&'static Profile>) -> Rc<[String]> {
+        let title = app.map_or("", |p| p.title);
+        match &self.offered {
+            Some((a, names)) if *a == title => names.clone(),
+            _ => {
+                let names: Rc<[String]> = self.source(app).offered().into();
+                self.offered = Some((title, names.clone()));
+                names
+            }
         }
     }
 }

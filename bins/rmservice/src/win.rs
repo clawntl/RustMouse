@@ -41,30 +41,35 @@ use windows_sys::Win32::System::Threading::{
 use windows_sys::Win32::System::WindowsProgramming::PUBLIC_OBJECT_BASIC_INFORMATION;
 use windows_sys::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC, MapVirtualKeyW,
-    SendInput,
+    INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY,
+    KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MAPVK_VK_TO_VSC, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
+    MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP,
+    MOUSEINPUT, MapVirtualKeyW, SendInput,
 };
+use windows_sys::Win32::UI::Shell::ShellExecuteW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW,
     EVENT_SYSTEM_FOREGROUND, FindWindowW, GetForegroundWindow, GetWindowThreadProcessId,
     HWND_BROADCAST, IsWindow, MSG, MsgWaitForMultipleObjects, PM_REMOVE, PeekMessageW,
     PostMessageW, PostQuitMessage, QS_ALLINPUT, RegisterClassW, RegisterWindowMessageW,
-    TranslateMessage, UnregisterClassW, WINEVENT_OUTOFCONTEXT, WM_DESTROY, WM_QUIT, WNDCLASSW,
-    WS_POPUP,
+    SW_SHOWNORMAL, TranslateMessage, UnregisterClassW, WINEVENT_OUTOFCONTEXT, WM_DESTROY, WM_QUIT,
+    WNDCLASSW, WS_POPUP,
 };
 
 use crate::device::{Input, Monitor};
-use crate::icons;
 use crate::magellan;
-use crate::profile::KeyStroke;
+use crate::profile::{Click, KeyStroke};
 use crate::rpc::Endpoint;
 use crate::server::{
     Link, MenuControl, Platform, Reply, STATUS_NO_REPLY, STATUS_SHORT, Server, ToApp,
 };
 use crate::settings::Settings;
+use crate::{commands, icons};
 
 /// How often to look for dead clients and whether the server is still needed.
 const SWEEP: u64 = 1000;
+/// How often to look for what applications sent.
+const KEEP: u64 = 5000;
 
 /// How the server runs.
 #[derive(Debug, Clone)]
@@ -568,32 +573,84 @@ impl Platform for WinPlatform {
     fn type_keys(&mut self, keys: &[KeyStroke]) {
         let inputs: Vec<INPUT> = keys
             .iter()
-            .map(|&(key, down)| INPUT {
-                r#type: INPUT_KEYBOARD,
+            .map(|&(key, down)| {
+                // Some programs look only at the scan code.
+                // SAFETY: plain call without pointers.
+                let scan = unsafe { MapVirtualKeyW(key.into(), MAPVK_VK_TO_VSC) } as u16;
+                // Without this, arrows and the keys above them are those of
+                // the number pad; Num/, Win and the media keys are only there.
+                let extended = matches!(key, 0x21..=0x28 | 0x2D | 0x2E | 0x5B | 0x6F | 0xA6..=0xB7);
+                let flags = if extended { KEYEVENTF_EXTENDEDKEY } else { 0 };
+                key_input(key, scan, flags, down)
+            })
+            .collect();
+        send_input(&inputs);
+    }
+
+    fn type_text(&mut self, text: &str) {
+        let units = text.encode_utf16().filter(|&c| c != 0x0D);
+        let inputs: Vec<INPUT> = units
+            .flat_map(|c| {
+                [true, false].map(|down| match c {
+                    // Enter, as a key.
+                    0x0A => key_input(0x0D, 0x1C, 0, down),
+                    _ => key_input(0, c, KEYEVENTF_UNICODE, down),
+                })
+            })
+            .collect();
+        send_input(&inputs);
+    }
+
+    fn click(&mut self, click: Click) {
+        let once = match click {
+            Click::Left | Click::Double => [MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP],
+            Click::Right => [MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP],
+            Click::Middle => [MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP],
+        };
+        let times = if click == Click::Double { 2 } else { 1 };
+        let events = std::iter::repeat_n(once, times).flatten();
+        let inputs: Vec<INPUT> = events
+            .map(|flags| INPUT {
+                r#type: INPUT_MOUSE,
                 Anonymous: INPUT_0 {
-                    ki: KEYBDINPUT {
-                        wVk: key,
-                        // Some programs look only at the scan code.
-                        // SAFETY: plain call without pointers.
-                        wScan: unsafe { MapVirtualKeyW(key.into(), MAPVK_VK_TO_VSC) } as u16,
-                        dwFlags: if down { 0 } else { KEYEVENTF_KEYUP },
+                    mi: MOUSEINPUT {
+                        dx: 0,
+                        dy: 0,
+                        mouseData: 0,
+                        dwFlags: flags,
                         time: 0,
                         dwExtraInfo: 0,
                     },
                 },
             })
             .collect();
-        // SAFETY: `inputs` holds that many INPUTs of the size given.
-        let sent = unsafe {
-            SendInput(
-                inputs.len() as u32,
-                inputs.as_ptr(),
-                size_of::<INPUT>() as i32,
-            )
-        };
-        if sent as usize != inputs.len() {
-            tracing::warn!(e = %io::Error::last_os_error(), "SendInput failed");
-        }
+        send_input(&inputs);
+    }
+
+    fn launch(&mut self, target: &str) {
+        let target = target.to_owned();
+        // Windows may take a while, or ask something.
+        std::thread::spawn(move || {
+            let (verb, file) = (wide("open"), wide(&target));
+            let none = std::ptr::null();
+            // SAFETY: both texts end with a zero; the other pointers may be
+            // null.
+            let done = unsafe {
+                let window = std::ptr::null_mut();
+                ShellExecuteW(
+                    window,
+                    verb.as_ptr(),
+                    file.as_ptr(),
+                    none,
+                    none,
+                    SW_SHOWNORMAL,
+                )
+            };
+            // Up to 32 are errors.
+            if done as usize <= 32 {
+                tracing::warn!(target, code = done as usize, "not opened");
+            }
+        });
     }
 
     fn open_settings(&mut self) {
@@ -629,6 +686,33 @@ impl Platform for WinPlatform {
 
     fn exe_name(&mut self, pid: u32) -> String {
         process_info(pid).0
+    }
+}
+
+fn key_input(key: u16, scan: u16, flags: u32, down: bool) -> INPUT {
+    INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: key,
+                wScan: scan,
+                dwFlags: flags | if down { 0 } else { KEYEVENTF_KEYUP },
+                time: 0,
+                dwExtraInfo: 0,
+            },
+        },
+    }
+}
+
+fn send_input(inputs: &[INPUT]) {
+    if inputs.is_empty() {
+        return;
+    }
+    let size = size_of::<INPUT>() as i32;
+    // SAFETY: `inputs` holds that many INPUTs of the size given.
+    let sent = unsafe { SendInput(inputs.len() as u32, inputs.as_ptr(), size) };
+    if sent as usize != inputs.len() {
+        tracing::warn!(e = %io::Error::last_os_error(), "SendInput failed");
     }
 }
 
@@ -1032,6 +1116,7 @@ impl Service {
             self.server.set_settings(s, p);
         }
         let (mut last_sweep, mut last_client, mut calls) = (0, 0, 0);
+        let mut last_keep = 0;
         tracing::info!("server running");
         loop {
             // Starting above the longest period, so the first event of a
@@ -1091,6 +1176,11 @@ impl Service {
             }
             if now >= last_sweep + SWEEP {
                 last_sweep = now;
+                // Not in tests: they have a prefix.
+                if self.options.prefix.is_empty() && now >= last_keep + KEEP {
+                    last_keep = now;
+                    std::thread::spawn(commands::keep);
+                }
                 if let Some(s) = settings.changed() {
                     self.server.set_settings(s, p);
                 }

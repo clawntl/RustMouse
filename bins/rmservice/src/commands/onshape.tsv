@@ -1,0 +1,165 @@
+# What Onshape's page told the driver (crates/nl-proto/tests/traces/onshape.wamp, 2026-12-09), and commands of 3DxWare 10.9.14's Onshape.xml. The page sends its own icons.
+Sketch	extrude	Extrude	own:extrude
+Sketch	revolve	Revolve	own:revolve
+Sketch	LINESEGMENT	Line	own:line
+Sketch	MIDPOINTLINE	Midpoint line	own:line
+Sketch	RECTANGLE_TWO_CORNERS	Corner rectangle	own:rectangle
+Sketch	RECTANGLE_CENTER	Center point rectangle	own:rectangle
+Sketch	RECTANGLE_ALIGNED	Aligned rectangle	own:rectangle
+Sketch	CIRCLE_CENTER_RADIUS	Center point circle	own:circle
+Sketch	CIRCLE_PERIMETER	3 point circle	own:circle
+Sketch	ELLIPSE	Ellipse	own:ellipse
+Sketch	ARC_START_END_RADIUS	3 point arc	own:arc
+Sketch	ARC_TANGENT	Tangent arc	own:arc
+Sketch	CENTER_ARC	Center point arc	own:arc
+Sketch	ELLIPTICAL_ARC	Elliptical arc	own:arc
+Sketch	CONIC	Conic	own:arc
+Sketch	INSCRIBED_POLYGON	Inscribed polygon	own:polygon
+Sketch	CIRCUMSCRIBED_POLYGON	Circumscribed polygon	own:polygon
+Sketch	SPLINE	Spline	own:spline
+Sketch	BEZIER	Bezier	own:spline
+Sketch	ADD_SPLINE_POINT	Spline control point	own:spline
+Sketch	POINT	Point	own:point
+Sketch	TEXT_RECTANGLE_TWO_CORNERS	Text	own:text
+Sketch	USE	Use	own:project
+Sketch	INTERSECTION	Intersection	own:project
+Sketch	TOGGLE_CONSTRUCTION	Construction	own:construction
+Sketch	FILLET	Fillet	own:fillet
+Sketch	CHAMFER	Chamfer	own:chamfer
+Sketch	TRIM	Trim	own:trim
+Sketch	EXTEND	Extend	own:extend
+Sketch	SPLIT	Split	own:split
+Sketch	OFFSET	Offset	own:offset
+Sketch	SLOT	Slot	own:slot
+Sketch	SKETCHMIRROR	Mirror	own:mirror
+Sketch	SKETCHLPATTERN	Linear pattern	own:linear-pattern
+Sketch	SKETCHCPATTERN	Circular pattern	own:circular-pattern
+Sketch	TRANSFORM	Transform	own:move
+Sketch	INSERT_DXFDWG	Insert DXF or DWG	own:insert
+Sketch	IMAGE_RECTANGLE_TWO_CORNERS	Insert image	own:picture
+Sketch	DIMENSION	Dimension	own:dimension
+Sketch	COINCIDENT	Coincident	own:constraint
+Sketch	CONCENTRIC	Concentric	own:constraint
+Sketch	PARALLEL	Parallel	own:constraint
+Sketch	TANGENT	Tangent	own:constraint
+Sketch	HORIZONTAL	Horizontal	own:constraint
+Sketch	VERTICAL	Vertical	own:constraint
+Sketch	PERPENDICULAR	Perpendicular	own:constraint
+Sketch	EQUAL	Equal	own:constraint
+Sketch	MIDPOINT	Midpoint	own:constraint
+Sketch	NORMAL	Normal	own:constraint
+Sketch	PIERCE	Pierce	own:constraint
+Sketch	MIRROR	Symmetric	own:mirror
+Sketch	FIX	Fix	own:lock
+Sketch	EQUAL_CURVATURE	Curvature	own:constraint
+Sketch	EQUAL_CURVATURE_G3	Flow	own:constraint
+Part Studio	newSketch	Sketch	own:sketch
+Part Studio	extrude	Extrude	own:extrude
+Part Studio	revolve	Revolve	own:revolve
+Part Studio	sweep	Sweep	own:sweep
+Part Studio	loft	Loft	own:loft
+Part Studio	thicken	Thicken	own:thicken
+Part Studio	enclose	Enclose	own:cube
+Part Studio	fillet	Fillet	own:fillet
+Part Studio	faceBlend	Face blend	own:fillet
+Part Studio	chamfer	Chamfer	own:chamfer
+Part Studio	draft	Draft	own:draft
+Part Studio	bodyDraft	Body draft	own:draft
+Part Studio	rib	Rib	own:shell
+Part Studio	shell	Shell	own:shell
+Part Studio	hole	Hole	own:hole
+Part Studio	externalThread	External thread	own:screw
+Part Studio	linearPattern	Linear pattern	own:linear-pattern
+Part Studio	circularPattern	Circular pattern	own:circular-pattern
+Part Studio	curvePattern	Curve pattern	own:linear-pattern
+Part Studio	mirror	Mirror	own:mirror
+Part Studio	booleanBodies	Boolean	own:combine
+Part Studio	splitPart	Split	own:split
+Part Studio	transform	Transform	own:move
+Part Studio	wrap	Wrap	own:sheet
+Part Studio	decal	Decal	own:picture
+Part Studio	deleteBodies	Delete part	own:delete
+Part Studio	modifyFillet	Modify fillet	own:fillet
+Part Studio	deleteFace	Delete face	own:delete
+Part Studio	moveFace	Move face	own:move
+Part Studio	replaceFace	Replace face	own:swap
+Part Studio	cPlane	Plane	own:plane
+Part Studio	offsetSurface	Offset surface	own:offset
+Part Studio	boundarySurface	Boundary surface	own:surface
+Part Studio	fill	Fill	own:surface
+Part Studio	extendSurface	Move boundary	own:extend
+Part Studio	ruledSurface	Ruled surface	own:surface
+Part Studio	mutualTrim	Mutual trim	own:trim
+Part Studio	constrainedSurface	Constrained surface	own:surface
+Part Studio	helix	Helix	own:spring
+Part Studio	fitSpline	3D fit spline	own:spline
+Part Studio	projectCurves	Projected curve	own:project
+Part Studio	bridgingCurve	Bridging curve	own:spline
+Part Studio	compositeCurve	Composite curve	own:spline
+Part Studio	intersectionCurve	Intersection curve	own:project
+Part Studio	trimCurve	Trim curve	own:trim
+Part Studio	isocline	Isocline	own:spline
+Part Studio	offsetCurveOnFace	Offset curve	own:offset
+Part Studio	isoparametricCurve	Isoparametric curve	own:spline
+Part Studio	editCurve	Edit curve	own:spline
+Part Studio	routingCurve	Routing curve	own:spline
+Part Studio	mateConnector	Mate connector	own:axes
+Part Studio	importDerived	Derived	own:insert
+Part Studio	assignVariable	Variable	own:function
+Part Studio	queryVariable	Query variable	own:function
+Part Studio	compositePart	Composite part	own:layers
+Part Studio	tag	Tag	own:flag
+Part Studio	frame	Frame	own:shell
+Part Studio	frameTrim	Frame trim	own:trim
+Part Studio	gusset	Gusset	own:draft
+Part Studio	endcap	End cap	own:cube
+Part Studio	cutlist	Cut list	own:list
+Part Studio	sheetMetalStart	Sheet metal model	own:sheet
+Part Studio	sheetMetalFlange	Flange	own:sheet
+Part Studio	sheetMetalHem	Hem	own:sheet
+Part Studio	sheetMetalTab	Tab	own:sheet
+Part Studio	sheetMetalBend	Bend	own:sheet
+Part Studio	sheetMetalJog	Jog	own:sheet
+Part Studio	sheetMetalFormed	Form	own:sheet
+Part Studio	sheetMetalLoft	Sheet metal loft	own:loft
+Part Studio	sheetMetalMakeJoint	Make joint	own:sheet
+Part Studio	sheetMetalCorner	Corner	own:sheet
+Part Studio	sheetMetalBendRelief	Bend relief	own:sheet
+Part Studio	sheetMetalCornerBreak	Corner break	own:chamfer
+Part Studio	sheetMetalEnd	Finish sheet metal model	own:check
+Part Studio	pcbStart	Flex PCB model	own:sheet
+Part Studio	pcbEnd	Finish flex PCB model	own:check
+Part Studio	USER_FEATURES	Add custom features	own:plus
+Assembly	updateAllExternalReferences	Update all references to latest versions	own:refresh
+Assembly	insertPartOrAssembly	Insert	own:insert
+Assembly	mateConnector	Mate connector	own:axes
+Assembly	mate_FASTENED	Fastened mate	own:joint
+Assembly	mate_REVOLUTE	Revolute mate	own:joint
+Assembly	mate_SLIDER	Slider mate	own:joint
+Assembly	mate_PLANAR	Planar mate	own:joint
+Assembly	mate_CYLINDRICAL	Cylindrical mate	own:joint
+Assembly	mate_PIN_SLOT	Pin slot mate	own:joint
+Assembly	mate_BALL	Ball mate	own:joint
+Assembly	mate_PARALLEL	Parallel mate	own:joint
+Assembly	geometryMate_TANGENT	Tangent mate	own:joint
+Assembly	widthMate_WIDTH	Width mate	own:joint
+Assembly	mateGroup_undefined	Group	own:layers
+Assembly	TOGGLE_ASSEMBLY_SNAP_MODE	Snap mode	own:magnet
+Assembly	TOGGLE_SHOW_MATES_ON_SELECTION_MODE	Show mates mode	own:eye
+Assembly	replicate	Replicate	own:copy
+Assembly	replaceAssemblyPart	Replace instance	own:swap
+Assembly	assemblyLinearPattern	Assembly linear pattern	own:linear-pattern
+Assembly	assemblyCircularPattern	Assembly circular pattern	own:circular-pattern
+Assembly	assemblyMirror	Assembly mirror	own:mirror
+Assembly	mateRelation_GEAR	Gear relation	own:gear
+Assembly	mateRelation_RACK_AND_PINION	Rack and pinion relation	own:gear
+Assembly	mateRelation_SCREW	Screw relation	own:screw
+Assembly	mateRelation_LINEAR	Linear relation	own:swap
+Assembly	assemblyDisplayStates	Display states	own:eye
+Assembly	createInContextPartStudio	Create Part Studio in context	own:plus
+Assembly	load_FORCE	Force	own:force
+Assembly	load_MOMENT	Moment	own:moment
+Render Studio	ID_INSERT	Insert	own:insert
+Render Studio	ID_RENDER_SCENE	Render scene	own:picture
+Render Studio	ID_TRANSFORM	Transform	own:move
+Render Studio	ID_PROJECTOR	Projector	own:light

@@ -1,0 +1,78 @@
+# OrcaSlicer 2.5.3's default shortcuts (src/slic3r/GUI/Shortcuts.cpp, AGPL-3.0), and its icons.
+	orca.new_project	New Project	own:new	Ctrl+N
+	orca.open_project	Open Project	app:menu_open	Ctrl+O
+	orca.save_project	Save Project	app:menu_save	Ctrl+S
+	orca.save_project_as	Save Project As	app:menu_save	Ctrl+Shift+S
+	orca.import_model	Import Model	app:menu_import	Ctrl+I
+	orca.publish_3mf	Publish 3MF	app:menu_publish	Ctrl+Shift+E
+	orca.slice_plate	Slice Plate	own:slice	Ctrl+R
+	orca.export_sliced_file	Export Sliced File	app:menu_export_sliced_file	Ctrl+G
+	orca.print_plate	Print Plate	own:print	Ctrl+Shift+G
+	orca.print_host_queue	Print Host Upload Queue	own:list	Ctrl+J
+	orca.select_all	Select All	own:select-all	Ctrl+A
+	orca.select_all_plates	Select All on All Plates	own:select-all	Ctrl+Shift+A
+	orca.undo	Undo	app:menu_undo	Ctrl+Z
+	orca.redo	Redo	app:menu_redo	Ctrl+Y
+	orca.cut	Cut	app:menu_cut	Ctrl+X
+	orca.copy	Copy	app:menu_copy	Ctrl+C
+	orca.paste	Paste	app:menu_paste	Ctrl+V
+	orca.delete_selected	Delete Selected	app:menu_delete	Delete
+	orca.delete_all	Delete All	app:delete	Ctrl+D
+	orca.clone_selected	Clone Selected	app:add_copies	Ctrl+K
+	orca.add_instance	Add Instance	app:instance_add	Shift+=
+	orca.remove_instance	Remove Instance	app:instance_remove	-
+	orca.toggle_printable	Toggle Printable	own:eye	V
+	orca.reload_from_disk	Reload from Disk	own:refresh	Ctrl+Shift+R
+	orca.arrange	Arrange All Objects	app:toolbar_arrange	A
+	orca.arrange_plate	Arrange on Selected Plates	app:toolbar_arrange	Shift+A
+	orca.orient	Auto Orient	app:toolbar_orient	Q
+	orca.orient_plate	Auto Orient on Current Plate	app:toolbar_orient	Shift+Q
+	orca.move_selection_left	Move Selection Left	own:arrow-left	Left
+	orca.move_selection_right	Move Selection Right	own:arrow-right	Right
+	orca.move_selection_up	Move Selection Back	own:arrow-up	Up
+	orca.move_selection_down	Move Selection Forward	own:arrow-down	Down
+	orca.rotate_selection_left	Rotate 45° Counterclockwise	own:rotate-left	PageUp
+	orca.rotate_selection_right	Rotate 45° Clockwise	own:rotate-right	PageDown
+	orca.gizmo_move	Move	app:toolbar_move	M
+	orca.gizmo_rotate	Rotate	app:toolbar_rotate	R
+	orca.gizmo_scale	Scale	app:toolbar_scale	S
+	orca.gizmo_flatten	Lay on Face	app:toolbar_flatten	F
+	orca.gizmo_cut	Cut Tool	app:toolbar_cut	C
+	orca.gizmo_mesh_boolean	Mesh Boolean	app:toolbar_meshboolean	B
+	orca.gizmo_fdm_supports	Support Painting	app:toolbar_support	L
+	orca.gizmo_seam	Seam Painting	app:toolbar_seam	P
+	orca.gizmo_fuzzy_skin	Fuzzy Skin Painting	app:toolbar_fuzzy_skin_paint	H
+	orca.gizmo_mmu_segmentation	Color Painting	own:palette	N
+	orca.gizmo_emboss	Text	app:toolbar_text	T
+	orca.gizmo_measure	Measure	app:toolbar_measure	U
+	orca.gizmo_assembly	Assemble	app:toolbar_assembly	Y
+	orca.gizmo_brim_ears	Brim Ears	app:toolbar_brimears	E
+	orca.gizmo_displacement	Texture Displacement	app:toolbar_texture_displacement	D
+	orca.go_to_layer	Go to Layer	own:layers	Shift+G
+	orca.layer_slider_up	Layer Up	own:arrow-up	Up
+	orca.layer_slider_down	Layer Down	own:arrow-down	Down
+	orca.moves_slider_start	First Move of Layer	own:previous	Home
+	orca.moves_slider_end	Last Move of Layer	own:next	End
+	orca.view_default	Default View	own:iso	Ctrl+0
+	orca.view_top	Top View	own:top	Ctrl+1
+	orca.view_bottom	Bottom View	own:bottom	Ctrl+2
+	orca.view_front	Front View	own:front	Ctrl+3
+	orca.view_rear	Rear View	own:back	Ctrl+4
+	orca.view_left	Left View	own:left	Ctrl+5
+	orca.view_right	Right View	own:right	Ctrl+6
+	orca.view_plate	Current Plate	app:design_bed	Ctrl+7
+	orca.zoom_in	Zoom In	own:zoom-in	I
+	orca.zoom_out	Zoom Out	own:zoom-out	O
+	orca.show_labels	Show Object Labels	own:tag	Ctrl+E
+	orca.show_collision_volumes	Show Collision Volumes	own:cube	Ctrl+Shift+K
+	orca.show_wireframe	Show Wireframe	own:wireframe	Ctrl+Shift+Enter
+	orca.toggle_gcode_window	Show G-code Window	own:code	C
+	orca.toggle_one_layer_mode	One Layer Mode	own:layers	L
+	orca.preferences	Preferences	app:toolbar_settings	Ctrl+P
+	orca.search	Search	own:find	Ctrl+F
+	orca.switch_view	Prepare / Preview	own:swap	Tab
+	orca.collapse_sidebar	Collapse Sidebar	own:sidebar	Shift+Tab
+	orca.tab_next	Next Tab	own:arrow-right	Ctrl+Tab
+	orca.tab_previous	Previous Tab	own:arrow-left	Ctrl+Shift+Tab
+	orca.keyboard_shortcuts	Keyboard Shortcuts	own:keyboard	Shift+/
+	orca.speed_dial	Speed Dial	own:flash	Space

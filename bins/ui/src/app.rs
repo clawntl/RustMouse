@@ -7,7 +7,9 @@ use std::rc::Rc;
 use eframe::egui::{self, Rect, Ui};
 use rmservice::commands::{self, Command};
 use rmservice::profile::{self, PROFILES, Profile};
-use rmservice::settings::{self, Does, Light, Look, Program, SPEED, Settings, Speed, key_name};
+use rmservice::settings::{
+    self, Does, Light, Look, Press, Program, SPEED, Settings, Speed, key_name,
+};
 use rustmouse_hid::VirtualKey;
 use tidy_store::Store;
 use tidy_ui::{Button, Choice, Glyph, Icon, Row, Status};
@@ -63,6 +65,8 @@ pub struct Window {
     tab: Tab,
     bank: String,
     key: VirtualKey,
+    /// Whose action the card shows.
+    press: Press,
     section: Section,
     adding: Option<Adding>,
     updates: Updates,
@@ -70,6 +74,7 @@ pub struct Window {
     /// It may use the network and the device: not in tests and pictures.
     live: bool,
     commands: Vec<Command>,
+    everywhere: Vec<Command>,
     editor: Editor,
     pictures: Pictures,
     /// The device in the pages, and its picture.
@@ -140,12 +145,14 @@ impl Window {
             tab: Tab::Buttons,
             bank: String::new(),
             key: VirtualKey::Menu,
+            press: Press::Short,
             section: Section::General,
             adding: None,
             updates: updates(None),
             restart: None,
             live: false,
             commands: Vec::new(),
+            everywhere: commands::everywhere(),
             editor: Editor::default(),
             pictures: Pictures::default(),
             device: device::of_model("SpaceMouse Pro").unwrap_or(&device::all()[0]),
@@ -190,6 +197,7 @@ impl Window {
         self.bank = String::new();
         self.commands = Vec::new();
         self.key = VirtualKey::Menu;
+        self.press = Press::Short;
         self.tab = Tab::Buttons;
         if let Some(p) = profile_of(&page) {
             self.bank = p.banks[0].0.into();
@@ -333,7 +341,7 @@ impl Window {
             ui.horizontal(|ui| {
                 let browse = "Browse\u{2026}";
                 if tidy_ui::icon_button(ui, Glyph::Folder, browse, Button::Normal).clicked() {
-                    chosen = windows::browse().map(windows::program);
+                    chosen = windows::browse(true).map(windows::program);
                 }
                 let right = egui::Layout::right_to_left(egui::Align::Center);
                 ui.with_layout(right, |ui| {
@@ -551,22 +559,37 @@ impl Window {
     }
 
     fn device(&mut self, ui: &mut Ui, free: Rect, app: &str, profile: Option<&'static Profile>) {
-        let does = self.does(app, profile, self.key);
+        let does = self.does(app, profile, self.key, self.press);
         if self.device.keys_known()
             && self.editor.in_menu(does.as_ref())
-            && let Some(Does::Menu(menu)) = does
+            && let Some(Does::Menu(mut menu)) = does
         {
-            return self.editor.menu(ui, free, profile, &menu);
+            let before = menu.clone();
+            self.editor
+                .menu(ui, free, profile, &mut menu, &mut self.pictures);
+            if menu != before {
+                self.change(app, profile, Some(Does::Menu(menu)));
+            }
+            return;
         }
         let mut picture = std::mem::take(&mut self.picture);
         let clicked = picture.show(ui, free, self.device, Some(self.key), |key| {
-            let does = self.does(app, profile, key);
-            let changed = self.own(app, key).is_some();
-            (self.describe(app, does.as_ref(), key), changed)
+            let of = |press| self.does(app, profile, key, press);
+            let mut text = self.describe(app, of(Press::Short).as_ref(), key);
+            for (press, name) in [(Press::Long, "Long"), (Press::Double, "Double")] {
+                if let Some(does) = of(press) {
+                    text += &format!("\n{name} press: {}", self.describe(app, Some(&does), key));
+                }
+            }
+            let changed = Press::ALL
+                .into_iter()
+                .any(|press| self.own(app, key, press).is_some());
+            (text, changed)
         });
         self.picture = picture;
         if let Some(key) = clicked.filter(|&k| k != self.key) {
             self.key = key;
+            self.press = Press::Short;
             self.editor = Editor::default();
         }
     }
@@ -584,79 +607,142 @@ impl Window {
             return;
         }
         let key = self.key;
-        let before = self.does(app, profile, key);
+        let title = button_title(key);
+        let short = self.does(app, profile, key, Press::Short);
+        // Held as long as the device's key, so there is nothing to wait for.
+        let keyboard = short.is_none() && profile::keyboard_key(key).is_some();
+        if !self
+            .editor
+            .in_menu(self.does(app, profile, key, self.press).as_ref())
+        {
+            tidy_ui::title(ui, &title);
+            if !keyboard {
+                let names = [
+                    (Press::Short, "Short press"),
+                    (Press::Long, "Long press"),
+                    (Press::Double, "Double press"),
+                ];
+                if tidy_ui::segments(ui, &mut self.press, &names) {
+                    self.editor = Editor::default();
+                }
+                ui.add_space(4.0);
+            }
+        }
+        let press = self.press;
+        let before = self.does(app, profile, key, press);
         let mut does = before.clone();
         let bank = self.bank.clone();
-        let commands: Vec<_> = self
+        let mut commands: Vec<_> = self
             .commands
             .iter()
             .filter(|c| c.bank == bank || c.bank.is_empty())
             .collect();
-        let default = self.default(profile, app, key);
+        // Those of this bank before the same ones for all.
+        let mut seen = std::collections::HashSet::new();
+        commands.sort_by_key(|c| c.bank.is_empty());
+        commands.retain(|c| seen.insert(&c.id));
+        commands.sort_by_key(|c| c.label.to_lowercase());
+        let default = self.default(profile, app, key, press);
         let context = editor::Context {
             profile,
             commands: &commands,
-            // Only a connected application has views and commands.
+            everywhere: &self.everywhere,
+            // Only a connected application has views and motion.
             connected: !app.is_empty() && app != "OrcaSlicer",
-            untouched: untouched(app, key),
-            default: default.clone(),
-            own: self.own(app, key).is_some(),
+            optional: press != Press::Short,
+            untouched: match press {
+                Press::Short => untouched(app, key),
+                _ => "Not used",
+            },
+            default,
+            own: self.own(app, key, press).is_some(),
         };
-        let title = button_title(key);
         self.editor
             .key(ui, &context, &title, &mut does, &mut self.pictures);
-        if does != before {
-            // Back to what it was: nothing to remember.
-            self.set(app, key, does.filter(|d| Some(d) != default.as_ref()));
+        if !self.editor.in_menu(does.as_ref()) {
+            match press {
+                Press::Short => {}
+                Press::Long => tidy_ui::note(ui, "Hold the button for about half a second."),
+                Press::Double => tidy_ui::note(
+                    ui,
+                    "Press the button twice quickly. With a double press set, a short press \
+                     acts a moment later.",
+                ),
+            }
         }
+        if does != before {
+            self.change(app, profile, does);
+        }
+    }
+
+    /// The chosen key does something else now.
+    fn change(&mut self, app: &str, profile: Option<&Profile>, does: Option<Does>) {
+        let default = self.default(profile, app, self.key, self.press);
+        // Back to what it was: nothing to remember.
+        self.set(app, does.filter(|d| Some(d) != default.as_ref()));
     }
 
     /// What the user set.
-    fn own(&self, app: &str, key: VirtualKey) -> Option<&Does> {
+    fn own(&self, app: &str, key: VirtualKey, press: Press) -> Option<&Does> {
+        self.set_in(app, &self.bank, key, press)
+    }
+
+    fn set_in(&self, app: &str, bank: &str, key: VirtualKey, press: Press) -> Option<&Does> {
         let a = self.store.value.apps.get(app)?;
-        a.buttons.get(&self.bank)?.get(&key_name(key))
+        a.of(press).get(bank)?.get(&key_name(key))
     }
 
     /// What it does without that.
-    fn default(&self, profile: Option<&Profile>, app: &str, key: VirtualKey) -> Option<Does> {
+    fn default(
+        &self,
+        profile: Option<&Profile>,
+        app: &str,
+        key: VirtualKey,
+        press: Press,
+    ) -> Option<Does> {
         // The server's order: this bank, then the bank "", the user before
-        // the profile in each.
-        let any = || {
-            let a = self.store.value.apps.get(app)?;
-            a.buttons.get("")?.get(&key_name(key)).cloned()
+        // the profile in each. No profile has long or double presses.
+        let profile_has = |bank: &str| {
+            let profile = profile.filter(|_| press == Press::Short)?;
+            profile.in_bank(bank, key).map(Does::from)
         };
-        let built_in = |bank: &str| profile?.in_bank(bank, key).map(Does::from);
-        if self.bank.is_empty() {
-            built_in("").or_else(|| {
-                let general = || profile::general(key).map(Does::from);
-                if profile.is_some() {
-                    None
-                } else if app.is_empty() {
-                    general()
-                } else {
-                    let rest = self.store.value.apps.get("");
-                    let rest = rest.and_then(|a| a.buttons.get("")?.get(&key_name(key)).cloned());
-                    rest.or_else(general)
-                }
-            })
-        } else {
-            built_in(&self.bank).or_else(any).or_else(|| built_in(""))
+        let user_has = |app: &str| self.set_in(app, "", key, press).cloned();
+        if !self.bank.is_empty() {
+            return profile_has(&self.bank)
+                .or_else(|| user_has(app))
+                .or_else(|| profile_has(""));
         }
-    }
-
-    fn does(&self, app: &str, profile: Option<&Profile>, key: VirtualKey) -> Option<Does> {
-        let own = self.own(app, key).cloned();
-        own.or_else(|| self.default(profile, app, key))
-    }
-
-    fn set(&mut self, app: &str, key: VirtualKey, does: Option<Does>) {
-        let a = self.store.value.apps.entry(app.into()).or_default();
-        let keys = a.buttons.entry(self.bank.clone()).or_default();
-        match does {
-            Some(does) => keys.insert(key_name(key), does),
-            None => keys.remove(&key_name(key)),
+        if profile.is_some() {
+            return profile_has("");
+        }
+        let general = || {
+            let action = profile::general(key).filter(|_| press == Press::Short);
+            action.map(Does::from)
         };
-        a.buttons.retain(|_, keys| !keys.is_empty());
+        let rest = (!app.is_empty()).then(|| user_has("")).flatten();
+        rest.or_else(general)
+    }
+
+    fn does(
+        &self,
+        app: &str,
+        profile: Option<&Profile>,
+        key: VirtualKey,
+        press: Press,
+    ) -> Option<Does> {
+        let own = self.own(app, key, press).cloned();
+        own.or_else(|| self.default(profile, app, key, press))
+    }
+
+    fn set(&mut self, app: &str, does: Option<Does>) {
+        let a = self.store.value.apps.entry(app.into()).or_default();
+        let buttons = a.of_mut(self.press);
+        let keys = buttons.entry(self.bank.clone()).or_default();
+        match does {
+            Some(does) => keys.insert(key_name(self.key), does),
+            None => keys.remove(&key_name(self.key)),
+        };
+        buttons.retain(|_, keys| !keys.is_empty());
         // An application the user added stays in the list.
         if *a == Default::default() && (app.is_empty() || profile_named(app).is_some()) {
             self.store.value.apps.remove(app);
@@ -668,13 +754,19 @@ impl Window {
         match does {
             None => untouched(app, key).into(),
             Some(Does::Nothing) => "Nothing".into(),
-            Some(Does::Command(id)) => editor::label_of(&self.commands, id),
+            Some(Does::Command(id)) => {
+                editor::label_of(self.commands.iter().chain(&self.everywhere), id)
+            }
             Some(Does::Button(name)) => {
                 let named = |k: &VirtualKey| key_name(*k) == *name;
                 let key = VirtualKey::ALL.into_iter().find(named);
                 format!("View: {}", key.map_or("?", view_title))
             }
             Some(Does::Keys(keys)) => keys.clone(),
+            Some(Does::Text(text)) => format!("Type: {text}"),
+            Some(Does::Open(target)) => format!("Open: {target}"),
+            Some(Does::Click(click)) => editor::click_title(*click).into(),
+            Some(Does::Motion(motion)) => editor::motion_title(*motion).into(),
             Some(Does::Menu(menu)) => format!("Menu: {}", menu.title),
             Some(Does::Settings) => "RustMouse settings".into(),
         }
@@ -1012,6 +1104,29 @@ mod tests {
             self.window.run();
         }
 
+        /// Moves the pointer over the radial menu, in parts of its size from
+        /// the middle, and presses or releases the button.
+        fn pointer(&mut self, [x, y]: [f32; 2], pressed: Option<bool>) {
+            let picture = self.window.get_by_label("Radial menu").rect();
+            let pos = picture.center() + picture.height() * egui::vec2(x, y);
+            let events = &mut self.window.input_mut().events;
+            events.push(egui::Event::PointerMoved(pos));
+            events.extend(pressed.map(|pressed| egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Default::default(),
+            }));
+            self.window.run();
+        }
+
+        /// Types into the search field, which has the focus.
+        fn search(&mut self, text: &str) {
+            let fields = self.window.get_all_by_role(Role::TextInput);
+            fields.last().unwrap().type_text(text);
+            self.window.run();
+        }
+
         /// Chooses another kind of action.
         fn kind(&mut self, name: &str) {
             self.window
@@ -1045,14 +1160,8 @@ mod tests {
         let four = |t: &Test| t.saved("SolidWorks", "swDocDRAWING", "K4");
         assert_eq!(four(&t), Some(Does::Nothing));
         t.kind("Run a command");
-        let search = |t: &Test| {
-            let fields = t.window.get_all_by_role(Role::TextInput);
-            fields.last().unwrap().type_text("meas");
-        };
-        // The search field has the focus.
         t.click("Command");
-        search(&t);
-        t.window.run();
+        t.search("meas");
         t.click("Measure");
         assert_eq!(four(&t), Some(Does::Command("APP_92".into())));
         // Another bank keeps its own.
@@ -1069,25 +1178,9 @@ mod tests {
         t.click("OrcaSlicer");
         t.click("Edit menu");
         // The item at the top.
-        let picture = t.window.get_by_label("Radial menu").rect();
-        let at = picture.center() - egui::vec2(0.0, 0.29 * picture.height());
-        t.window
-            .input_mut()
-            .events
-            .push(egui::Event::PointerMoved(at));
-        for pressed in [true, false] {
-            t.window
-                .input_mut()
-                .events
-                .push(egui::Event::PointerButton {
-                    pos: at,
-                    button: egui::PointerButton::Primary,
-                    pressed,
-                    modifiers: Default::default(),
-                });
-        }
-        t.window.run();
-        t.click("Remove");
+        t.pointer([0.0, -0.29], Some(true));
+        t.pointer([0.0, -0.29], Some(false));
+        t.click("Remove item");
         let menu = |t: &Test| match t.saved("OrcaSlicer", "", "Menu") {
             Some(Does::Menu(m)) => m,
             other => panic!("{other:?}"),
@@ -1095,10 +1188,61 @@ mod tests {
         let labels: Vec<_> = menu(&t).items.into_iter().map(|i| i.label).collect();
         assert_eq!(labels.len(), 7);
         assert!(!labels.contains(&"Scale".into()), "{labels:?}");
+        // From the top to the right: the second place of seven is near.
+        t.pointer([0.0, -0.29], Some(true));
+        t.pointer([0.1, -0.27], None);
+        t.pointer([0.24, -0.18], None);
+        t.pointer([0.24, -0.18], Some(false));
+        let moved: Vec<_> = menu(&t).items.into_iter().map(|i| i.label).collect();
+        assert_eq!(moved[..2], [labels[1].clone(), labels[0].clone()]);
+        // The moved one is chosen; the new one comes after it.
         t.click("Add item");
-        assert_eq!(menu(&t).items.last().unwrap().label, "Save");
+        assert_eq!(menu(&t).items[2].label, "New item");
+        t.click("Command");
+        t.search("brim");
+        t.click("Brim Ears");
+        t.click("Icon");
+        t.search("star");
+        t.click("Star");
+        let new = menu(&t).items.remove(2);
+        assert_eq!(new.label, "Brim Ears");
+        assert_eq!(new.does, Does::Command("orca.gizmo_brim_ears".into()));
+        assert_eq!(new.icon.as_deref(), Some("own:star"));
+        t.window.key_press(egui::Key::Delete);
+        t.window.run();
+        assert_eq!(menu(&t).items.len(), 7);
         t.click("Reset all");
         assert_eq!(t.saved("OrcaSlicer", "", "Menu"), None);
+    }
+
+    #[test]
+    fn long_and_double_presses() {
+        let mut t = Test::new("press");
+        t.click("SolidWorks");
+        t.click("4");
+        t.click("Long press");
+        t.kind("Change the motion");
+        t.click("Double press");
+        t.kind("Open a program, file or web page");
+        let of = |t: &Test, press| {
+            let s = Settings::load(&t.folder.join("settings.json")).unwrap();
+            let app = s.apps.get("SolidWorks").cloned().unwrap_or_default();
+            app.of(press)
+                .get("swDocPART")
+                .and_then(|k| k.get("K4").cloned())
+        };
+        let turn = Does::Motion(rmservice::profile::Motion::Turn);
+        assert_eq!(of(&t, Press::Long), Some(turn));
+        assert_eq!(of(&t, Press::Double), Some(Does::Open(String::new())));
+        assert_eq!(of(&t, Press::Short), None);
+        t.kind("Not used");
+        t.click("Long press");
+        t.click("Reset");
+        let s = Settings::load(&t.folder.join("settings.json")).unwrap();
+        assert!(s.apps.is_empty());
+        // The keyboard's own keys are held down as they are.
+        t.click("Esc");
+        assert!(t.window.query_by_label("Long press").is_none());
     }
 
     #[test]

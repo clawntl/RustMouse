@@ -11,6 +11,9 @@
 //! settings there.
 
 use rustmouse_hid::VirtualKey;
+use serde::{Deserialize, Serialize};
+
+use crate::tables;
 
 /// A keyboard key by Windows virtual-key code, and whether it goes down.
 pub type KeyStroke = (u16, bool);
@@ -24,6 +27,14 @@ pub enum Action {
     Key(VirtualKey),
     /// Typed on the keyboard.
     Keys(&'static [KeyStroke]),
+    /// Text that is typed.
+    Text(&'static str),
+    /// Opens a program, a file, a folder or a web page.
+    Launch(&'static str),
+    /// Clicks with the mouse.
+    Click(Click),
+    /// Changes how the cap moves things, for now.
+    Motion(Motion),
     /// Opens a radial menu.
     Menu(&'static Menu),
     /// Opens the settings window.
@@ -31,11 +42,48 @@ pub enum Action {
     Nothing,
 }
 
+/// A click with the mouse, where the pointer is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Click {
+    Left,
+    Double,
+    Right,
+    Middle,
+}
+
+/// A change to the motion that lasts until it is taken back or the server
+/// ends. It does not touch the settings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Motion {
+    /// Turning, on and off.
+    Turn,
+    /// Moving, on and off.
+    Move,
+    /// Only the strongest direction, on and off.
+    Dominant,
+    Faster,
+    Slower,
+}
+
+impl Action {
+    /// Commands that are shortcuts with a name, as those shortcuts.
+    pub fn typed(self) -> Self {
+        match self {
+            Action::Command(id) => tables::keys(id).map_or(self, Action::Keys),
+            _ => self,
+        }
+    }
+}
+
 /// A radial menu. The first item is at the top, the others follow clockwise.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Menu {
     pub title: &'static str,
     pub items: &'static [(&'static str, Action)],
+    /// Names of icons ([`crate::icons`]) to show instead of the actions' own.
+    pub icons: &'static [Option<&'static str>],
 }
 
 pub type Keys = &'static [(VirtualKey, Action)];
@@ -59,22 +107,18 @@ const fn cmd(id: &'static str) -> Action {
     Action::Command(id)
 }
 
-/// A key pressed and released, or the same with Ctrl held.
-macro_rules! tap {
-    ($k:expr) => {
-        Action::Keys(&[($k as u16, true), ($k as u16, false)])
-    };
-}
+/// Keys pressed and released while Ctrl is held.
 macro_rules! ctrl {
     ($($k:expr),+) => {
         Action::Keys(&[$((CTRL, true), ($k as u16, true), ($k as u16, false), (CTRL, false)),+])
     };
 }
 
-const CANCEL: (&str, Action) = ("Esc", tap!(ESC));
+const CANCEL: (&str, Action) = ("Esc", cmd("windows.cancel"));
 
 static VIEWS: Menu = Menu {
     title: "Views",
+    icons: &[],
     items: &[
         ("Top", Action::Key(VirtualKey::Top)),
         ("Front", Action::Key(VirtualKey::Front)),
@@ -90,21 +134,23 @@ static VIEWS: Menu = Menu {
 /// For applications without a profile.
 static EDIT: Menu = Menu {
     title: "Edit",
+    icons: &[],
     items: &[
-        ("Copy", ctrl!('C')),
-        ("Paste", ctrl!('V')),
-        ("Redo", ctrl!('Y')),
-        ("Save", ctrl!('S')),
-        ("Select All", ctrl!('A')),
+        ("Copy", cmd("windows.copy")),
+        ("Paste", cmd("windows.paste")),
+        ("Redo", cmd("windows.redo")),
+        ("Save", cmd("windows.save")),
+        ("Select All", cmd("windows.select_all")),
         ("Settings", Action::Settings),
-        ("Find", ctrl!('F')),
-        ("Undo", ctrl!('Z')),
-        ("Cut", ctrl!('X')),
+        ("Find", cmd("windows.find")),
+        ("Undo", cmd("windows.undo")),
+        ("Cut", cmd("windows.cut")),
     ],
 };
 
 static ONSHAPE_PART: Menu = Menu {
     title: "Part Studio",
+    icons: &[],
     items: &[
         ("Sketch", cmd("newSketch")),
         ("Extrude", cmd("extrude")),
@@ -118,6 +164,7 @@ static ONSHAPE_PART: Menu = Menu {
 };
 static ONSHAPE_PART_CREATE: Menu = Menu {
     title: "Create",
+    icons: &[],
     items: &[
         ("Extrude", cmd("extrude")),
         ("Revolve", cmd("revolve")),
@@ -131,6 +178,7 @@ static ONSHAPE_PART_CREATE: Menu = Menu {
 };
 static ONSHAPE_PART_TOOLS: Menu = Menu {
     title: "Part Tools",
+    icons: &[],
     items: &[
         ("Hole", cmd("hole")),
         ("Fillet", cmd("fillet")),
@@ -144,6 +192,7 @@ static ONSHAPE_PART_TOOLS: Menu = Menu {
 };
 static ONSHAPE_SKETCH: Menu = Menu {
     title: "Sketch",
+    icons: &[],
     items: &[
         ("Dimension", cmd("DIMENSION")),
         ("Line", cmd("LINESEGMENT")),
@@ -157,6 +206,7 @@ static ONSHAPE_SKETCH: Menu = Menu {
 };
 static ONSHAPE_SKETCH_CREATE: Menu = Menu {
     title: "Draw",
+    icons: &[],
     items: &[
         ("Line", cmd("LINESEGMENT")),
         ("Spline", cmd("SPLINE")),
@@ -170,6 +220,7 @@ static ONSHAPE_SKETCH_CREATE: Menu = Menu {
 };
 static ONSHAPE_SKETCH_TOOLS: Menu = Menu {
     title: "Sketch Tools",
+    icons: &[],
     items: &[
         ("Trim", cmd("TRIM")),
         ("Extend", cmd("EXTEND")),
@@ -183,6 +234,7 @@ static ONSHAPE_SKETCH_TOOLS: Menu = Menu {
 };
 static ONSHAPE_ASSEMBLY: Menu = Menu {
     title: "Assembly",
+    icons: &[],
     items: &[
         ("Insert", cmd("insertPartOrAssembly")),
         ("Mate Connector", cmd("mateConnector")),
@@ -196,6 +248,7 @@ static ONSHAPE_ASSEMBLY: Menu = Menu {
 };
 static ONSHAPE_MATES: Menu = Menu {
     title: "Mates",
+    icons: &[],
     items: &[
         ("Fastened", cmd("mate_FASTENED")),
         ("Revolute", cmd("mate_REVOLUTE")),
@@ -209,6 +262,7 @@ static ONSHAPE_MATES: Menu = Menu {
 };
 static ONSHAPE_ASSEMBLY_TOOLS: Menu = Menu {
     title: "Assembly Tools",
+    icons: &[],
     items: &[
         ("Tangent Mate", cmd("geometryMate_TANGENT")),
         ("Replace Instance", cmd("replaceAssemblyPart")),
@@ -223,6 +277,7 @@ static ONSHAPE_ASSEMBLY_TOOLS: Menu = Menu {
 
 static SOLIDWORKS_FILE: Menu = Menu {
     title: "SolidWorks",
+    icons: &[],
     items: &[
         ("Full Screen", cmd("APP_619")),
         ("New", cmd("APP_1")),
@@ -232,6 +287,7 @@ static SOLIDWORKS_FILE: Menu = Menu {
 };
 static SOLIDWORKS_PART: Menu = Menu {
     title: "Part",
+    icons: &[],
     items: &[
         ("Sketch", cmd("APP_45")),
         ("Smart Dimension", cmd("APP_38")),
@@ -245,6 +301,7 @@ static SOLIDWORKS_PART: Menu = Menu {
 };
 static SOLIDWORKS_SKETCH: Menu = Menu {
     title: "Sketch Tools",
+    icons: &[],
     items: &[
         ("Line", cmd("APP_43")),
         ("Centerline", cmd("APP_49")),
@@ -258,6 +315,7 @@ static SOLIDWORKS_SKETCH: Menu = Menu {
 };
 static SOLIDWORKS_FEATURES: Menu = Menu {
     title: "Features",
+    icons: &[],
     items: &[
         ("Extruded Boss", cmd("APP_8")),
         ("Revolved Boss", cmd("APP_24")),
@@ -271,6 +329,7 @@ static SOLIDWORKS_FEATURES: Menu = Menu {
 };
 static SOLIDWORKS_ASSEMBLY: Menu = Menu {
     title: "Assembly",
+    icons: &[],
     items: &[
         ("Insert Components", cmd("APP_13")),
         ("Mate", cmd("APP_90")),
@@ -284,6 +343,7 @@ static SOLIDWORKS_ASSEMBLY: Menu = Menu {
 };
 static SOLIDWORKS_DRAWING: Menu = Menu {
     title: "Drawing",
+    icons: &[],
     items: &[
         ("Model View", cmd("APP_77")),
         ("Projected View", cmd("APP_28")),
@@ -297,6 +357,7 @@ static SOLIDWORKS_DRAWING: Menu = Menu {
 };
 static SOLIDWORKS_ANNOTATE: Menu = Menu {
     title: "Annotations",
+    icons: &[],
     items: &[
         ("Smart Dimension", cmd("APP_38")),
         ("Balloon", cmd("APP_37")),
@@ -311,6 +372,7 @@ static SOLIDWORKS_ANNOTATE: Menu = Menu {
 
 static KICAD_PCB: Menu = Menu {
     title: "PCB",
+    icons: &[],
     items: &[
         ("Footprint", cmd("pcbnew.EditorControl.placeFootprint")),
         ("Pad", cmd("pcbnew.PadTool.placePad")),
@@ -327,12 +389,13 @@ static KICAD_PCB: Menu = Menu {
 };
 static KICAD_3D: Menu = Menu {
     title: "3D Viewer",
+    icons: &[],
     items: &[
         ("Preferences", cmd("common.SuiteControl.openPreferences")),
         ("Hotkeys", cmd("common.SuiteControl.listHotKeys")),
         ("Help", cmd("common.SuiteControl.help")),
         ("Flip Board", cmd("3DViewer.Control.flipView")),
-        ("Show Axis", cmd("3DViewer.Control.showAxis")),
+        ("Navigator", cmd("3DViewer.Control.showNavigator")),
         ("Refresh", cmd("common.Control.zoomRedraw")),
         CANCEL,
         ("Orthographic", cmd("3DViewer.Control.toggleOrtho")),
@@ -340,6 +403,7 @@ static KICAD_3D: Menu = Menu {
 };
 static KICAD_SCHEMATIC: Menu = Menu {
     title: "Schematic",
+    icons: &[],
     items: &[
         ("Symbol", cmd("eeschema.InteractiveDrawing.placeSymbol")),
         ("Pin", cmd("eeschema.SymbolDrawing.placeSymbolPin")),
@@ -356,6 +420,7 @@ static KICAD_SCHEMATIC: Menu = Menu {
 };
 static KICAD_DRAW: Menu = Menu {
     title: "Draw",
+    icons: &[],
     items: &[
         (
             "Wire",
@@ -384,6 +449,7 @@ static KICAD_DRAW: Menu = Menu {
 };
 static KICAD_SYMBOL: Menu = Menu {
     title: "Symbol Editor",
+    icons: &[],
     items: &[
         ("Lines", cmd("eeschema.SymbolDrawing.drawSymbolLines")),
         ("Arc", cmd("eeschema.InteractiveDrawing.drawArc")),
@@ -402,27 +468,35 @@ static KICAD_SYMBOL: Menu = Menu {
     ],
 };
 
+// Stock has the four commands of the keys here. The others are buttons of
+// Fusion's toolbar too.
 static FUSION: Menu = Menu {
     title: "Fusion",
+    icons: &[],
     items: &[
+        ("Sketch", cmd("SketchCreate")),
         ("Extrude", cmd("Extrude")),
         ("Revolve", cmd("Revolve")),
         ("Hole", cmd("FusionHoleCommand")),
+        ("Fillet", cmd("FusionFilletEdgesCommand")),
         ("Rectangular Pattern", cmd("PatternRectangular")),
+        CANCEL,
+        ("Press Pull", cmd("FusionPressPullCommand")),
     ],
 };
 
 static ORCA: Menu = Menu {
     title: "OrcaSlicer",
+    icons: &[],
     items: &[
-        ("Scale", tap!('S')),
-        ("Rotate", tap!('R')),
-        ("Redo", ctrl!('Y')),
-        ("Lay on Face", tap!('F')),
-        ("Slice Plate", ctrl!('R')),
-        ("Support Painting", tap!('L')),
-        ("Undo", ctrl!('Z')),
-        ("Move", tap!('M')),
+        ("Scale", cmd("orca.gizmo_scale")),
+        ("Rotate", cmd("orca.gizmo_rotate")),
+        ("Redo", cmd("orca.redo")),
+        ("Lay on Face", cmd("orca.gizmo_flatten")),
+        ("Slice Plate", cmd("orca.slice_plate")),
+        ("Support Painting", cmd("orca.gizmo_fdm_supports")),
+        ("Undo", cmd("orca.undo")),
+        ("Move", cmd("orca.gizmo_move")),
     ],
 };
 
@@ -538,7 +612,8 @@ pub static PROFILES: [Profile; 5] = [
                 "EDA_3D_CANVAS",
                 &[
                     (MenuKey, Open(&KICAD_3D)),
-                    (K1, cmd("3DViewer.Control.showAxis")),
+                    // Stock has showAxis, which KiCad 10 no longer has.
+                    (K1, cmd("3DViewer.Control.showNavigator")),
                     (K2, cmd("common.Control.zoomRedraw")),
                     (K3, cmd("3DViewer.Control.flipView")),
                     (K4, cmd("3DViewer.Control.toggleOrtho")),
@@ -578,11 +653,11 @@ pub static PROFILES: [Profile; 5] = [
             "",
             &[
                 (MenuKey, Open(&ORCA)),
-                (K1, tap!('M')), // Move
-                (K2, tap!('S')), // Scale
-                (K3, tap!('R')), // Rotate
-                (K4, tap!('F')), // Lay on Face
-                (Fit, ctrl!('0')),
+                (K1, cmd("orca.gizmo_move")),
+                (K2, cmd("orca.gizmo_scale")),
+                (K3, cmd("orca.gizmo_rotate")),
+                (K4, cmd("orca.gizmo_flatten")),
+                (Fit, cmd("orca.view_default")),
                 // The stock profile goes to the default view before others.
                 (Top, ctrl!('0', '1')),
                 (Front, ctrl!('0', '3')),

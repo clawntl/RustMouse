@@ -2,23 +2,29 @@
 
 use eframe::egui::{self, Align, Layout, Rect, Ui, vec2};
 use rmservice::commands::Command;
-use rmservice::profile::Profile;
+use rmservice::profile::{Click, Motion, Profile};
 use rmservice::settings::{Does, ItemText, MENU_ITEMS, MenuText, key_name};
 use rmservice::shortcut;
+use rmservice::{drawings, icons};
 use rustmouse_hid::VirtualKey;
-use tidy_ui::{Button, Choice, Glyph, Row, size};
+use tidy_ui::{Button, Choice, Glyph, Icon, Row, size};
 
 use crate::app::view_title;
 use crate::pictures::Pictures;
 use crate::preview::Preview;
+use crate::windows;
 
 /// Where the key is.
 pub struct Context<'a> {
     pub profile: Option<&'static Profile>,
-    /// The commands to choose from.
+    /// The application's commands.
     pub commands: &'a [&'a Command],
-    /// Whether the application takes commands and views.
+    /// Shortcuts with a name, for every application.
+    pub everywhere: &'a [Command],
+    /// Whether the application gets views and motion from RustMouse.
     pub connected: bool,
+    /// The key may be left without an action of its own.
+    pub optional: bool,
     /// What the key does if nothing is set.
     pub untouched: &'static str,
     /// What it does without the user's change, and whether there is one.
@@ -36,8 +42,8 @@ pub struct Editor {
     /// A shortcut being typed that is none yet.
     typing: Option<String>,
     recording: bool,
-    /// The list of commands is open.
-    listed: bool,
+    /// A list with a search field is open.
+    listed: Option<String>,
 }
 
 /// The views of [`Kind::View`].
@@ -55,9 +61,37 @@ enum Kind {
     Command,
     View,
     Keys,
+    Text,
+    Open,
+    Click,
+    Motion,
     Menu,
     Settings,
     Nothing,
+}
+
+const CLICKS: [(Click, &str); 4] = [
+    (Click::Left, "Left Click"),
+    (Click::Double, "Double Click"),
+    (Click::Right, "Right Click"),
+    (Click::Middle, "Middle Click"),
+];
+
+const MOTIONS: [(Motion, &str); 5] = [
+    (Motion::Turn, "Lock Rotation"),
+    (Motion::Move, "Lock Movement"),
+    (Motion::Dominant, "One Direction"),
+    (Motion::Faster, "Faster"),
+    (Motion::Slower, "Slower"),
+];
+
+/// What a click or a change of the motion is called.
+pub fn click_title(click: Click) -> &'static str {
+    CLICKS.iter().find(|c| c.0 == click).map_or("", |c| c.1)
+}
+
+pub fn motion_title(motion: Motion) -> &'static str {
+    MOTIONS.iter().find(|m| m.0 == motion).map_or("", |m| m.1)
 }
 
 impl Kind {
@@ -68,6 +102,10 @@ impl Kind {
             Some(Does::Command(_)) => Kind::Command,
             Some(Does::Button(_)) => Kind::View,
             Some(Does::Keys(_)) => Kind::Keys,
+            Some(Does::Text(_)) => Kind::Text,
+            Some(Does::Open(_)) => Kind::Open,
+            Some(Does::Click(_)) => Kind::Click,
+            Some(Does::Motion(_)) => Kind::Motion,
             Some(Does::Menu(_)) => Kind::Menu,
             Some(Does::Settings) => Kind::Settings,
         }
@@ -79,14 +117,18 @@ impl Kind {
             Kind::Command => "Run a command",
             Kind::View => "Go to a view",
             Kind::Keys => "Press a keyboard shortcut",
+            Kind::Text => "Type text",
+            Kind::Open => "Open a program, file or web page",
+            Kind::Click => "Click the mouse",
+            Kind::Motion => "Change the motion",
             Kind::Menu => "Open a radial menu",
             Kind::Settings => "Open the RustMouse settings",
             Kind::Nothing => "Do nothing",
         }
     }
 
-    fn glyph(self) -> Glyph {
-        match self {
+    fn icon(self, ui: &Ui, pictures: &mut Pictures) -> Option<Icon> {
+        let glyph = match self {
             Kind::Untouched => Glyph::Window,
             Kind::Command => Glyph::Play,
             Kind::View => Glyph::Cube,
@@ -94,7 +136,12 @@ impl Kind {
             Kind::Menu => Glyph::Radial,
             Kind::Settings => Glyph::Sliders,
             Kind::Nothing => Glyph::None,
-        }
+            Kind::Open => Glyph::Folder,
+            Kind::Text => return pictures.icon(ui.ctx(), None, "own:text"),
+            Kind::Click => return pictures.icon(ui.ctx(), None, "own:mouse-left"),
+            Kind::Motion => return pictures.icon(ui.ctx(), None, "own:move"),
+        };
+        Some(glyph.into())
     }
 
     /// An action of this kind to start from.
@@ -105,18 +152,21 @@ impl Kind {
             Kind::Command => Does::Command(String::new()),
             Kind::View => Does::Button(key_name(VirtualKey::Fit)),
             Kind::Keys => Does::Keys("Ctrl+Z".into()),
+            Kind::Text => Does::Text(String::new()),
+            Kind::Open => Does::Open(String::new()),
+            Kind::Click => Does::Click(Click::Left),
+            Kind::Motion => Does::Motion(Motion::Turn),
             Kind::Settings => Does::Settings,
             Kind::Nothing => Does::Nothing,
             Kind::Menu => Does::Menu(MenuText {
                 title: "My menu".into(),
                 items: ["Undo", "Redo", "Copy", "Paste"]
-                    .into_iter()
-                    .zip(["Ctrl+Z", "Ctrl+Y", "Ctrl+C", "Ctrl+V"])
-                    .map(|(label, keys)| ItemText {
+                    .map(|label| ItemText {
                         label: label.into(),
-                        does: Does::Keys(keys.into()),
+                        does: Does::Command(format!("windows.{}", label.to_lowercase())),
+                        icon: None,
                     })
-                    .collect(),
+                    .into(),
             }),
         })
     }
@@ -144,9 +194,17 @@ impl Editor {
     }
 
     /// The menu to edit; a click on an item selects it.
-    pub fn menu(&mut self, ui: &mut Ui, area: Rect, profile: Option<&Profile>, menu: &MenuText) {
+    pub fn menu(
+        &mut self,
+        ui: &mut Ui,
+        area: Rect,
+        profile: Option<&'static Profile>,
+        menu: &mut MenuText,
+        pictures: &mut Pictures,
+    ) {
         let before = self.item;
-        self.preview.show(ui, area, profile, menu, &mut self.item);
+        self.preview
+            .show(ui, area, profile, menu, &mut self.item, pictures);
         if self.item != before {
             self.forget();
         }
@@ -166,8 +224,7 @@ impl Editor {
         {
             return self.menu_card(ui, context, title, menu, pictures);
         }
-        tidy_ui::title(ui, title);
-        self.kind(ui, context, does, true);
+        self.kind(ui, context, does, true, pictures);
         if let Some(does) = does {
             self.details(ui, context, does, pictures);
         }
@@ -195,17 +252,25 @@ impl Editor {
     }
 
     /// The choice of a kind. Menus cannot be in menus.
-    fn kind(&mut self, ui: &mut Ui, context: &Context, does: &mut Option<Does>, key: bool) {
+    fn kind(
+        &mut self,
+        ui: &mut Ui,
+        context: &Context,
+        does: &mut Option<Does>,
+        key: bool,
+        pictures: &mut Pictures,
+    ) {
         let before = Kind::of(does.as_ref());
         let mut kind = before;
         let offered = |k: Kind| {
             k == before
                 || match k {
-                    // Only what it is already: "Reset" goes back.
-                    Kind::Untouched => false,
-                    Kind::Command | Kind::View => context.connected,
-                    Kind::Menu | Kind::Nothing => key,
-                    Kind::Keys | Kind::Settings => true,
+                    // Or only what it is already: "Reset" goes back.
+                    Kind::Untouched => key && context.optional,
+                    Kind::View | Kind::Motion => context.connected,
+                    Kind::Menu => key,
+                    Kind::Nothing => key && !context.optional,
+                    _ => true,
                 }
         };
         let kinds: Vec<_> = [
@@ -214,13 +279,17 @@ impl Editor {
             Kind::View,
             Kind::Keys,
             Kind::Menu,
+            Kind::Text,
+            Kind::Open,
+            Kind::Click,
+            Kind::Motion,
             Kind::Settings,
             Kind::Nothing,
         ]
         .into_iter()
         .filter(|&k| offered(k))
         .map(|k| Choice {
-            icon: Some(k.glyph().into()),
+            icon: k.icon(ui, pictures),
             ..Choice::new(k, k.title(context.untouched))
         })
         .collect();
@@ -245,22 +314,46 @@ impl Editor {
         match does {
             Does::Command(id) => self.command(ui, context, id, pictures),
             Does::Button(name) => {
-                let views = VIEWS.map(|k| {
-                    let value = key_name(k);
-                    let icon = pictures.view(ui.ctx(), &value);
-                    let icon = icon.or(Some(Glyph::Cube.into()));
-                    let name = view_title(k);
-                    Choice {
-                        icon,
-                        ..Choice::new(value, name)
+                let views = VIEWS.map(|k| (key_name(k), view_title(k)));
+                choice(ui, "View", name, &views, Does::Button, pictures)
+            }
+            Does::Click(click) => choice(ui, "Click", click, &CLICKS, Does::Click, pictures),
+            Does::Motion(motion) => {
+                let label = choice(ui, "Change", motion, &MOTIONS, Does::Motion, pictures);
+                let text = match motion {
+                    Motion::Turn | Motion::Move | Motion::Dominant => {
+                        "Once for on, once more for off."
                     }
+                    Motion::Faster | Motion::Slower => {
+                        "One step each time. The speed settings stay as they are."
+                    }
+                };
+                tidy_ui::note(ui, text);
+                label
+            }
+            Does::Text(text) => {
+                tidy_ui::field(ui, "Text", |ui| {
+                    tidy_ui::text_field(ui, text, "Text to type", ui.available_width())
                 });
-                let changed = tidy_ui::field(ui, "View", |ui| {
-                    let width = ui.available_width();
-                    tidy_ui::dropdown(ui, "View", name, &views, width)
+                tidy_ui::note(
+                    ui,
+                    "It is typed where the cursor is. Not for passwords: anyone who can read the settings can read it.",
+                );
+                None
+            }
+            Does::Open(target) => {
+                tidy_ui::field(ui, "Open", |ui| {
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if tidy_ui::button(ui, "Browse", Button::Normal).clicked()
+                            && let Some(path) = windows::browse(false)
+                        {
+                            *target = path.to_string_lossy().into_owned();
+                        }
+                        let hint = "A program, a file or https://\u{2026}";
+                        tidy_ui::text_field(ui, target, hint, ui.available_width())
+                    });
                 });
-                let view = views.iter().find(|v| v.value == *name);
-                view.filter(|_| changed).map(|v| v.name.to_owned())
+                None
             }
             Does::Keys(keys) => {
                 self.keys(ui, keys);
@@ -285,58 +378,138 @@ impl Editor {
         id: &mut String,
         pictures: &mut Pictures,
     ) -> Option<String> {
-        if let Some(p) = context.profile {
-            pictures.read(p, context.commands);
+        let app = context.profile;
+        let groups = [
+            (app.map_or("", |p| p.title), context.commands.to_vec()),
+            ("Every application", context.everywhere.iter().collect()),
+        ];
+        let current = groups.iter().flat_map(|g| &g.1).find(|c| c.id == *id);
+        let picture = current.and_then(|c| pictures.command(ui.ctx(), app, c));
+        let shown = match (current, &**id) {
+            (Some(c), _) => &c.label,
+            (None, "") => "Choose a command",
+            (None, id) => id,
+        };
+        let shown = (shown.to_owned(), picture.or(Some(Glyph::Play.into())));
+        let mut rows = Vec::new();
+        for (title, commands) in &groups {
+            rows.extend((!commands.is_empty()).then_some(Entry::Group(title)));
+            rows.extend(commands.iter().map(|c| Entry::Row {
+                value: *c,
+                name: &c.label,
+            }));
         }
-        let mut icon = |ui: &Ui, id: &str| {
-            let own = pictures.command(ui.ctx(), context.profile?, id);
+        let icon = |ui: &Ui, c: &&Command| {
+            let own = pictures.command(ui.ctx(), app, c);
             own.or(Some(Glyph::Play.into()))
         };
-        let shown = label_of(context.commands.iter().copied(), id);
-        let picture = icon(ui, id);
+        let selected = |c: &&Command| c.id == *id;
+        let chosen = self.list(ui, "Command", shown, &rows, selected, icon)?;
+        *id = chosen.id.clone();
+        Some(chosen.label.clone())
+    }
+
+    /// The choice of an icon. `None` is the action's own.
+    fn icon(
+        &mut self,
+        ui: &mut Ui,
+        context: &Context,
+        item: &mut ItemText,
+        pictures: &mut Pictures,
+    ) {
+        let app = context.profile;
+        let own = pictures.name_for(app, &item.label, &item.does);
+        let name = item.icon.as_ref().or(own.as_ref());
+        let picture = name.and_then(|n| pictures.icon(ui.ctx(), app, n));
+        let shown = match &item.icon {
+            Some(name) => icons::title(name),
+            None => "Automatic".into(),
+        };
+        let offered = pictures.offered(app);
+        let titles: Vec<_> = offered.iter().map(|n| icons::title(n)).collect();
+        let ours: Vec<_> = drawings::all()
+            .map(|(name, title)| (format!("own:{name}"), title))
+            .collect();
+        let mut rows = vec![Entry::Row {
+            value: None,
+            name: "Automatic",
+        }];
+        if let Some(app) = app.filter(|_| !offered.is_empty()) {
+            rows.push(Entry::Group(app.title));
+        }
+        rows.extend(offered.iter().zip(&titles).map(|(value, name)| Entry::Row {
+            value: Some(value),
+            name,
+        }));
+        rows.push(Entry::Group("RustMouse"));
+        rows.extend(ours.iter().map(|(value, name)| Entry::Row {
+            value: Some(value),
+            name,
+        }));
+        let icon =
+            |ui: &Ui, name: &Option<&String>| pictures.icon(ui.ctx(), app, name.or(own.as_ref())?);
+        let selected = |name: &Option<&String>| *name == item.icon.as_ref();
+        let chosen = self.list(ui, "Icon", (shown, picture), &rows, selected, icon);
+        if let Some(name) = chosen {
+            item.icon = name.cloned();
+        }
+    }
+
+    /// A field that opens a long list with a search field. Gives what was
+    /// chosen.
+    fn list<T: Clone>(
+        &mut self,
+        ui: &mut Ui,
+        title: &str,
+        (shown, picture): (String, Option<Icon>),
+        rows: &[Entry<T>],
+        selected: impl Fn(&T) -> bool,
+        mut icon: impl FnMut(&Ui, &T) -> Option<Icon>,
+    ) -> Option<T> {
         let mut chosen = None;
         let mut listed = false;
-        tidy_ui::field(ui, "Command", |ui| {
+        tidy_ui::field(ui, title, |ui| {
             let width = ui.available_width();
-            tidy_ui::picker(ui, "Command", &shown, picture, width, |ui| {
+            tidy_ui::picker(ui, title, &shown, picture, width, |ui| {
                 listed = true;
-                let search = tidy_ui::search(
-                    ui,
-                    &mut self.search,
-                    "Search commands",
-                    ui.available_width(),
-                );
-                let first = !std::mem::replace(&mut self.listed, true);
+                let hint = format!("Search {}s", title.to_lowercase());
+                let width = ui.available_width();
+                let search = tidy_ui::search(ui, &mut self.search, &hint, width);
+                let first = self.listed.as_deref() != Some(title);
                 if first {
+                    self.listed = Some(title.into());
                     search.request_focus();
                 }
                 let text = self.search.to_lowercase();
-                let found: Vec<_> = context
-                    .commands
-                    .iter()
-                    .filter(|c| c.label.to_lowercase().contains(&text))
-                    .collect();
-                tidy_ui::list(ui, "commands", |ui| {
-                    if found.is_empty() {
-                        let text = if context.commands.is_empty() {
-                            "This application has not told RustMouse its commands. \
-                             Use a keyboard shortcut instead."
-                        } else {
-                            "No command with that name."
+                let mut found = false;
+                // A group only if something follows.
+                let mut group = None;
+                tidy_ui::list(ui, title, |ui| {
+                    for row in rows {
+                        let (value, name) = match row {
+                            Entry::Group(name) => {
+                                group = Some(name);
+                                continue;
+                            }
+                            Entry::Row { value, name } => (value, *name),
                         };
-                        tidy_ui::note(ui, text);
-                    }
-                    for c in found {
-                        let selected = *id == c.id;
+                        if !name.to_lowercase().contains(&text) {
+                            continue;
+                        }
+                        found = true;
+                        if let Some(name) = group.take() {
+                            tidy_ui::group(ui, name);
+                        }
+                        let selected = selected(value);
                         // Reading a picture takes a moment: not for all.
                         let place = Rect::from_min_size(ui.cursor().min, vec2(1.0, size::ROW));
                         let icon = match ui.is_rect_visible(place) {
-                            true => icon(ui, &c.id),
-                            false => Some(Glyph::Play.into()),
+                            true => icon(ui, value),
+                            false => None,
                         };
                         let row = Row {
-                            name: &c.label,
-                            icon,
+                            name,
+                            icon: icon.or(Some(Glyph::None.into())),
                             selected,
                             ..Row::default()
                         };
@@ -345,21 +518,22 @@ impl Editor {
                             let jump = egui::style::ScrollAnimation::none();
                             row.scroll_to_me_animation(Some(Align::Center), jump);
                         }
-                        if row.on_hover_text(&c.id).clicked() {
-                            chosen = Some((c.id.clone(), c.label.clone()));
+                        if row.clicked() {
+                            chosen = Some(value.clone());
                         }
+                    }
+                    if !found {
+                        tidy_ui::note(ui, "Nothing with that name.");
                     }
                 });
                 chosen.is_some()
             })
         });
-        if !listed {
-            self.listed = false;
+        if !listed && self.listed.as_deref() == Some(title) {
+            self.listed = None;
             self.search.clear();
         }
-        let (new, label) = chosen?;
-        *id = new;
-        Some(label)
+        chosen
     }
 
     fn keys(&mut self, ui: &mut Ui, keys: &mut String) {
@@ -407,7 +581,7 @@ impl Editor {
         tidy_ui::note(ui, hint);
     }
 
-    /// The card while the menu is open.
+    /// The card while the menu is open: all items, or the chosen one.
     fn menu_card(
         &mut self,
         ui: &mut Ui,
@@ -417,69 +591,38 @@ impl Editor {
         pictures: &mut Pictures,
     ) {
         self.item = self.item.filter(|&i| i < menu.items.len());
-        let Some(i) = self.item else {
-            tidy_ui::title(ui, &format!("{title}: radial menu"));
-            tidy_ui::field(ui, "Title", |ui| {
-                tidy_ui::text_field(ui, &mut menu.title, "Title", ui.available_width())
-            });
-            tidy_ui::note(ui, "Click an item in the menu to change it.");
-            self.menu_buttons(ui, menu);
-            return;
-        };
-        let item = &mut menu.items[i];
-        tidy_ui::field(ui, "Label", |ui| {
-            tidy_ui::text_field(ui, &mut item.label, "Label", ui.available_width())
-        });
-        let mut does = Some(item.does.clone());
-        self.kind(ui, context, &mut does, false);
-        if let Some(does) = does {
-            if Kind::of(Some(&does)) != Kind::of(Some(&item.does)) {
-                item.label = match &does {
-                    Does::Button(_) => view_title(VirtualKey::Fit).into(),
-                    Does::Settings => "Settings".into(),
-                    _ => item.label.clone(),
-                };
-            }
-            item.does = does;
+        let typing = ui.memory(|m| m.focused().is_some());
+        if !typing && ui.input(|i| i.key_pressed(egui::Key::Delete)) {
+            self.remove(menu);
         }
-        if let Some(label) = self.details(ui, context, &mut item.does, pictures) {
-            item.label = label;
+        match self.item {
+            Some(i) => self.item_card(ui, context, menu, i, pictures),
+            None => self.items_card(ui, context, title, menu, pictures),
         }
-        self.menu_buttons(ui, menu);
-    }
-
-    fn menu_buttons(&mut self, ui: &mut Ui, menu: &mut MenuText) {
         ui.add_space(6.0);
-        if let Some(i) = self.item {
-            let count = menu.items.len();
-            ui.horizontal(|ui| {
-                for (title, to) in [
-                    ("Move back", (i + count - 1) % count),
-                    ("Move on", (i + 1) % count),
-                ] {
-                    if tidy_ui::button(ui, title, Button::Normal).clicked() {
-                        menu.items.swap(i, to);
-                        self.item = Some(to);
-                    }
-                }
-                let spare = count > *MENU_ITEMS.start();
-                if tidy_ui::button_enabled(ui, spare, "Remove", Button::Normal).clicked() {
-                    menu.items.remove(i);
-                    self.item = None;
-                    self.forget();
-                }
-            });
-        }
         ui.horizontal(|ui| {
             let count = menu.items.len();
-            let room = count < *MENU_ITEMS.end();
-            if tidy_ui::button_enabled(ui, room, "Add item", Button::Normal).clicked() {
+            let most = *MENU_ITEMS.end();
+            let add = tidy_ui::button_enabled(ui, count < most, "Add item", Button::Normal);
+            if add.clicked() {
                 let at = self.item.map_or(count, |i| i + 1);
-                let does = Does::Keys("Ctrl+S".into());
-                let label = "Save".into();
-                menu.items.insert(at, ItemText { label, does });
+                let item = ItemText {
+                    label: "New item".into(),
+                    does: Does::Command(String::new()),
+                    icon: None,
+                };
+                menu.items.insert(at, item);
                 self.item = Some(at);
                 self.forget();
+            }
+            if self.item.is_some() {
+                let spare = count > *MENU_ITEMS.start();
+                let remove = tidy_ui::button_enabled(ui, spare, "Remove item", Button::Normal);
+                if remove.clicked() {
+                    self.remove(menu);
+                }
+            } else {
+                tidy_ui::note(ui, &format!("{count} of {most} items"));
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if tidy_ui::button(ui, "Done", Button::Primary).clicked() {
@@ -490,6 +633,131 @@ impl Editor {
             });
         });
     }
+
+    /// Takes the chosen item away.
+    fn remove(&mut self, menu: &mut MenuText) {
+        if let Some(i) = self.item
+            && menu.items.len() > *MENU_ITEMS.start()
+        {
+            menu.items.remove(i);
+            self.item = None;
+            self.forget();
+        }
+    }
+
+    fn items_card(
+        &mut self,
+        ui: &mut Ui,
+        context: &Context,
+        title: &str,
+        menu: &mut MenuText,
+        pictures: &mut Pictures,
+    ) {
+        tidy_ui::title(ui, &format!("{title}: radial menu"));
+        tidy_ui::field(ui, "Title", |ui| {
+            tidy_ui::text_field(ui, &mut menu.title, "Title", ui.available_width())
+        });
+        ui.add_space(4.0);
+        tidy_ui::list(ui, "items", |ui| {
+            for (i, item) in menu.items.iter().enumerate() {
+                let own = || {
+                    let source = pictures.source(context.profile);
+                    source.name_for(&item.label, &item.does)
+                };
+                let name = item.icon.clone().or_else(own);
+                let icon = name.and_then(|n| pictures.icon(ui.ctx(), context.profile, &n));
+                let row = Row {
+                    name: &item.label,
+                    icon: icon.or(Some(Glyph::None.into())),
+                    ..Row::default()
+                };
+                if tidy_ui::list_row(ui, row).clicked() {
+                    self.item = Some(i);
+                    self.forget();
+                }
+            }
+        });
+        tidy_ui::note(
+            ui,
+            "Click an item to change it. Drag it in the menu to move it.",
+        );
+    }
+
+    fn item_card(
+        &mut self,
+        ui: &mut Ui,
+        context: &Context,
+        menu: &mut MenuText,
+        i: usize,
+        pictures: &mut Pictures,
+    ) {
+        let count = menu.items.len();
+        ui.horizontal(|ui| {
+            ui.set_min_height(size::CONTROL);
+            tidy_ui::title(ui, &format!("Item {} of {count}", i + 1));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if tidy_ui::button(ui, "All items", Button::Quiet).clicked() {
+                    self.item = None;
+                    self.forget();
+                }
+            });
+        });
+        let item = &mut menu.items[i];
+        tidy_ui::field(ui, "Label", |ui| {
+            tidy_ui::text_field(ui, &mut item.label, "Label", ui.available_width())
+        });
+        self.icon(ui, context, item, pictures);
+        let mut does = Some(item.does.clone());
+        self.kind(ui, context, &mut does, false, pictures);
+        if let Some(does) = does {
+            if Kind::of(Some(&does)) != Kind::of(Some(&item.does)) {
+                item.label = match &does {
+                    Does::Button(_) => view_title(VirtualKey::Fit).into(),
+                    Does::Settings => "Settings".into(),
+                    Does::Click(click) => click_title(*click).into(),
+                    Does::Motion(motion) => motion_title(*motion).into(),
+                    _ => item.label.clone(),
+                };
+            }
+            item.does = does;
+        }
+        if let Some(label) = self.details(ui, context, &mut item.does, pictures) {
+            item.label = label;
+        }
+    }
+}
+
+/// A line of a long list.
+enum Entry<'a, T> {
+    Group(&'a str),
+    Row { value: T, name: &'a str },
+}
+
+/// A choice of a few, with their icons. Gives the name of a newly chosen one.
+fn choice<T: Clone + PartialEq>(
+    ui: &mut Ui,
+    title: &str,
+    value: &mut T,
+    all: &[(T, &'static str)],
+    does: fn(T) -> Does,
+    pictures: &mut Pictures,
+) -> Option<String> {
+    let choices: Vec<_> = all
+        .iter()
+        .map(|(value, name)| {
+            let icon = icons::simple(&does(value.clone()));
+            Choice {
+                icon: icon.and_then(|i| pictures.icon(ui.ctx(), None, &i)),
+                ..Choice::new(value.clone(), name)
+            }
+        })
+        .collect();
+    let changed = tidy_ui::field(ui, title, |ui| {
+        let width = ui.available_width();
+        tidy_ui::dropdown(ui, title, value, &choices, width)
+    });
+    let new = all.iter().find(|a| a.0 == *value);
+    new.filter(|_| changed).map(|a| a.1.to_owned())
 }
 
 /// The shortcut that was just pressed, taken away from the window.

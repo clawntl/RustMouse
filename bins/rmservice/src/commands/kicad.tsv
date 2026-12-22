@@ -1,0 +1,753 @@
+# KiCad 10.0's actions, made by tools/commands/kicad.py from its source (GPL-3.0-or-later).
+	common.API.pluginsReload	Refresh Plugins	app:reload
+	common.Checker.excludeMarker	Exclude Marker	app:marker_exclude
+	common.Checker.nextMarker	Next Marker	app:marker_next
+	common.Checker.prevMarker	Previous Marker	app:marker_previous
+	common.Control.addLibrary	Add Library	app:add_library
+	common.Control.centerJustify	Center Justify	
+	common.Control.centerSelection	Pan to Center Selected Objects	
+	common.Control.collapseAll	Collapse All	app:down
+	common.Control.cursor45Crosshairs	45 Degree Crosshairs	app:cursor_fullscreen45
+	common.Control.cursorClick	Click	
+	common.Control.cursorDblClick	Double-click	
+	common.Control.cursorDown	Cursor Down	
+	common.Control.cursorDownFast	Cursor Down Fast	
+	common.Control.cursorFullCrosshairs	Full-Window Crosshairs	app:cursor_fullscreen
+	common.Control.cursorLeft	Cursor Left	
+	common.Control.cursorLeftFast	Cursor Left Fast	
+	common.Control.cursorRight	Cursor Right	
+	common.Control.cursorRightFast	Cursor Right Fast	
+	common.Control.cursorSmallCrosshairs	Small crosshairs	app:cursor_shape
+	common.Control.cursorUp	Cursor Up	
+	common.Control.cursorUpFast	Cursor Up Fast	
+	common.Control.editGridOrigin	Grid Origin	app:grid_select_axis
+	common.Control.editGrids	Edit Grids	app:grid_select
+	common.Control.expandAll	Expand All	app:up
+	common.Control.gridFast1	Switch to Fast Grid 1	
+	common.Control.gridFast2	Switch to Fast Grid 2	
+	common.Control.gridFastCycle	Cycle Fast Grid	
+	common.Control.gridNext	Switch to Next Grid	
+	common.Control.gridPrev	Switch to Previous Grid	
+	common.Control.gridResetOrigin	Reset Grid Origin	
+	common.Control.gridSetOrigin	Grid Origin	app:grid_select_axis
+	common.Control.hideLibraryTree	Hide Library Tree	app:search_tree
+	common.Control.highContrastMode	Inactive Layer View Mode	app:contrast_mode
+	common.Control.highContrastModeCycle	Inactive Layer View Mode (3-state)	app:contrast_mode
+	common.Control.imperialUnits	Inches	app:unit_inch
+	common.Control.leftJustify	Left Justify	
+	common.Control.libraryTreeSearch	Focus Library Tree Search Field	
+	common.Control.magneticSnapActiveLayer	Snap to Objects on the Active Layer Only	
+	common.Control.magneticSnapAllLayers	Snap to Objects on All Layers	
+	common.Control.magneticSnapToggle	Toggle Snapping Between Active and All Layers	
+	common.Control.metricUnits	Millimeters	app:unit_mm
+	common.Control.mils	Mils	app:unit_mil
+	common.Control.new	New	app:new_generic
+	common.Control.newLibrary	New Library	app:new_library
+	common.Control.open	Open	app:directory_open
+	common.Control.openDirectory	Open in file explorer	app:directory_browser
+	common.Control.openWithTextEditor	Edit in a Text Editor	app:editor
+	common.Control.pageSettings	Page Settings	app:sheetset
+	common.Control.panDown	Pan Down	
+	common.Control.panLeft	Pan Left	
+	common.Control.panRight	Pan Right	
+	common.Control.panUp	Pan Up	
+	common.Control.pinLibrary	Pin Library	
+	common.Control.plot	Plot	app:plot
+	common.Control.print	Print	app:print_button
+	common.Control.quit	Quit	app:exit
+	common.Control.redoZoom	Redo Last Zoom	app:redo
+	common.Control.resetLocalCoords	Reset Local Coordinates	
+	common.Control.revert	Revert	app:restore_from_file
+	common.Control.rightJustify	Right Justify	
+	common.Control.save	Save	app:save
+	common.Control.saveAll	Save All	
+	common.Control.saveAs	Save As	app:save_as
+	common.Control.saveCopy	Save a Copy	app:save_as
+	common.Control.selectColumns	Select Columns	
+	common.Control.show3DViewer	3D Viewer	app:three_d
+	common.Control.showCalculatorTools	Calculator Tools	app:icon_pcbcalculator_24
+	common.Control.showContextMenu	Show Context Menu	
+	common.Control.showDatasheet	Show Datasheet	app:datasheet
+	common.Control.showFootprintBrowser	Footprint Library Browser	app:library_browser
+	common.Control.showFootprintEditor	Footprint Editor	app:module_editor
+	common.Control.showLibraryTree	Library Tree	app:search_tree
+	common.Control.showProjectManager	Switch to Project Manager	app:icon_kicad_24
+	common.Control.showProperties	Properties	app:tools
+	common.Control.showSymbolBrowser	Symbol Library Browser	app:library_browser
+	common.Control.showSymbolEditor	Symbol Editor	app:libedit
+	common.Control.toggleBoundingBoxes	Draw Bounding Boxes	app:gerbview_show_negative_objects
+	common.Control.toggleCursor	Always Show Crosshairs	app:cursor
+	common.Control.toggleGrid	Show Grid	app:grid
+	common.Control.toggleGridOverrides	Grid Overrides	app:grid_override
+	common.Control.togglePolarCoords	Polar Coordinates	app:polar_coord
+	common.Control.toggleUnits	Switch units	app:unit_mm
+	common.Control.undoZoom	Undo Last Zoom	app:undo
+	common.Control.unpinLibrary	Unpin Library	
+	common.Control.updatePcbFromSchematic	Update PCB from Schematic	app:update_pcb_from_sch
+	common.Control.updateSchematicFromPCB	Update Schematic from PCB	app:update_sch_from_pcb
+	common.Control.zoomCenter	Center on Cursor	app:zoom_center_on_screen
+	common.Control.zoomFitObjects	Zoom to All Objects	app:zoom_fit_to_objects
+	common.Control.zoomFitScreen	Zoom to Fit	app:zoom_fit_in_page
+	common.Control.zoomFitSelection	Zoom to Selected Objects	app:zoom_fit_to_objects
+	common.Control.zoomIn	Zoom In at Cursor	app:zoom_in
+	common.Control.zoomInCenter	Zoom In	app:zoom_in
+	common.Control.zoomInHorizontally	Zoom In Horizontally	app:zoom_in_horizontally
+	common.Control.zoomInVertically	Zoom In Vertically	app:zoom_in_vertically
+	common.Control.zoomOut	Zoom Out at Cursor	app:zoom_out
+	common.Control.zoomOutCenter	Zoom Out	app:zoom_out
+	common.Control.zoomOutHorizontally	Zoom Out Horizontally	app:zoom_out_horizontally
+	common.Control.zoomOutVertically	Zoom Out Vertically	app:zoom_out_vertically
+	common.Control.zoomRedraw	Refresh	app:refresh
+	common.Control.zoomTool	Zoom to Selection Area	app:zoom_area
+	common.Embed.embededFile	Embedded Files	
+	common.Embed.extractFile	Extract File	
+	common.Embed.removeFile	Remove File	
+	common.Interactive.addToGroup	Add Items	app:group_remove
+	common.Interactive.cancel	Cancel	app:cancel
+	common.Interactive.copy	Copy	app:copy
+	common.Interactive.copyAsText	Copy as Text	app:copy
+	common.Interactive.cut	Cut	app:cut
+	common.Interactive.cycleArcEditMode	Cycle Arc Editing Mode	
+	common.Interactive.delete	Delete	app:trash
+	common.Interactive.deleteTool	Interactive Delete Tool	app:delete_cursor
+	common.Interactive.duplicate	Duplicate	app:duplicate
+	common.Interactive.find	Find	app:find
+	common.Interactive.findAndReplace	Find and Replace	app:find_replace
+	common.Interactive.findNext	Find Next	app:find
+	common.Interactive.findNextMarker	Find Next Marker	app:find
+	common.Interactive.findPrevious	Find Previous	app:find
+	common.Interactive.finish	Finish	app:checked_ok
+	common.Interactive.group	Group Items	app:group
+	common.Interactive.groupEnter	Enter Group	app:group_enter
+	common.Interactive.groupLeave	Leave Group	app:group_leave
+	common.Interactive.measureTool	Measure Tool	app:measurement
+	common.Interactive.paste	Paste	app:paste
+	common.Interactive.pasteSpecial	Paste Special	app:paste_special
+	common.Interactive.redo	Redo	app:redo
+	common.Interactive.removeFromGroup	Remove Items	app:group_remove
+	common.Interactive.replaceAll	Replace All	app:find_replace
+	common.Interactive.replaceAndFindNext	Replace and Find Next	app:find_replace
+	common.Interactive.search	Search	app:find
+	common.Interactive.selectAll	Select All	
+	common.Interactive.selectSetLasso	Lasso	app:lasso
+	common.Interactive.selectSetRect	Rectangle	app:cursor
+	common.Interactive.undo	Undo	app:undo
+	common.Interactive.ungroup	Ungroup Items	app:group_ungroup
+	common.Interactive.unselectAll	Unselect All	
+	common.InteractiveSelection.Rows	Select Row(s)	app:table_select_row
+	common.InteractiveSelection.SelectColumns	Select Column(s)	app:table_select_column
+	common.InteractiveSelection.SelectTable	Select Table	app:table_select
+	common.InteractiveSelection.selectionTool	Select item(s)	app:cursor
+	common.SuiteControl.about	About KiCad	app:about
+	common.SuiteControl.configurePaths	Configure Paths	app:path
+	common.SuiteControl.donate	Donate	
+	common.SuiteControl.getInvolved	Get Involved	app:info
+	common.SuiteControl.gettingStarted	Getting Started with KiCad	app:help
+	common.SuiteControl.help	Help	app:help_online
+	common.SuiteControl.listHotKeys	List Hotkeys	app:hotkeys
+	common.SuiteControl.openPreferences	Preferences	app:preference
+	common.SuiteControl.reportBug	Report Bug	app:bug
+	common.SuiteControl.showDesignBLockLibTable	Manage Design Block Libraries	app:library_table
+	common.SuiteControl.showFootprintLibTable	Manage Footprint Libraries	app:library_table
+	common.SuiteControl.showSymbolLibTable	Manage Symbol Libraries	app:library_table
+	common.TableEditor.addColAfter	Add Column After	app:table_add_column_after
+	common.TableEditor.addColBefore	Add Column Before	app:table_add_column_before
+	common.TableEditor.addRowAbove	Add Row Above	app:table_add_row_above
+	common.TableEditor.addRowBelow	Add Row Below	app:table_add_row_below
+	common.TableEditor.deleteColumns	Delete Column(s)	app:table_delete_column
+	common.TableEditor.deleteRows	Delete Row(s)	app:table_delete_row
+	common.TableEditor.exportTableCSV	Export Table to CSV	app:export_file
+	common.TableEditor.mergeCells	Merge Cells	app:table
+	common.TableEditor.unmergeCell	Unmerge Cells	app:table
+EDA_3D_CANVAS	3DViewer.Control.attribute_dnp	Show 3D Models marked DNP	app:show_dnp
+EDA_3D_CANVAS	3DViewer.Control.attribute_not_in_posfile	Show 3D Models not in POS File	app:show_not_in_posfile
+EDA_3D_CANVAS	3DViewer.Control.attributesOther	Show Unspecified 3D Models	app:show_other
+EDA_3D_CANVAS	3DViewer.Control.attributesSMD	Show SMD 3D Models	app:show_smt
+EDA_3D_CANVAS	3DViewer.Control.attributesTHT	Show Through Hole 3D Models	app:show_tht
+EDA_3D_CANVAS	3DViewer.Control.copyToClipboard	Copy 3D image to clipboard	app:copy
+EDA_3D_CANVAS	3DViewer.Control.exportImage	Export Image	app:export_file
+EDA_3D_CANVAS	3DViewer.Control.flipView	Flip Board	app:flip_board
+EDA_3D_CANVAS	3DViewer.Control.materialCAD	Render CAD Colors	
+EDA_3D_CANVAS	3DViewer.Control.materialDiffuse	Render Solid Colors	
+EDA_3D_CANVAS	3DViewer.Control.materialNormal	Render Realistic Materials	
+EDA_3D_CANVAS	3DViewer.Control.moveDown	Move Board Down	app:down
+EDA_3D_CANVAS	3DViewer.Control.moveLeft	Move Board Left	app:left
+EDA_3D_CANVAS	3DViewer.Control.moveRight	Move Board Right	app:right
+EDA_3D_CANVAS	3DViewer.Control.moveUp	Move Board Up	app:up
+EDA_3D_CANVAS	3DViewer.Control.noGrid	No 3D Grid	
+EDA_3D_CANVAS	3DViewer.Control.pivotCenter	Set Pivot	
+EDA_3D_CANVAS	3DViewer.Control.reloadBoard	Reload board	app:import3d
+EDA_3D_CANVAS	3DViewer.Control.rotateXclockwise	Rotate X Clockwise	app:rotate_cw_x
+EDA_3D_CANVAS	3DViewer.Control.rotateXcounterclockwise	Rotate X Counterclockwise	app:rotate_ccw_x
+EDA_3D_CANVAS	3DViewer.Control.rotateYclockwise	Rotate Y Clockwise	app:rotate_cw_y
+EDA_3D_CANVAS	3DViewer.Control.rotateYcounterclockwise	Rotate Y Counterclockwise	app:rotate_ccw_y
+EDA_3D_CANVAS	3DViewer.Control.rotateZclockwise	Rotate Z Clockwise	app:rotate_cw_z
+EDA_3D_CANVAS	3DViewer.Control.rotateZcounterclockwise	Rotate Z Counterclockwise	app:rotate_ccw_z
+EDA_3D_CANVAS	3DViewer.Control.show10mmGrid	3D Grid 10mm	
+EDA_3D_CANVAS	3DViewer.Control.show1mmGrid	3D Grid 1mm	
+EDA_3D_CANVAS	3DViewer.Control.show2_5mmGrid	3D Grid 2.5mm	
+EDA_3D_CANVAS	3DViewer.Control.show5mmGrid	3D Grid 5mm	
+EDA_3D_CANVAS	3DViewer.Control.showBoundingBoxes	Show Model Bounding Boxes	app:ortho
+EDA_3D_CANVAS	3DViewer.Control.showLayersManager	Show Appearance Manager	app:layers_manager
+EDA_3D_CANVAS	3DViewer.Control.showNavigator	Show 3D Navigator	app:axis3d_front
+EDA_3D_CANVAS	3DViewer.Control.toggleOrtho	Toggle Orthographic Projection	app:ortho
+EDA_3D_CANVAS	3DViewer.Control.toggleRaytacing	Use raytracing	app:ray_tracing
+EDA_3D_CANVAS	3DViewer.Control.viewBack	View Back	app:axis3d_back
+EDA_3D_CANVAS	3DViewer.Control.viewBottom	View Bottom	app:axis3d_bottom
+EDA_3D_CANVAS	3DViewer.Control.viewFront	View Front	app:axis3d_front
+EDA_3D_CANVAS	3DViewer.Control.viewLeft	View Left	app:axis3d_left
+EDA_3D_CANVAS	3DViewer.Control.viewRight	View Right	app:axis3d_right
+EDA_3D_CANVAS	3DViewer.Control.viewTop	View Top	app:axis3d_top
+PCB_DRAW_PANEL_GAL	pcbnew.AlignAndDistribute.alignBottom	Align to Bottom	app:align_items_bottom
+PCB_DRAW_PANEL_GAL	pcbnew.AlignAndDistribute.alignCenterX	Align to Horizontal Center	app:align_items_middle
+PCB_DRAW_PANEL_GAL	pcbnew.AlignAndDistribute.alignCenterY	Align to Vertical Center	app:align_items_center
+PCB_DRAW_PANEL_GAL	pcbnew.AlignAndDistribute.alignLeft	Align to Left	app:align_items_left
+PCB_DRAW_PANEL_GAL	pcbnew.AlignAndDistribute.alignRight	Align to Right	app:align_items_right
+PCB_DRAW_PANEL_GAL	pcbnew.AlignAndDistribute.alignTop	Align to Top	app:align_items_top
+PCB_DRAW_PANEL_GAL	pcbnew.AlignAndDistribute.distributeHorizontallyCenters	Distribute Horizontally by Centers	app:distribute_horizontal_centers
+PCB_DRAW_PANEL_GAL	pcbnew.AlignAndDistribute.distributeHorizontallyGaps	Distribute Horizontally with Even Gaps	app:distribute_horizontal_gaps
+PCB_DRAW_PANEL_GAL	pcbnew.AlignAndDistribute.distributeVerticallyCenters	Distribute Vertically by Centers	app:distribute_vertical_centers
+PCB_DRAW_PANEL_GAL	pcbnew.AlignAndDistribute.distributeVerticallyGaps	Distribute Vertically with Even Gaps	app:distribute_vertical_gaps
+PCB_DRAW_PANEL_GAL	pcbnew.Array.createArray	Create Array	app:array
+PCB_DRAW_PANEL_GAL	pcbnew.Autoplacer.autoplaceOffboard	Place Off-Board Footprints	
+PCB_DRAW_PANEL_GAL	pcbnew.Autoplacer.autoplaceSelected	Place Selected Footprints	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.flipBoard	Flip Board View	app:flip_board
+PCB_DRAW_PANEL_GAL	pcbnew.Control.fpAutoZoom	Automatic zoom	app:zoom_auto_fit_in_page
+PCB_DRAW_PANEL_GAL	pcbnew.Control.graphicOutlines	Sketch Graphic Items	app:show_mod_edge
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerAlphaDec	Decrease Layer Opacity	app:contrast_mode
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerAlphaInc	Increase Layer Opacity	app:contrast_mode
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerBottom	Switch to Copper (B.Cu) Layer	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner1	Switch to Inner Layer 1	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner10	Switch to Inner Layer 10	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner11	Switch to Inner Layer 11	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner12	Switch to Inner Layer 12	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner13	Switch to Inner Layer 13	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner14	Switch to Inner Layer 14	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner15	Switch to Inner Layer 15	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner16	Switch to Inner Layer 16	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner17	Switch to Inner Layer 17	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner18	Switch to Inner Layer 18	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner19	Switch to Inner Layer 19	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner2	Switch to Inner Layer 2	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner20	Switch to Inner Layer 20	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner21	Switch to Inner Layer 21	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner22	Switch to Inner Layer 22	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner23	Switch to Inner Layer 23	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner24	Switch to Inner Layer 24	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner25	Switch to Inner Layer 25	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner26	Switch to Inner Layer 26	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner27	Switch to Inner Layer 27	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner28	Switch to Inner Layer 28	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner29	Switch to Inner Layer 29	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner3	Switch to Inner Layer 3	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner30	Switch to Inner Layer 30	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner4	Switch to Inner Layer 4	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner5	Switch to Inner Layer 5	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner6	Switch to Inner Layer 6	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner7	Switch to Inner Layer 7	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner8	Switch to Inner Layer 8	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerInner9	Switch to Inner Layer 9	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerNext	Switch to Next Layer	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerPairPresetCycle	Cycle Layer Pair Presets	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerPrev	Switch to Previous Layer	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerToggle	Toggle Layer	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerTop	Switch to Component (F.Cu) layer	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.localRatsnestTool	Local Ratsnest	app:tool_ratsnest
+PCB_DRAW_PANEL_GAL	pcbnew.Control.netColorMode	Net Color Mode (3-state)	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.nextFootprint	Display next footprint	app:lib_next
+PCB_DRAW_PANEL_GAL	pcbnew.Control.padDisplayMode	Sketch Pads	app:pad_sketch
+PCB_DRAW_PANEL_GAL	pcbnew.Control.previousFootprint	Display previous footprint	app:lib_previous
+PCB_DRAW_PANEL_GAL	pcbnew.Control.ratsnestLineMode	Curved Ratsnest Lines	app:curved_ratsnest
+PCB_DRAW_PANEL_GAL	pcbnew.Control.ratsnestModeCycle	Ratsnest Mode (3-state)	
+PCB_DRAW_PANEL_GAL	pcbnew.Control.repairBoard	Repair Board	app:rescue
+PCB_DRAW_PANEL_GAL	pcbnew.Control.showLayersManager	Appearance	app:layers_manager
+PCB_DRAW_PANEL_GAL	pcbnew.Control.showNetInspector	Net Inspector	app:tools
+PCB_DRAW_PANEL_GAL	pcbnew.Control.showPadNumbers	Show Pad Numbers	app:pad_number
+PCB_DRAW_PANEL_GAL	pcbnew.Control.showPythonConsole	Scripting Console	app:py_script
+PCB_DRAW_PANEL_GAL	pcbnew.Control.showRatsnest	Show Ratsnest	app:general_ratsnest
+PCB_DRAW_PANEL_GAL	pcbnew.Control.textOutlines	Sketch Text Items	app:text_sketch
+PCB_DRAW_PANEL_GAL	pcbnew.Control.trackDisplayMode	Sketch Tracks	app:showtrack
+PCB_DRAW_PANEL_GAL	pcbnew.Control.viaDisplayMode	Sketch Vias	app:via_sketch
+PCB_DRAW_PANEL_GAL	pcbnew.Control.zoneDisplayDisable	Draw Zone Outlines	app:show_zone_disable
+PCB_DRAW_PANEL_GAL	pcbnew.Control.zoneDisplayEnable	Draw Zone Fills	app:show_zone
+PCB_DRAW_PANEL_GAL	pcbnew.Control.zoneDisplayOutlines	Draw Zone Fill Fracture Borders	app:show_zone_outline_only
+PCB_DRAW_PANEL_GAL	pcbnew.Control.zoneDisplayTesselation	Draw Zone Fill Triangulation	app:show_zone_triangulation
+PCB_DRAW_PANEL_GAL	pcbnew.Control.zoneDisplayToggle	Toggle Zone Display	app:show_zone
+PCB_DRAW_PANEL_GAL	pcbnew.Control.zonesManager	Zone Manager	app:show_zone
+PCB_DRAW_PANEL_GAL	pcbnew.Convert.convertToArc	Create Arc from Selection	app:add_arc
+PCB_DRAW_PANEL_GAL	pcbnew.Convert.convertToKeepout	Create Rule Area from Selection	app:add_keepout_area
+PCB_DRAW_PANEL_GAL	pcbnew.Convert.convertToLines	Create Lines from Selection	app:add_line
+PCB_DRAW_PANEL_GAL	pcbnew.Convert.convertToPoly	Create Polygon from Selection	app:add_graphical_polygon
+PCB_DRAW_PANEL_GAL	pcbnew.Convert.convertToTracks	Create Tracks from Selection	app:add_tracks
+PCB_DRAW_PANEL_GAL	pcbnew.Convert.convertToZone	Create Zone from Selection	app:add_zone
+PCB_DRAW_PANEL_GAL	pcbnew.Convert.outsetItems	Create Outsets from Selection	app:outset_from_selection
+PCB_DRAW_PANEL_GAL	pcbnew.DRCTool.runDRC	Design Rules Checker	app:erc
+PCB_DRAW_PANEL_GAL	pcbnew.DRETool.drcRuleEditor	DRC Rule Editor	
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.EditFpInFpEditor	Open in Footprint Editor	app:module_editor
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.EditLibFpInFpEditor	Edit Library Footprint	app:module_editor
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.appendBoard	Append Board	app:add_board
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.assignNetclass	Assign Netclass	app:netlist
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.autoTrackWidth	Automatically select track width	app:auto_track_width
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.boardSetup	Board Setup	app:options_board
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.clearHighlight	Clear Net Highlighting	
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.collect3DModels	Collect And Embed 3D Models	app:import3d
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.drillOrigin	Drill/Place File Origin	app:set_origin
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.drillResetOrigin	Reset Drill Origin	
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.exportFootprintAssociations	Export Footprint Association (.cmp) File	app:export_cmp
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.exportFootprints	Export Footprints	app:library_archive
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.exportGenCAD	Export GenCAD	app:post_gencad
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.exportHyperlynx	Hyperlynx	app:export_step
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.exportIDF	Export IDFv3	app:export_idf
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.exportSTEP	Export STEP/GLB/BREP/XAO/PLY/STL	app:export_step
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.exportSpecctraDSN	Export Specctra DSN	app:export_dsn
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.exportVRML	Export VRML	app:export3d
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.generateBOM	Bill of Materials	app:post_bom
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.generateD356File	IPC-D-356 Netlist File	app:post_d356
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.generateDrillFiles	Drill Files (.drl)	app:post_drill
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.generateGerbers	Gerbers (.gbr)	app:post_gerber
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.generateIPC2581File	IPC-2581 File (.xml)	app:post_xml
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.generateODBPPFile	ODB++ Output File	app:post_odb
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.generatePosFile	Component Placement (.pos, .gbr)	app:post_compo
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.generateReportFile	Footprint Report (.rpt)	app:post_rpt
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.hideNet	Hide Net in Ratsnest	app:hide_ratsnest
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.highlightNet	Highlight Net	app:net_highlight
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.highlightNetSelection	Highlight Net	app:net_highlight
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.importNetlist	Import Netlist	app:netlist
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.importSpecctraSession	Import Specctra Session	app:import
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.lineMode45	Line Modes	app:hv45mode
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.lineModeFree	Line Modes	app:lines_any
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.lineModeNext	Line Modes	
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.lineModeOrthonal	Line Modes	app:lines90
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.lock	Lock	app:locked
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.openNonKicadBoard	Import Non-KiCad Board File	app:import_brd_file
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.placeFootprint	Place Footprints	app:module
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.rescueAutosave	Rescue	app:rescue
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.showEeschema	Switch to Schematic Editor	app:icon_eeschema_24
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.showNet	Show Net in Ratsnest	app:show_ratsnest
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.toggleLastNetHighlight	Toggle Last Net Highlight	
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.toggleLock	Toggle Lock	app:lock_unlock
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.toggleNetHighlight	Toggle Net Highlight	app:net_highlight
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.trackWidthDec	Switch Track Width to Previous	
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.trackWidthInc	Switch Track Width to Next	
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.unlock	Unlock	app:unlocked
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.viaSizeDec	Decrease Via Size	
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.viaSizeInc	Increase Via Size	
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.zoneDuplicate	Duplicate Zone onto Layer	app:zone_duplicate
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.zoneMerge	Merge Zones	
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.zonePriorityLower	Lower	
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.zonePriorityMoveToBottom	Move to Bottom	
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.zonePriorityMoveToTop	Move to Top	
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.zonePriorityRaise	Raise	
+PCB_DRAW_PANEL_GAL	pcbnew.FpWizard.exportFpToEditor	Export footprint to editor	app:export_footprint_names
+PCB_DRAW_PANEL_GAL	pcbnew.FpWizard.resetWizardPrms	Reset wizard parameters	app:reload
+PCB_DRAW_PANEL_GAL	pcbnew.FpWizard.selectNextWizardPage	Select next wizard page	app:lib_next
+PCB_DRAW_PANEL_GAL	pcbnew.FpWizard.selectPreviousWizardPage	Select previous wizard page	app:lib_previous
+PCB_DRAW_PANEL_GAL	pcbnew.FpWizard.showWizards	Show wizards selector	app:module_wizard
+PCB_DRAW_PANEL_GAL	pcbnew.Generator.regenerateAll	Rebuild All Generators	app:refresh
+PCB_DRAW_PANEL_GAL	pcbnew.Generator.regenerateAllTuning	Update All Tuning Patterns	app:router_len_tuner
+PCB_DRAW_PANEL_GAL	pcbnew.Generator.regenerateSelected	Rebuild Selected Generators	app:refresh
+PCB_DRAW_PANEL_GAL	pcbnew.Generator.showManager	Generators Manager	app:pin_table
+PCB_DRAW_PANEL_GAL	pcbnew.GlobalEdit.changeFootprint	Change Footprint	app:exchange
+PCB_DRAW_PANEL_GAL	pcbnew.GlobalEdit.changeFootprints	Change Footprints	app:exchange
+PCB_DRAW_PANEL_GAL	pcbnew.GlobalEdit.cleanupGraphics	Cleanup Graphics	app:cleanup_graphics
+PCB_DRAW_PANEL_GAL	pcbnew.GlobalEdit.cleanupTracksAndVias	Cleanup Tracks & Vias	app:cleanup_tracks_and_vias
+PCB_DRAW_PANEL_GAL	pcbnew.GlobalEdit.editTeardrops	Edit Teardrops	app:via
+PCB_DRAW_PANEL_GAL	pcbnew.GlobalEdit.editTextAndGraphics	Edit Text & Graphics Properties	app:text
+PCB_DRAW_PANEL_GAL	pcbnew.GlobalEdit.editTracksAndVias	Edit Track & Via Properties	app:width_track_via
+PCB_DRAW_PANEL_GAL	pcbnew.GlobalEdit.globalDeletions	Global Deletions	app:general_deletions
+PCB_DRAW_PANEL_GAL	pcbnew.GlobalEdit.migrate3DModels	Migrate 3D Models	app:refresh
+PCB_DRAW_PANEL_GAL	pcbnew.GlobalEdit.removeUnusedPads	Remove Unused Pads	app:pads_remove
+PCB_DRAW_PANEL_GAL	pcbnew.GlobalEdit.swapLayers	Swap Layers	app:swap_layer
+PCB_DRAW_PANEL_GAL	pcbnew.GlobalEdit.updateFootprint	Update Footprint	app:refresh
+PCB_DRAW_PANEL_GAL	pcbnew.GlobalEdit.updateFootprints	Update Footprints from Library	app:refresh
+PCB_DRAW_PANEL_GAL	pcbnew.InspectionTool.DiffFootprint	Compare Footprint with Library	app:library
+PCB_DRAW_PANEL_GAL	pcbnew.InspectionTool.InspectClearance	Clearance Resolution	app:mw_add_gap
+PCB_DRAW_PANEL_GAL	pcbnew.InspectionTool.InspectConstraints	Constraints Resolution	app:mw_add_stub
+PCB_DRAW_PANEL_GAL	pcbnew.InspectionTool.ShowBoardStatistics	Show Board Statistics	app:editor
+PCB_DRAW_PANEL_GAL	pcbnew.InspectionTool.ShowFootprintAssociations	Show Footprint Associations	app:edit_cmp_symb_links
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.alignedDimension	Draw Aligned Dimensions	app:add_aligned_dimension
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.applyDesignBlockLayout	Apply Design Block Layout	app:add_component
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.arc	Draw Arcs	app:add_arc
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.arcPosture	Switch Arc Posture	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.barcode	Add Barcode	app:add_barcode
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.bezier	Draw Bezier Curve	app:add_bezier
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.centerDimension	Draw Center Dimensions	app:add_center_dimension
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.circle	Draw Circles	app:add_circle
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.closeOutline	Close Outline	app:checked_ok
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.decWidth	Decrease Line Width	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.deleteLastPoint	Delete Last Point	app:undo
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.drawTable	Draw Tables	app:table
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.graphicPolygon	Draw Polygons	app:add_graphical_polygon
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.incWidth	Increase Line Width	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.leader	Draw Leaders	app:add_leader
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.line	Draw Lines	app:add_graphical_segments
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.orthogonalDimension	Draw Orthogonal Dimensions	app:add_orthogonal_dimension
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.placeCharacteristics	Add Board Characteristics	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.placeDesignBlock	Place Design Block	app:add_component
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.placeImportedGraphics	Import Graphics	app:import_vector
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.placeLinkedDesignBlock	Place Linked Design Block	app:add_component
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.placePoint	Place Point	app:add_point
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.placeReferenceImage	Place Reference Images	app:image
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.placeStackup	Add Stackup Table	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.radialDimension	Draw Radial Dimensions	app:add_radial_dimension
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.rectangle	Draw Rectangles	app:add_rectangle
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.ruleArea	Draw Rule Areas	app:add_keepout_area
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.saveToLinkedDesignBlock	Save to Linked Design Block	app:add_component
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.setAnchor	Place the Footprint Anchor	app:anchor
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.similarZone	Add a Similar Zone	app:add_zone
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.text	Draw Text	app:text
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.textbox	Draw Text Boxes	app:add_textbox
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.via	Place Vias	app:add_via
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.zone	Draw Filled Zones	app:add_zone
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.zoneCutout	Add a Zone Cutout	app:add_zone_cutout
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.FindMove	Get and Move Footprint	app:move
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.chamferLines	Chamfer Lines	app:chamfer
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.changeTrackWidth	Change Track Width	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.deleteFull	Delete Full Track	app:delete_cursor
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.dogboneCorners	Dogbone Corners	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.duplicateIncrementPads	Duplicate and Increment	app:duplicate
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.editVertices	Edit Corners	app:edit
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.extendLines	Extend Lines to Meet	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.filletLines	Fillet Lines	app:fillet
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.filletTracks	Fillet Tracks	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.flip	Change Side / Flip	app:swap_layer
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.healShapes	Heal Shapes	app:heal_shapes
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.intersectPolygons	Intersect Polygons	app:intersect_polygons
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.mergePolygons	Merge Polygons	app:merge_polygons
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.mirrorHoriontally	Mirror Horizontally	app:mirror_h
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.mirrorVertically	Mirror Vertically	app:mirror_v
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.moveCorner	Move Corner To	app:move_exactly
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.moveExact	Move Exactly	app:move_exactly
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.moveMidpoint	Move Midpoint To	app:move_exactly
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.packAndMoveFootprints	Pack and Move Footprints	app:pack_footprints
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.properties	Properties	app:edit
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.rotateCcw	Rotate Counterclockwise	app:rotate_ccw
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.rotateCw	Rotate Clockwise	app:rotate_cw
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.simplifyPolygons	Simplify Polygons	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.skip	Skip	app:right
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.subtractPolygons	Subtract Polygons	app:subtract_polygons
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.swap	Swap	app:swap
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.swapGateNets	Swap Gate Nets	app:swap
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.swapPadNets	Swap Pad Nets	app:swap
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.toggleExcludeFromBOM	Exclude from Bill of Materials	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.toggleExcludeFromPosFiles	Exclude from Position Files	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveMove.copyWithReference	Copy with Reference	app:copy
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveMove.move	Move	app:move
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveMove.moveIndividually	Move Individually	app:move
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveMove.moveWithReference	Move with Reference	app:move
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.AttemptFinish	Attempt Finish	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.Autoroute	Attempt Finish Selected (Autoroute)	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.BreakTrack	Break Track	app:break_line
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.CancelCurrentItem	Cancel Current Item	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.ContinueFromEnd	Route From Other End	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.CycleRouterMode	Cycle Router Mode	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.DiffPair	Route Differential Pair	app:ps_diff_pair
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.DiffPairDialog	Differential Pair Dimensions	app:ps_diff_pair_gap
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.Drag45Degree	Drag 45 Degree Mode	app:drag_segment_withslope
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.DragFreeAngle	Drag Free Angle	app:drag_segment
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.HighlightMode	Router Highlight Mode	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.RouteSelected	Route Selected	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.RouteSelectedFromEnd	Route Selected From Other End	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.SelectLayerPair	Set Layer Pair	app:select_layer_pair
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.SettingsDialog	Interactive Router Settings	app:tools
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.ShoveMode	Router Shove Mode	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.SingleTrack	Route Single Track	app:add_tracks
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.UndoLastSegment	Undo Last Segment	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.WalkaroundMode	Router Walkaround Mode	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveSelection.DeselectNet	Deselect All Tracks in Net	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveSelection.FilterSelection	Filter Selected Items	app:filter
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveSelection.GrabUnconnected	Grab Nearest Unconnected Footprints	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveSelection.SelectConnection	Select/Expand Connection	app:add_tracks
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveSelection.SelectNet	Select All Tracks in Net	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveSelection.SelectOnSchematic	Select on Schematic	app:select_same_sheet
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveSelection.SelectOnSheet	Sheet	app:select_same_sheet
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveSelection.SelectSameSheet	Items in Same Hierarchical Sheet	app:select_same_sheet
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveSelection.SelectUnconnected	Select All Unconnected Footprints	
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveSelection.unrouteSegment	Unroute Segment	app:general_deletions
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveSelection.unrouteSelected	Unroute Selected	app:general_deletions
+PCB_DRAW_PANEL_GAL	pcbnew.LengthTuner.Settings	Length Tuning Settings	app:router_len_tuner_setup
+PCB_DRAW_PANEL_GAL	pcbnew.LengthTuner.TuneDiffPair	Tune Length of a Differential Pair	app:ps_diff_pair_tune_length
+PCB_DRAW_PANEL_GAL	pcbnew.LengthTuner.TuneDiffPairSkew	Tune Skew of a Differential Pair	app:ps_diff_pair_tune_phase
+PCB_DRAW_PANEL_GAL	pcbnew.LengthTuner.TuneSingleTrack	Tune Length of a Single Track	app:ps_tune_length
+PCB_DRAW_PANEL_GAL	pcbnew.MicrowaveTool.createFunctionShape	Draw Microwave Polygonal Shapes	app:mw_add_shape
+PCB_DRAW_PANEL_GAL	pcbnew.MicrowaveTool.createGap	Draw Microwave Gaps	app:mw_add_gap
+PCB_DRAW_PANEL_GAL	pcbnew.MicrowaveTool.createLine	Draw Microwave Lines	app:mw_add_line
+PCB_DRAW_PANEL_GAL	pcbnew.MicrowaveTool.createStub	Draw Microwave Stubs	app:mw_add_stub
+PCB_DRAW_PANEL_GAL	pcbnew.MicrowaveTool.createStubArc	Draw Microwave Arc Stubs	app:mw_add_stub_arc
+PCB_DRAW_PANEL_GAL	pcbnew.ModuleEditor.checkFootprint	Footprint Checker	app:erc
+PCB_DRAW_PANEL_GAL	pcbnew.ModuleEditor.copyFootprint	Copy Footprint	app:copy
+PCB_DRAW_PANEL_GAL	pcbnew.ModuleEditor.createFootprint	Create Footprint	app:module_wizard
+PCB_DRAW_PANEL_GAL	pcbnew.ModuleEditor.cutFootprint	Cut Footprint	app:cut
+PCB_DRAW_PANEL_GAL	pcbnew.ModuleEditor.deleteFootprint	Delete Footprint from Library	app:trash
+PCB_DRAW_PANEL_GAL	pcbnew.ModuleEditor.duplicateFootprint	Duplicate Footprint	app:duplicate
+PCB_DRAW_PANEL_GAL	pcbnew.ModuleEditor.editFootprint	Edit Footprint	app:edit
+PCB_DRAW_PANEL_GAL	pcbnew.ModuleEditor.exportFootprint	Export Current Footprint	app:export_module
+PCB_DRAW_PANEL_GAL	pcbnew.ModuleEditor.footprintProperties	Footprint Properties	app:module_options
+PCB_DRAW_PANEL_GAL	pcbnew.ModuleEditor.importFootprint	Import Footprint	app:import_module
+PCB_DRAW_PANEL_GAL	pcbnew.ModuleEditor.loadFootprintFromBoard	Load footprint from current PCB	app:load_module_board
+PCB_DRAW_PANEL_GAL	pcbnew.ModuleEditor.newFootprint	New Footprint	app:new_footprint
+PCB_DRAW_PANEL_GAL	pcbnew.ModuleEditor.padTable	Pad Table	app:pin_table
+PCB_DRAW_PANEL_GAL	pcbnew.ModuleEditor.pasteFootprint	Paste Footprint	app:paste
+PCB_DRAW_PANEL_GAL	pcbnew.ModuleEditor.renameFootprint	Rename Footprint	app:edit
+PCB_DRAW_PANEL_GAL	pcbnew.ModuleEditor.repairFootprint	Repair Footprint	app:rescue
+PCB_DRAW_PANEL_GAL	pcbnew.ModuleEditor.saveFootprintToBoard	Insert footprint into PCB	app:insert_module_board
+PCB_DRAW_PANEL_GAL	pcbnew.Multichannel.generatePlacementRuleAreas	Generate Placement Rule Areas	app:add_keepout_area
+PCB_DRAW_PANEL_GAL	pcbnew.Multichannel.repeatLayout	Repeat Layout	app:copy
+PCB_DRAW_PANEL_GAL	pcbnew.PadTool.ApplyPadSettings	Paste Default Pad Properties to Selected	app:apply_pad_settings
+PCB_DRAW_PANEL_GAL	pcbnew.PadTool.CopyPadSettings	Copy Pad Properties to Default	app:copy_pad_settings
+PCB_DRAW_PANEL_GAL	pcbnew.PadTool.PushPadSettings	Push Pad Properties to Other Pads	app:push_pad_settings
+PCB_DRAW_PANEL_GAL	pcbnew.PadTool.defaultPadProperties	Default Pad Properties	app:options_pad
+PCB_DRAW_PANEL_GAL	pcbnew.PadTool.enumeratePads	Renumber Pads	app:pad_enumerate
+PCB_DRAW_PANEL_GAL	pcbnew.PadTool.explodePad	Edit Pad as Graphic Shapes	app:custom_pad_to_primitives
+PCB_DRAW_PANEL_GAL	pcbnew.PadTool.placePad	Add Pad	app:pad
+PCB_DRAW_PANEL_GAL	pcbnew.PadTool.recombinePad	Finish Pad Edit	app:custom_pad_to_primitives
+PCB_DRAW_PANEL_GAL	pcbnew.PcbDesignBlockControl.deleteDesignBlock	Delete Design Block	app:trash
+PCB_DRAW_PANEL_GAL	pcbnew.PcbDesignBlockControl.editDesignBlockProperties	Properties	app:edit
+PCB_DRAW_PANEL_GAL	pcbnew.PcbDesignBlockControl.saveBoardAsDesignBlock	Save Board as Design Block	app:new_component
+PCB_DRAW_PANEL_GAL	pcbnew.PcbDesignBlockControl.saveSelectionAsDesignBlock	Save Selection as Design Block	app:new_component
+PCB_DRAW_PANEL_GAL	pcbnew.PcbDesignBlockControl.showDesignBlockPanel	Design Blocks	app:search_tree
+PCB_DRAW_PANEL_GAL	pcbnew.PcbDesignBlockControl.updateDesignBlockFromBoard	Update Design Block from Board	app:save
+PCB_DRAW_PANEL_GAL	pcbnew.PcbDesignBlockControl.updateDesignBlockFromSelection	Update Design Block from Selection	app:save
+PCB_DRAW_PANEL_GAL	pcbnew.PointEditor.addCorner	Create Corner	app:add_corner
+PCB_DRAW_PANEL_GAL	pcbnew.PointEditor.arcKeepCenter	Keep Arc Center, Adjust Radius	
+PCB_DRAW_PANEL_GAL	pcbnew.PointEditor.arcKeepEndpoint	Keep Arc Endpoints or Direction of Starting Point	
+PCB_DRAW_PANEL_GAL	pcbnew.PointEditor.arcKeepRadius	Keep Arc Radius and Center, adjust angle	
+PCB_DRAW_PANEL_GAL	pcbnew.PointEditor.chamferCorner	Chamfer Corner	app:chamfer
+PCB_DRAW_PANEL_GAL	pcbnew.PointEditor.removeCorner	Remove Corner	app:delete_cursor
+PCB_DRAW_PANEL_GAL	pcbnew.PositionRelative.interactiveOffsetTool	Interactive Offset Tool	app:move_relative
+PCB_DRAW_PANEL_GAL	pcbnew.PositionRelative.positionRelative	Position Relative To	app:move_relative
+PCB_DRAW_PANEL_GAL	pcbnew.ReannotateTool.ShowReannotateDialog	Geographical Reannotate	app:annotate
+PCB_DRAW_PANEL_GAL	pcbnew.ScriptingTool.pluginsShowFolder	Reveal Plugin Folder in Finder	app:directory_open
+PCB_DRAW_PANEL_GAL	pcbnew.TableEditor.editTable	Edit Table	app:table_edit
+PCB_DRAW_PANEL_GAL	pcbnew.ZoneFiller.zoneFill	Draft Fill Selected Zone(s)	app:fill_zone
+PCB_DRAW_PANEL_GAL	pcbnew.ZoneFiller.zoneFillAll	Fill All Zones	app:fill_zone
+PCB_DRAW_PANEL_GAL	pcbnew.ZoneFiller.zoneUnfill	Unfill Selected Zone(s)	app:zone_unfill
+PCB_DRAW_PANEL_GAL	pcbnew.ZoneFiller.zoneUnfillAll	Unfill All Zones	app:zone_unfill
+PCB_DRAW_PANEL_GAL	pcbnew.lengthTuner.AmplDecrease	Decrease Amplitude	app:router_len_tuner_amplitude_decr
+PCB_DRAW_PANEL_GAL	pcbnew.lengthTuner.AmplIncrease	Increase Amplitude	app:router_len_tuner_amplitude_incr
+PCB_DRAW_PANEL_GAL	pcbnew.lengthTuner.SpacingDecrease	Decrease Spacing	app:router_len_tuner_dist_decr
+PCB_DRAW_PANEL_GAL	pcbnew.lengthTuner.SpacingIncrease	Increase Spacing	app:router_len_tuner_dist_incr
+SCHEMATIC_EDITOR	eeschema.Align.alignBottom	Align to Bottom	app:align_items_bottom
+SCHEMATIC_EDITOR	eeschema.Align.alignCenterX	Align to Horizontal Center	app:align_items_middle
+SCHEMATIC_EDITOR	eeschema.Align.alignCenterY	Align to Vertical Center	app:align_items_center
+SCHEMATIC_EDITOR	eeschema.Align.alignLeft	Align to Left	app:align_items_left
+SCHEMATIC_EDITOR	eeschema.Align.alignRight	Align to Right	app:align_items_right
+SCHEMATIC_EDITOR	eeschema.Align.alignTop	Align to Top	app:align_items_top
+SCHEMATIC_EDITOR	eeschema.AlignToGrid	Align Items to Grid	app:align_elements_to_grid
+SCHEMATIC_EDITOR	eeschema.EditorControl.addVariant	Add Design Variant	
+SCHEMATIC_EDITOR	eeschema.EditorControl.annotate	Annotate Schematic	app:annotate
+SCHEMATIC_EDITOR	eeschema.EditorControl.annotateAutomatically	Annotate Automatically	app:annotate
+SCHEMATIC_EDITOR	eeschema.EditorControl.assignFootprints	Assign Footprints	app:icon_cvpcb_24
+SCHEMATIC_EDITOR	eeschema.EditorControl.clearHighlight	Clear Net Highlighting	
+SCHEMATIC_EDITOR	eeschema.EditorControl.drawSheetOnClipboard	Export Drawing to Clipboard	app:copy
+SCHEMATIC_EDITOR	eeschema.EditorControl.editLibSymbolWithSymbolEditor	Edit Library Symbol	app:libedit
+SCHEMATIC_EDITOR	eeschema.EditorControl.editPageNumber	Edit Sheet Page Number	
+SCHEMATIC_EDITOR	eeschema.EditorControl.editSymbolFields	Bulk Edit Symbol Fields	app:spreadsheet
+SCHEMATIC_EDITOR	eeschema.EditorControl.editSymbolLibraryLinks	Bulk Edit Symbol Library Links	app:edit_cmp_symb_links
+SCHEMATIC_EDITOR	eeschema.EditorControl.editVariantDescription	Edit Variant Description	
+SCHEMATIC_EDITOR	eeschema.EditorControl.editWithSymbolEditor	Edit with Symbol Editor	app:libedit
+SCHEMATIC_EDITOR	eeschema.EditorControl.exportNetlist	Export Netlist	app:netlist
+SCHEMATIC_EDITOR	eeschema.EditorControl.exportSymbolsToLibrary	Export Symbols	app:library_archive
+SCHEMATIC_EDITOR	eeschema.EditorControl.generateBOM	Generate Bill of Materials	app:post_bom
+SCHEMATIC_EDITOR	eeschema.EditorControl.generateBOMExternal	Generate Bill of Materials (External)	
+SCHEMATIC_EDITOR	eeschema.EditorControl.generateBOMLegacy	Generate Legacy Bill of Materials	app:file_bom
+SCHEMATIC_EDITOR	eeschema.EditorControl.highlightNet	Highlight Net	app:net_highlight_schematic
+SCHEMATIC_EDITOR	eeschema.EditorControl.highlightNetTool	Highlight Nets	app:net_highlight_schematic
+SCHEMATIC_EDITOR	eeschema.EditorControl.importFPAssignments	Import Footprint Assignments	app:import_footprint_names
+SCHEMATIC_EDITOR	eeschema.EditorControl.importGraphics	Import Graphics	app:import_vector
+SCHEMATIC_EDITOR	eeschema.EditorControl.importNonKicadSchematic	Import Non-KiCad Schematic	app:import_document
+SCHEMATIC_EDITOR	eeschema.EditorControl.incrementAnnotations	Increment Annotations From	app:annotate_increment
+SCHEMATIC_EDITOR	eeschema.EditorControl.lineMode45	Line Mode for Wires and Buses	app:hv45mode
+SCHEMATIC_EDITOR	eeschema.EditorControl.lineModeFree	Line Mode for Wires and Buses	app:lines_any
+SCHEMATIC_EDITOR	eeschema.EditorControl.lineModeNext	Line Mode for Wires and Buses	
+SCHEMATIC_EDITOR	eeschema.EditorControl.lineModeOrthonal	Line Mode for Wires and Buses	app:lines90
+SCHEMATIC_EDITOR	eeschema.EditorControl.markSimExclusions	Mark items excluded from simulation	
+SCHEMATIC_EDITOR	eeschema.EditorControl.nextNetItem	Next Net Item	
+SCHEMATIC_EDITOR	eeschema.EditorControl.nextUnit	Next Symbol Unit	
+SCHEMATIC_EDITOR	eeschema.EditorControl.previousNetItem	Previous Net Item	
+SCHEMATIC_EDITOR	eeschema.EditorControl.previousUnit	Previous Symbol Unit	
+SCHEMATIC_EDITOR	eeschema.EditorControl.remapSymbols	Remap Legacy Library Symbols	app:rescue
+SCHEMATIC_EDITOR	eeschema.EditorControl.removeVariant	Remove Design Variant	
+SCHEMATIC_EDITOR	eeschema.EditorControl.rescueSymbols	Rescue Symbols	app:rescue
+SCHEMATIC_EDITOR	eeschema.EditorControl.saveCurrSheetCopyAs	Save Current Sheet Copy As	app:save_as
+SCHEMATIC_EDITOR	eeschema.EditorControl.schematicSetup	Schematic Setup	app:options_schematic
+SCHEMATIC_EDITOR	eeschema.EditorControl.selectOnPCB	Select on PCB	app:select_same_sheet
+SCHEMATIC_EDITOR	eeschema.EditorControl.setDNP	Do not Populate	
+SCHEMATIC_EDITOR	eeschema.EditorControl.setExcludeFromBOM	Exclude from Bill of Materials	
+SCHEMATIC_EDITOR	eeschema.EditorControl.setExcludeFromBoard	Exclude from Board	
+SCHEMATIC_EDITOR	eeschema.EditorControl.setExcludeFromPosFiles	Exclude from Position Files	
+SCHEMATIC_EDITOR	eeschema.EditorControl.setExcludeFromSimulation	Exclude from Simulation	
+SCHEMATIC_EDITOR	eeschema.EditorControl.showDirectiveLabels	Show Directive Labels	
+SCHEMATIC_EDITOR	eeschema.EditorControl.showERCErrors	Show ERC Errors	
+SCHEMATIC_EDITOR	eeschema.EditorControl.showERCExclusions	Show ERC Exclusions	
+SCHEMATIC_EDITOR	eeschema.EditorControl.showERCWarnings	Show ERC Warnings	
+SCHEMATIC_EDITOR	eeschema.EditorControl.showHiddenFields	Show Hidden Fields	
+SCHEMATIC_EDITOR	eeschema.EditorControl.showHiddenPins	Show Hidden Pins	app:hidden_pin
+SCHEMATIC_EDITOR	eeschema.EditorControl.showNetNavigator	Net Navigator	
+SCHEMATIC_EDITOR	eeschema.EditorControl.showOperatingPointCurrents	Show OP Currents	
+SCHEMATIC_EDITOR	eeschema.EditorControl.showOperatingPointVoltages	Show OP Voltages	
+SCHEMATIC_EDITOR	eeschema.EditorControl.showPcbNew	Switch to PCB Editor	app:icon_pcbnew_24
+SCHEMATIC_EDITOR	eeschema.EditorControl.showSimulator	Simulator	app:simulator
+SCHEMATIC_EDITOR	eeschema.EditorControl.togglePinAltIcons	Show Pin Alternate Icons	
+SCHEMATIC_EDITOR	eeschema.EditorTool.showHierarchy	Hierarchy Navigator	app:hierarchy_nav
+SCHEMATIC_EDITOR	eeschema.InspectionTool.checkSymbol	Symbol Checker	app:erc
+SCHEMATIC_EDITOR	eeschema.InspectionTool.diffSymbol	Compare Symbol with Library	app:library
+SCHEMATIC_EDITOR	eeschema.InspectionTool.runERC	Electrical Rules Checker	app:erc
+SCHEMATIC_EDITOR	eeschema.InspectionTool.showBusSyntaxHelp	Show Bus Syntax Help	app:bus_definition_tool
+SCHEMATIC_EDITOR	eeschema.Interactive.decrementPrimary	Decrement Primary	
+SCHEMATIC_EDITOR	eeschema.Interactive.decrementSecondary	Decrement Secondary	
+SCHEMATIC_EDITOR	eeschema.Interactive.increment	Increment	
+SCHEMATIC_EDITOR	eeschema.Interactive.incrementPrimary	Increment Primary	
+SCHEMATIC_EDITOR	eeschema.Interactive.incrementSecondary	Increment Secondary	
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.autoplaceAllSheetPins	Autoplace All Sheet Pins	
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.closeOutline	Close Outline	app:checked_ok
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.deleteLastPoint	Delete Last Point	app:undo
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.drawArc	Draw Arcs	app:add_arc
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.drawBezier	Draw Bezier Curve	app:add_bezier
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.drawCircle	Draw Circles	app:add_circle
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.drawRectangle	Draw Rectangles	app:add_rectangle
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.drawRuleArea	Draw Rule Areas	app:add_keepout_area
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.drawSheet	Draw Hierarchical Sheets	app:add_hierarchical_subsheet
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.drawSheetFromDesignBlock	Draw Sheet from Design Block	app:add_hierarchical_subsheet
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.drawSheetFromFile	Draw Sheet from File	app:add_hierarchical_subsheet
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.drawTable	Draw Tables	app:table
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.drawTextBox	Draw Text Boxes	app:add_textbox
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.importSheet	Import Sheet	app:add_hierarchical_subsheet
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.placeBusWireEntry	Place Wire to Bus Entries	app:add_line2bus
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.placeClassLabel	Place Directive Labels	app:add_class_flag
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.placeDesignBlock	Place Design Block	app:add_component
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.placeGlobalLabel	Place Global Labels	app:add_glabel
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.placeHierarchicalLabel	Place Hierarchical Labels	app:add_hierarchical_label
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.placeImage	Place Images	app:image
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.placeJunction	Place Junctions	app:add_junction
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.placeLabel	Place Net Labels	app:add_label
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.placeLinkedDesignBlock	Place Linked Design Block	app:add_component
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.placeNextSymbolUnit	Place Next Symbol Unit	
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.placeNoConnect	Place No Connect Flags	app:noconn
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.placePowerSymbol	Place Power Symbols	app:add_power
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.placeSchematicText	Draw Text	app:text
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.placeSheetPin	Place Pins from Sheet	app:add_hierar_pin
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.placeSymbol	Place Symbols	app:add_component
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.saveToLinkedDesignBlock	Save to Linked Design Block	app:add_component
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.syncAllSheetsPins	Sync All Sheet Pins	app:import_hierarchical_label
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.syncSheetPins	Sync Selected Sheet Pins	app:import_hierarchical_label
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawingLineWireBus.drawBuses	Draw Buses	app:add_bus
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawingLineWireBus.drawLines	Draw Lines	app:add_graphical_segments
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawingLineWireBus.drawWires	Draw Wires	app:add_line
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawingLineWireBus.switchPosture	Switch Segment Posture	app:change_entry_orient
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawingLineWireBus.undoLastSegment	Undo Last Segment	app:undo
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawingLineWireBus.unfoldBus	Unfold from Bus	
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.assignNetclass	Assign Netclass	app:netlist
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.autoplaceFields	Autoplace Fields	app:autoplace_fields
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.breakWire	Break	app:break_line
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.changeSymbol	Change Symbol	app:exchange
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.changeSymbols	Change Symbols	app:exchange
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.cleanupSheetPins	Cleanup Sheet Pins	
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.convertStackedPins	Convert Stacked Pins	app:pin
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.editFootprint	Edit Footprint	app:edit_comp_footprint
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.editReference	Edit Reference Designator	app:edit_comp_ref
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.editTextAndGraphics	Edit Text & Graphics Properties	app:text
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.editValue	Edit Value	app:edit_comp_value
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.explodeStackedPin	Explode Stacked Pin	app:pin
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.findNetInInspector	Find in Net Navigator	
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.mirrorH	Mirror Horizontally	app:mirror_h
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.mirrorV	Mirror Vertically	app:mirror_v
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.pinTable	Pin Table	app:pin_table
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.properties	Properties	app:edit
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.repeatDrawItem	Repeat Last Item	
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.rotateCCW	Rotate Counterclockwise	app:rotate_ccw
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.rotateCW	Rotate Clockwise	app:rotate_cw
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.slice	Slice	app:slice_line
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.swap	Swap	app:swap
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.swapPinLabels	Swap Pin Labels	app:swap
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.swapPins	Swap Pins	app:swap
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.swapUnitLabels	Swap Unit Labels	app:swap
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.symbolProperties	Symbol Properties	app:part_properties
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.toCLabel	Change to Directive Label	app:add_class_flag
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.toGLabel	Change to Global Label	app:add_glabel
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.toHLabel	Change to Hierarchical Label	app:add_hierarchical_label
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.toLabel	Change to Label	app:add_line_label
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.toText	Change to Text	app:text
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.toTextBox	Change to Text Box	app:add_textbox
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.toggleDeMorgan	Cycle Body Style	app:morgan2
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.updateSymbol	Update Symbol	app:refresh
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.updateSymbols	Update Symbols from Library	app:refresh
+SCHEMATIC_EDITOR	eeschema.InteractiveMove.drag	Drag	app:drag
+SCHEMATIC_EDITOR	eeschema.InteractiveMove.move	Move	app:move
+SCHEMATIC_EDITOR	eeschema.InteractiveSelection.SelectConnection	Select/Expand Connection	app:net_highlight_schematic
+SCHEMATIC_EDITOR	eeschema.InteractiveSelection.SelectNode	Select Node	
+SCHEMATIC_EDITOR	eeschema.NavigateTool.back	Navigate Back	app:left
+SCHEMATIC_EDITOR	eeschema.NavigateTool.changeSheet	Change Sheet	app:enter_sheet
+SCHEMATIC_EDITOR	eeschema.NavigateTool.enterSheet	Enter Sheet	app:enter_sheet
+SCHEMATIC_EDITOR	eeschema.NavigateTool.forward	Navigate Forward	app:right
+SCHEMATIC_EDITOR	eeschema.NavigateTool.leaveSheet	Leave Sheet	app:leave_sheet
+SCHEMATIC_EDITOR	eeschema.NavigateTool.next	Next Sheet	app:right
+SCHEMATIC_EDITOR	eeschema.NavigateTool.previous	Previous Sheet	app:left
+SCHEMATIC_EDITOR	eeschema.NavigateTool.up	Navigate Up	app:up
+SCHEMATIC_EDITOR	eeschema.PinEditing.pushPinLength	Push Pin Length	app:pin_size_to
+SCHEMATIC_EDITOR	eeschema.PinEditing.pushPinNameSize	Push Pin Name Size	app:pin_size_to
+SCHEMATIC_EDITOR	eeschema.PinEditing.pushPinNumSize	Push Pin Number Size	app:pin_size_to
+SCHEMATIC_EDITOR	eeschema.PointEditor.addCorner	Create Corner	app:add_corner
+SCHEMATIC_EDITOR	eeschema.PointEditor.removeCorner	Remove Corner	app:delete_cursor
+SCHEMATIC_EDITOR	eeschema.RemoteSymbols.showPanel	Remote Symbols	app:library_browser
+SCHEMATIC_EDITOR	eeschema.SchDesignBlockControl.deleteDesignBlock	Delete Design Block	app:trash
+SCHEMATIC_EDITOR	eeschema.SchDesignBlockControl.editDesignBlockProperties	Properties	app:edit
+SCHEMATIC_EDITOR	eeschema.SchDesignBlockControl.saveSelectionAsDesignBlock	Save Selection as Design Block	app:new_component
+SCHEMATIC_EDITOR	eeschema.SchDesignBlockControl.saveSheetAsDesignBlock	Save Current Sheet as Design Block	app:new_component
+SCHEMATIC_EDITOR	eeschema.SchDesignBlockControl.showDesignBlockPanel	Design Blocks	app:search_tree
+SCHEMATIC_EDITOR	eeschema.SchDesignBlockControl.updateDesignBlockFromSelection	Update Design Block from Selection	app:save
+SCHEMATIC_EDITOR	eeschema.SchDesignBlockControl.updateDesignBlockFromSheet	Update Design Block from Current Sheet	app:save
+SCHEMATIC_EDITOR	eeschema.Simulation.editUserDefinedSignals	User-defined Signals	app:sim_add_signal
+SCHEMATIC_EDITOR	eeschema.Simulation.newAnalysisTab	New Analysis Tab	app:sim_add_plot
+SCHEMATIC_EDITOR	eeschema.Simulation.openWorkbook	Open Workbook	app:directory_open
+SCHEMATIC_EDITOR	eeschema.Simulation.probe	Probe Schematic	app:sim_probe
+SCHEMATIC_EDITOR	eeschema.Simulation.runSimulation	Run Simulation	app:sim_run
+SCHEMATIC_EDITOR	eeschema.Simulation.saveWorkbook	Save Workbook	app:save
+SCHEMATIC_EDITOR	eeschema.Simulation.saveWorkbookAs	Save Workbook As	app:sim_add_signal
+SCHEMATIC_EDITOR	eeschema.Simulation.showNetlist	Show SPICE Netlist	app:netlist
+SCHEMATIC_EDITOR	eeschema.Simulation.simAnalysisProperties	Edit Analysis Tab	app:sim_command
+SCHEMATIC_EDITOR	eeschema.Simulation.stopSimulation	Stop Simulation	app:sim_stop
+SCHEMATIC_EDITOR	eeschema.Simulation.tune	Add Tuned Value	app:sim_tune
+SCHEMATIC_EDITOR	eeschema.Simulator.exportCSV	Export Current Plot as CSV	app:export_file
+SCHEMATIC_EDITOR	eeschema.Simulator.exportPNG	Export Current Plot as PNG	app:export_png
+SCHEMATIC_EDITOR	eeschema.Simulator.exportPlotToSchematic	Export Current Plot to Schematic	app:export_png
+SCHEMATIC_EDITOR	eeschema.Simulator.exportToClipboard	Export Current Plot to Clipboard	app:export_png
+SCHEMATIC_EDITOR	eeschema.Simulator.toggleDarkModePlots	Dark Mode Plots	
+SCHEMATIC_EDITOR	eeschema.Simulator.toggleDottedSecondary	Dotted Current/Phase	
+SCHEMATIC_EDITOR	eeschema.Simulator.toggleLegend	Show Legend	app:text
+SCHEMATIC_EDITOR	eeschema.Simulator.toggleSimConsole	Show Simulation Console Panel	
+SCHEMATIC_EDITOR	eeschema.Simulator.toggleSimSidePanel	Show Simulation Side Panel	
+SCHEMATIC_EDITOR	eeschema.SymbolDrawing.drawSymbolLines	Draw Lines	app:add_graphical_segments
+SCHEMATIC_EDITOR	eeschema.SymbolDrawing.drawSymbolPolygon	Draw Polygons	app:add_graphical_polygon
+SCHEMATIC_EDITOR	eeschema.SymbolDrawing.drawSymbolTextBox	Draw Text Boxes	app:add_textbox
+SCHEMATIC_EDITOR	eeschema.SymbolDrawing.placeSymbolAnchor	Move Symbol Anchor	app:anchor
+SCHEMATIC_EDITOR	eeschema.SymbolDrawing.placeSymbolPin	Draw Pins	app:pin
+SCHEMATIC_EDITOR	eeschema.SymbolDrawing.placeSymbolText	Draw Text	app:text
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.addSymbolToSchematic	Add Symbol to Schematic	app:add_symbol_to_schematic
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.copySymbol	Copy	app:copy
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.cutSymbol	Cut	app:cut
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.deleteSymbol	Delete Symbol	app:trash
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.deriveFromExistingSymbol	Derive from Existing Symbol	app:new_component
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.duplicateSymbol	Duplicate Symbol	app:duplicate
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.editSymbol	Edit Symbol	app:edit
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.exportSymbol	Export	app:export_part
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.exportSymbolAsSVG	Export Symbol as SVG	app:export_svg
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.exportSymbolView	Export View as PNG	app:export_png
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.flattenSymbol	Flatten Symbol	
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.importSymbol	Import Symbol	app:import_part
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.newSymbol	New Symbol	app:new_component
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.nextSymbol	Display next symbol	app:lib_next
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.pasteSymbol	Paste Symbol	app:paste
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.previousSymbol	Display previous symbol	app:lib_previous
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.renameFootprint	Rename Symbol	app:edit
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.saveLibraryAs	Save Library As	
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.saveSymbolAs	Save As	app:save_as
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.saveSymbolCopyAs	Save Copy As	app:save_as
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.showElectricalTypes	Show Pin Electrical Types	app:pin_show_etype
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.showHiddenFields	Show Hidden Fields	app:text_sketch
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.showHiddenPins	Show Hidden Pins	app:hidden_pin
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.showLibraryFieldsTable	Bulk Edit Symbol Fields	app:table
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.showPinNumbers	Show Pin Numbers	app:pin
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.showRelatedLibraryFieldsTable	Bulk Edit Related Symbol Fields	app:table
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.toggleSyncedPinsMode	Synchronized Pins Mode	app:pin2pin
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.updateSymbolFields	Update Symbol Fields	app:refresh

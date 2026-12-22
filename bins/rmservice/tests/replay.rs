@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use rmservice::profile::{self, Action};
+use rmservice::profile::{self, Action, Click};
 use rmservice::server::{Device, FromApp, Link, MenuControl, Platform, Reply, Server, ToApp};
 use rustmouse_hid::{Axes, VirtualKey};
 use rustmouse_spw_proto::command::{DeviceInfoReply, DriverInfoReply, OpenReply, OpenRequest};
@@ -66,6 +66,7 @@ struct Fake {
     typed: Vec<(u16, bool)>,
     menus: Vec<MenuControl>,
     settings_opened: u32,
+    done: Vec<String>,
 }
 
 const PID: u32 = 4242;
@@ -84,6 +85,7 @@ impl Fake {
             typed: Vec::new(),
             menus: Vec::new(),
             settings_opened: 0,
+            done: Vec::new(),
         }
     }
 
@@ -127,6 +129,15 @@ impl Platform for Fake {
     }
     fn type_keys(&mut self, keys: &[(u16, bool)]) {
         self.typed.extend(keys);
+    }
+    fn type_text(&mut self, text: &str) {
+        self.done.push(format!("text {text}"));
+    }
+    fn click(&mut self, click: Click) {
+        self.done.push(format!("click {click:?}"));
+    }
+    fn launch(&mut self, target: &str) {
+        self.done.push(format!("open {target}"));
     }
     fn open_settings(&mut self) {
         self.settings_opened += 1;
@@ -950,6 +961,144 @@ fn user_settings() {
     p.exe = "other.exe";
     press(&mut s, &mut p, VirtualKey::Esc);
     assert_eq!(p.typed, [(0x1B, true), (0x1B, false)]);
+}
+
+/// Lets the time pass from one millisecond to another, like the server's loop.
+fn wait(s: &mut Server, p: &mut Fake, from: u64, to: u64) {
+    let mut now = from;
+    while let Some(due) = s.deadline().filter(|&d| d <= to) {
+        now = due.max(now);
+        s.tick(now, p);
+    }
+}
+
+#[test]
+fn long_and_double_presses() {
+    let (mut s, mut p) = (server(), Fake::new("SLDWORKS.exe"));
+    s.set_foreground(PID, 0, &mut p);
+    let register = FromApp::Command(command::REGISTER_WINDOW, 0x100);
+    s.magellan(register, 1000, &mut p);
+    let settings = r#"{"apps": {
+        "SolidWorks": {
+            "buttons": {"": {"K1": {"command": "APP_1"}, "K2": {"command": "APP_2"}}},
+            "long": {"": {"K1": {"command": "APP_10"}, "K3": {"text": "hi"}}},
+            "double": {"": {"K1": {"open": "https://kicad.org"}, "K2": {"click": "double"}}}
+        },
+        "": {"long": {"": {"K1": {"keys": "Ctrl+Z"}}}}
+    }}"#;
+    s.set_settings(serde_json::from_str(settings).unwrap(), &mut p);
+    p.magellan.clear();
+    // What was sent since: the numbers of commands, minus for a release.
+    let sent = |p: &mut Fake| -> Vec<i32> {
+        let action =
+            |m: &(u64, ToApp)| matches!(m.1, ToApp::CopyData(magellan::COPYDATA_APP_ACTION, _));
+        let command = |m: (u64, ToApp)| match m.1 {
+            ToApp::CopyData(_, data) => {
+                let id = std::str::from_utf8(&data[8..data.len() - 1]).unwrap();
+                let id: i32 = id.parse().unwrap();
+                if data[0] == 1 { id } else { -id }
+            }
+            other => panic!("{other:?}"),
+        };
+        p.magellan.drain(..).filter(action).map(command).collect()
+    };
+    let k = [VirtualKey::K1, VirtualKey::K2, VirtualKey::K3];
+
+    // Short: after the time for a second press.
+    s.button(k[0], true, 2000, &mut p);
+    s.button(k[0], false, 2100, &mut p);
+    wait(&mut s, &mut p, 2100, 2300);
+    assert!(sent(&mut p).is_empty());
+    wait(&mut s, &mut p, 2300, 2500);
+    assert_eq!(sent(&mut p), [1, -1]);
+    // Long: while it is held, until it is released.
+    s.button(k[0], true, 3000, &mut p);
+    wait(&mut s, &mut p, 3000, 3500);
+    assert_eq!(sent(&mut p), [10]);
+    s.button(k[0], false, 4000, &mut p);
+    assert_eq!(sent(&mut p), [-10]);
+    // Double.
+    s.button(k[0], true, 5000, &mut p);
+    s.button(k[0], false, 5100, &mut p);
+    s.button(k[0], true, 5200, &mut p);
+    s.button(k[0], false, 5300, &mut p);
+    wait(&mut s, &mut p, 5300, 6000);
+    assert!(sent(&mut p).is_empty());
+    assert_eq!(std::mem::take(&mut p.done), ["open https://kicad.org"]);
+    // Held without a long press: the short one, held.
+    s.button(k[1], true, 7000, &mut p);
+    wait(&mut s, &mut p, 7000, 7600);
+    assert_eq!(sent(&mut p), [2]);
+    s.button(k[1], false, 7700, &mut p);
+    assert_eq!(sent(&mut p), [-2]);
+    // Another key does not wait.
+    s.button(k[0], true, 8000, &mut p);
+    s.button(k[0], false, 8050, &mut p);
+    s.button(k[1], true, 8100, &mut p);
+    assert_eq!(sent(&mut p), [1, -1]);
+    s.button(k[1], false, 8150, &mut p);
+    s.button(k[1], true, 8200, &mut p);
+    s.button(k[1], false, 8250, &mut p);
+    assert_eq!(std::mem::take(&mut p.done), ["click Double"]);
+    // Without a double press the short one is there at the release. In the
+    // bank "" key 3 opens a file.
+    s.button(k[2], true, 9000, &mut p);
+    s.button(k[2], false, 9100, &mut p);
+    assert_eq!(sent(&mut p), [0, 0]);
+    s.button(k[2], true, 9200, &mut p);
+    wait(&mut s, &mut p, 9200, 9700);
+    s.button(k[2], false, 9800, &mut p);
+    assert_eq!(std::mem::take(&mut p.done), ["text hi"]);
+    assert!(sent(&mut p).is_empty());
+
+    // Another window meanwhile: nothing happens in either.
+    s.button(k[0], true, 10_000, &mut p);
+    p.exe = "notepad.exe";
+    s.set_foreground(0, 10_100, &mut p);
+    p.magellan.clear();
+    s.button(k[0], false, 10_200, &mut p);
+    wait(&mut s, &mut p, 10_200, 11_000);
+    assert_eq!((sent(&mut p), p.typed.len()), (vec![], 0));
+    // An application without a page.
+    s.button(k[0], true, 12_000, &mut p);
+    wait(&mut s, &mut p, 12_000, 12_500);
+    assert_eq!(p.typed.len(), 4);
+    s.button(k[0], false, 12_600, &mut p);
+    assert_eq!(p.typed.len(), 4);
+}
+
+#[test]
+fn motion_changed_for_now() {
+    let (mut s, mut p) = (server(), Fake::new("SLDWORKS.exe"));
+    s.set_foreground(PID, 0, &mut p);
+    let register = FromApp::Command(command::REGISTER_WINDOW, 0x100);
+    s.magellan(register, 1000, &mut p);
+    let settings = r#"{"apps": {"SolidWorks": {"buttons": {"": {
+        "K1": {"motion": "turn"}, "K2": {"motion": "faster"}
+    }}}}}"#;
+    s.set_settings(serde_json::from_str(settings).unwrap(), &mut p);
+    let mut now = 2000;
+    let mut moved = |s: &mut Server, p: &mut Fake, axes| {
+        p.magellan.clear();
+        s.motion(axes, now, p);
+        let sent = p.magellan.clone();
+        s.motion([0; 6], now + 500, p);
+        now += 1000;
+        sent
+    };
+    let press = |s: &mut Server, p: &mut Fake, key| {
+        s.button(key, true, 1500, p);
+        s.button(key, false, 1510, p);
+    };
+    let before = moved(&mut s, &mut p, [100, 0, 0, 50, 0, 0]);
+    let straight = moved(&mut s, &mut p, [100, 0, 0, 0, 0, 0]);
+    let faster = moved(&mut s, &mut p, [126, 0, 0, 0, 0, 0]);
+    press(&mut s, &mut p, VirtualKey::K1);
+    assert_eq!(moved(&mut s, &mut p, [100, 0, 0, 50, 0, 0]), straight);
+    press(&mut s, &mut p, VirtualKey::K2);
+    assert_eq!(moved(&mut s, &mut p, [100, 0, 0, 50, 0, 0]), faster);
+    press(&mut s, &mut p, VirtualKey::K1);
+    assert_ne!(moved(&mut s, &mut p, [100, 0, 0, 50, 0, 0]), before);
 }
 
 fn number_of_last_open(p: &Fake) -> u32 {

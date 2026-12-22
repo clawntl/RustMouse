@@ -1,23 +1,30 @@
-//! Icons for the radial menus, from the application itself: RustMouse ships
-//! none of theirs.
+//! Icons for the radial menus, mostly from the application itself: RustMouse
+//! ships none of theirs.
 //!
-//! - What the application sent for its commands when it connected (Onshape,
-//!   KiCad): siappdll keeps that in the images file of its process
-//!   (`docs/spec/spaceware-ipc.md` §8).
-//! - SolidWorks: the toolbar icons in `swStyleBlueu.dll`, by name.
-//! - Fusion and OrcaSlicer: files in their installation.
-//! - Views, Esc and general commands: drawn here.
+//! An icon has a name:
 //!
-//! An icon that is not there leaves the label alone. Names seen in SolidWorks
-//! R2027x, Fusion (deployment `dad436f0…`) and OrcaSlicer, 2026-12-22.
+//! - `own:<name>`: drawn for RustMouse ([`crate::drawings`]).
+//! - `sent:<command>`: what the application sent for a command when it
+//!   connected (Onshape, KiCad). siappdll keeps that in the images file of its
+//!   process (`docs/spec/spaceware-ipc.md` §8).
+//! - `app:<name>`: a file of the application's installation. SolidWorks: the
+//!   toolbar icons in `swStyleBlueu.dll`. KiCad: `images.tar.gz`. Fusion: the
+//!   folders of its toolbar icons. OrcaSlicer: its images.
+//!
+//! An icon that is not there leaves the label alone. Seen in SolidWorks
+//! R2027x, KiCad 10.0, Fusion (deployment `dad436f0…`) and OrcaSlicer 2.5.3,
+//! 2026-12-22.
 //!
 //! This is a Windows-API boundary module, so `unsafe` is allowed here; every
 //! block states its invariant.
 
+use std::cell::OnceCell;
+use std::collections::HashMap;
+use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use rustmouse_appext::{DIRECTORY, image_data};
-use rustmouse_hid::VirtualKey;
 use windows_sys::Win32::Foundation::{FreeLibrary, HMODULE};
 use windows_sys::Win32::Graphics::Gdi::{
     BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, DeleteObject, GetDC, GetDIBits, ReleaseDC,
@@ -34,34 +41,26 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::commands::sent_file;
-use crate::profile::{Action, Menu, Profile};
+use crate::profile::{self, Action, Click, Menu, Motion, Profile};
+use crate::settings::Does;
+use crate::{drawings, tables};
 
 /// The menu as it is shown for a process, with its icons. Reads files.
 pub fn menu(menu: &Menu, exe: &Path, pid: u32) -> rustmouse_radial::Menu {
-    let mut icons = Icons::new(exe, pid);
+    let icons = Icons::of_process(exe, pid);
+    let shown = |(i, &(label, action)): (usize, &(&str, Action))| {
+        let chosen = menu.icons.get(i).copied().flatten();
+        rustmouse_radial::Item {
+            label: label.into(),
+            icon: chosen
+                .and_then(|name| icons.named(name))
+                .or_else(|| icons.named(&icons.name_for(label, &action.into())?)),
+        }
+    };
     rustmouse_radial::Menu {
         title: menu.title.into(),
-        items: menu
-            .items
-            .iter()
-            .map(|&(label, action)| rustmouse_radial::Item {
-                label: label.into(),
-                icon: icons.find(label, action),
-            })
-            .collect(),
+        items: menu.items.iter().enumerate().map(shown).collect(),
     }
-}
-
-/// The icons for items of a menu, for an application that may not be
-/// running.
-pub fn preview(app: Option<&Profile>, items: &[(String, Option<Action>)]) -> Vec<Option<Vec<u8>>> {
-    let exe = app.and_then(|p| installed(p.title)).unwrap_or_default();
-    let images = app.and_then(|p| sent_file(p, "images"));
-    let mut icons = Icons::from(&exe, images);
-    items
-        .iter()
-        .map(|(label, action)| icons.find(label, (*action)?))
-        .collect()
 }
 
 /// The icon of an application's program, by its name in the settings: `size`
@@ -213,59 +212,227 @@ fn installed(title: &str) -> Option<PathBuf> {
     found.into_iter().find(|f| f.exists())
 }
 
-/// Where the icons of one process come from.
-struct Icons {
+/// Where the icons of one application come from.
+pub struct Icons {
+    app: Option<&'static Profile>,
     /// Folder of the executable.
     folder: PathBuf,
     /// The images file.
     sent: Option<String>,
-    /// SolidWorks' icons.
-    library: Option<Library>,
+    /// SolidWorks' icons, once one was asked for.
+    library: OnceCell<Option<Library>>,
 }
 
 impl Icons {
-    fn new(exe: &Path, pid: u32) -> Self {
-        Self::from(exe, images_file(pid))
+    /// Of an application that may not be running, or of none.
+    pub fn of(app: Option<&'static Profile>) -> Self {
+        let exe = app.and_then(|p| installed(p.title)).unwrap_or_default();
+        Self::from(app, &exe, None)
     }
 
-    fn from(exe: &Path, images: Option<PathBuf>) -> Self {
-        let folder = exe.parent().unwrap_or(Path::new("")).to_owned();
-        let solidworks = exe
-            .file_name()
-            .is_some_and(|n| n.eq_ignore_ascii_case("SLDWORKS.exe"));
+    fn of_process(exe: &Path, pid: u32) -> Self {
+        let name = exe.file_name().unwrap_or_default().to_string_lossy();
+        // Pages connect through the bridge.
+        let page = name.eq_ignore_ascii_case("nlserver.exe");
+        let app = profile::find(if page { "Onshape" } else { &name }, "");
+        Self::from(app, exe, images_file(pid))
+    }
+
+    fn from(app: Option<&'static Profile>, exe: &Path, images: Option<PathBuf>) -> Self {
+        let images = images.or_else(|| sent_file(app?, "images"));
         Self {
+            app,
+            folder: exe.parent().unwrap_or(Path::new("")).to_owned(),
             sent: images.and_then(|f| std::fs::read_to_string(f).ok()),
-            library: solidworks
-                .then(|| Library::open(&folder.join("swStyleBlueu.dll")))
-                .flatten(),
-            folder,
+            library: OnceCell::new(),
         }
     }
 
-    fn find(&mut self, label: &str, action: Action) -> Option<Vec<u8>> {
-        let svg = |s: String| Some(s.into_bytes());
-        match action {
-            Action::Command(id) => self
-                .sent
-                .as_deref()
-                .and_then(|s| image_data(s, id))
-                .or_else(|| self.library.as_ref()?.png(solidworks(id)?))
-                .or_else(|| {
-                    let path =
-                        format!(r"Fusion\UI\FusionUI\Resources\{}\32x32@2x.png", fusion(id)?);
-                    std::fs::read(self.folder.join(path)).ok()
-                })
-                .or_else(|| svg(general(label)?)),
-            Action::Key(key) => svg(cube(key)?),
-            Action::Keys(_) => {
-                let file =
-                    |name| std::fs::read(self.folder.join(r"resources\images").join(name)).ok();
-                orca(label).and_then(file).or_else(|| svg(general(label)?))
-            }
-            Action::Settings => svg(general("Settings")?),
-            Action::Menu(_) | Action::Nothing => None,
+    /// The file of an icon, SVG or PNG.
+    pub fn named(&self, name: &str) -> Option<Vec<u8>> {
+        if let Some(file) = own(name) {
+            return Some(file);
+        }
+        let (kind, name) = name.split_once(':')?;
+        match kind {
+            "sent" => image_data(self.sent.as_deref()?, name),
+            // Inside the application's folder only.
+            "app" if !name.contains("..") && !name.contains(':') => self.of_app(name),
+            _ => None,
         }
     }
+
+    fn of_app(&self, name: &str) -> Option<Vec<u8>> {
+        match self.app?.title {
+            "SolidWorks" => {
+                let open = || Library::open(&self.folder.join("swStyleBlueu.dll"));
+                self.library.get_or_init(open).as_ref()?.png(name)
+            }
+            "KiCad" => kicad(&self.folder).get(name).cloned(),
+            "Fusion" => {
+                let folder = self.folder.join(FUSION).join(name);
+                std::fs::read(folder.join(FUSION_FILE)).ok()
+            }
+            "OrcaSlicer" => {
+                let file = self.folder.join(ORCASLICER).join(format!("{name}.svg"));
+                std::fs::read(file).ok()
+            }
+            _ => None,
+        }
+    }
+
+    /// The name of an action's own icon.
+    pub fn name_for(&self, label: &str, does: &Does) -> Option<String> {
+        let own = |name: &str| Some(format!("own:{name}"));
+        let titled = || own(drawings::titled(label)?);
+        match does {
+            Does::Command(id) => {
+                let sent = self.sent.as_deref();
+                if sent.is_some_and(|s| image_data(s, id).is_some()) {
+                    return Some(format!("sent:{id}"));
+                }
+                let mut all = tables::of(self.app.map_or("", |p| p.title))
+                    .chain(tables::entries(tables::EVERYWHERE));
+                let entry = all.find(|e| e.id == id && !e.icon.is_empty());
+                entry.map(|e| e.icon.into()).or_else(titled)
+            }
+            Does::Keys(_) => titled().or_else(|| own("keyboard")),
+            does => simple(does),
+        }
+    }
+
+    /// The names of all icons of the application, to choose from.
+    pub fn offered(&self) -> Vec<String> {
+        let app = |name: String| format!("app:{name}");
+        let mut all: Vec<String> = match self.app.map(|p| p.title) {
+            Some("KiCad") => kicad(&self.folder).keys().cloned().map(app).collect(),
+            Some("Fusion") => {
+                let mut found = Vec::new();
+                folders(&self.folder.join(FUSION), "", &mut found);
+                found.into_iter().map(app).collect()
+            }
+            Some("OrcaSlicer") => {
+                let files = std::fs::read_dir(self.folder.join(ORCASLICER));
+                let names = files.into_iter().flatten().flatten().filter_map(|f| {
+                    let name = f.file_name().into_string().ok()?;
+                    let name = name.strip_suffix(".svg")?;
+                    // The tools and menus; the rest are parts of its window.
+                    let tool = ["toolbar_", "menu_", "design_", "align_"]
+                        .iter()
+                        .any(|start| name.starts_with(start));
+                    let other = ["_dark", "_hover", "_disable"]
+                        .iter()
+                        .any(|end| name.ends_with(end));
+                    (tool && !other).then(|| app(name.into()))
+                });
+                names.collect()
+            }
+            Some("SolidWorks") => {
+                let icons = tables::of("SolidWorks").map(|e| e.icon.to_owned());
+                icons.filter(|i| !i.is_empty()).collect()
+            }
+            _ => Vec::new(),
+        };
+        let sent = self.sent.as_deref().unwrap_or_default();
+        let ids = sent.split("<AppCmdID>").skip(1);
+        all.extend(ids.filter_map(|s| Some(format!("sent:{}", s.split_once('<')?.0))));
+        all.sort();
+        all.dedup();
+        all
+    }
+}
+
+/// The name of an icon for people.
+pub fn title(name: &str) -> String {
+    let (kind, name) = name.split_once(':').unwrap_or(("", name));
+    if let ("own", Some((_, title))) = (kind, drawings::all().find(|d| d.0 == name)) {
+        return title.into();
+    }
+    let mut title = String::new();
+    for part in name.split(['_', '/', '-', '.']).filter(|p| !p.is_empty()) {
+        let word = match part.chars().any(char::is_lowercase) {
+            true => part.to_owned(),
+            false => part.to_lowercase(),
+        };
+        if title.is_empty() {
+            let mut letters = word.chars();
+            title.extend(letters.next().into_iter().flat_map(char::to_uppercase));
+            title.push_str(letters.as_str());
+        } else {
+            title.push(' ');
+            title.push_str(&word);
+        }
+    }
+    title
+}
+
+/// Fusion's toolbar icons: a folder for each, with this file in it.
+const FUSION: &str = r"Fusion\UI\FusionUI\Resources";
+const FUSION_FILE: &str = "32x32@2x.png";
+const ORCASLICER: &str = r"resources\images";
+
+/// The folders with an icon of Fusion, inside `folder`.
+fn folders(folder: &Path, name: &str, found: &mut Vec<String>) {
+    for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+        let path = entry.path();
+        let Ok(part) = entry.file_name().into_string() else {
+            continue;
+        };
+        if path.is_dir() {
+            let name = match name {
+                "" => part,
+                name => format!("{name}/{part}"),
+            };
+            if path.join(FUSION_FILE).exists() {
+                found.push(name.clone());
+            }
+            folders(&path, &name, found);
+        }
+    }
+}
+
+/// KiCad's icons by name, from the archive next to its program folder. Read
+/// once: they are about a megabyte.
+fn kicad(programs: &Path) -> &'static HashMap<String, Vec<u8>> {
+    static ALL: OnceLock<HashMap<String, Vec<u8>>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        let archive = programs.join(r"..\share\kicad\resources\images.tar.gz");
+        let mut tar = Vec::new();
+        // KiCad 10.0's has 15 megabytes; what follows a limit is left out.
+        let read = std::fs::File::open(archive).and_then(|f| {
+            let f = flate2::read::GzDecoder::new(std::io::BufReader::new(f));
+            f.take(100 << 20).read_to_end(&mut tar)
+        });
+        if let Err(e) = read {
+            tracing::warn!(%e, "KiCad's icons");
+        }
+        unpack(&tar)
+            .filter_map(|(path, file)| {
+                let name = path.rsplit('/').next()?.strip_suffix("_64.png")?;
+                (!name.ends_with("_dark")).then(|| (name.to_owned(), file.to_vec()))
+            })
+            .collect()
+    })
+}
+
+/// The files in a tar archive with short names (POSIX ustar).
+fn unpack(mut tar: &[u8]) -> impl Iterator<Item = (&str, &[u8])> {
+    const BLOCK: usize = 512;
+    let text = |field: &'static std::ops::Range<usize>, header: &[u8]| {
+        let field = &header[field.clone()];
+        field.iter().position(|&b| b == 0).unwrap_or(field.len())
+    };
+    std::iter::from_fn(move || {
+        let (header, rest) = tar.split_at_checked(BLOCK)?;
+        let name = std::str::from_utf8(&header[..text(&(0..100), header)]).ok()?;
+        let size = &header[124..][..text(&(124..136), header)];
+        let size = std::str::from_utf8(size).ok()?.trim();
+        // Two empty blocks end the archive.
+        let size = usize::from_str_radix(size, 8).ok()?;
+        let file = rest.get(..size)?;
+        tar = rest.get(size.next_multiple_of(BLOCK)..).unwrap_or_default();
+        Some((name, file))
+    })
 }
 
 /// The newest images file of a process. It has one for each connection, with
@@ -333,185 +500,125 @@ fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }
 
-/// SolidWorks' name for the icon of a command.
-fn solidworks(id: &str) -> Option<&'static str> {
-    Some(match id {
-        "APP_0" => "STANDARD_OPEN",
-        "APP_1" => "STANDARD_NEW",
-        "APP_8" => "FEATURES_EXTRUDE_BOSS",
-        "APP_9" => "FEATURES_FILLET",
-        "APP_10" => "FEATURES_EXTRUDE_CUT",
-        "APP_11" => "FEATURES_CHAMFER",
-        "APP_13" => "ASSEMBLIES_INSERT_COMPONENTS",
-        "APP_18" => "FEATURES_LINEAR_PATTERN",
-        "APP_20" => "ASSEMBLIES_MOVE_COMPONENT",
-        "APP_24" => "FEATURES_REVOLVED_BOSS_BASE",
-        "APP_28" => "DRAWINGS_PROJ_VIEW",
-        "APP_33" => "DRAWINGS_AUX_VIEW",
-        "APP_34" => "DRAWINGS_SECTION_VIEW",
-        "APP_35" => "DRAWINGS_DETAIL_VIEW",
-        "APP_37" => "ANNOTATIONS_BALLOON",
-        "APP_38" => "LAYOUT_SMART_DIM",
-        "APP_39" => "FEATURES_HOLE_WIZARD",
-        "APP_43" => "SKETCH_LINE",
-        "APP_44" => "SKETCH_CPRPT_ARC",
-        "APP_45" => "SKETCH_SKETCH",
-        "APP_46" => "SKETCH_CIRCLE",
-        "APP_49" => "SKETCH_CENTERLINE",
-        "APP_58" => "ANNOTATIONS_GEO_TOLERANCE",
-        "APP_72" => "SKETCH_POINT",
-        "APP_77" => "DRAWINGS_MODEL_VIEW",
-        "APP_79" => "SKETCH_CORNER_RECT",
-        "APP_83" => "FEATURES_MIRROR",
-        "APP_90" => "ASSEMBLIES_MATE",
-        "APP_95" => "ANNOTATIONS_CENTERMARK",
-        "APP_110" => "DRAWINGS_BREAK",
-        "APP_112" => "ANNOTATIONS_SURFACE_FINISH",
-        "APP_119" => "ASSEMBLIES_EDIT_COMPONENT",
-        "APP_121" => "ANNOTATIONS_CALLOUT",
-        "APP_131" => "ANNOTATIONS_WELD_SYMBOL",
-        "APP_305" => "SKETCH_POLYGON",
-        "APP_328" => "DRAWINGS_BROKEN_OUT_SECTION",
-        "APP_425" => "ANNOTATIONS_CENTERLINE",
-        "APP_554" => "SKETCH_PLANE",
-        "APP_587" => "STANDARD_REDO",
-        "APP_619" => "STANDARD_FULL_SCREEN",
-        "APP_620" => "STANDARD_SAVEAS",
-        "APP_656" => "STANDARD_UNDO",
-        "APP_1638" => "ASSEMBLIES_MIRROR_COMPONENTS",
-        "APP_1941" => "ASSEMBLIES_LINEAR_COMP_PATTERN",
-        "APP_1942" => "ASSEMBLIES_CIRCULAR_COMPONENT_PATTERN",
-        "APP_2142" => "ASSEMBLIES_MOTION_STUDY",
+/// The drawing for a view, by the name of its key.
+fn view(key: &str) -> Option<&'static str> {
+    Some(match key {
+        "Top" => "top",
+        "Front" => "front",
+        "Right" => "right",
+        "Bottom" => "bottom",
+        "Left" => "left",
+        "Back" => "back",
+        "Iso1" => "iso",
+        "Iso2" => "iso-2",
+        "Fit" => "full-screen",
+        "RollCw" => "rotate-right",
+        "RollCcw" => "rotate-left",
         _ => return None,
     })
 }
 
-/// Fusion's folder for the icon of a command.
-fn fusion(id: &str) -> Option<&'static str> {
-    Some(match id {
-        "Extrude" => r"solid\extrude",
-        "Revolve" => r"solid\revolve",
-        "FusionHoleCommand" => r"solid\hole",
-        "PatternRectangular" => r"pattern\pattern_rectangular",
-        _ => return None,
-    })
+/// The name of the icon of an action that is the same in every application.
+pub fn simple(does: &Does) -> Option<String> {
+    let own = |name: &str| Some(format!("own:{name}"));
+    match does {
+        Does::Button(key) => own(view(key)?),
+        Does::Text(_) => own("text"),
+        Does::Open(target) if target.contains("://") => own("globe"),
+        Does::Open(_) => own("open"),
+        Does::Click(click) => own(match click {
+            Click::Left => "mouse-left",
+            Click::Double => "mouse",
+            Click::Right => "mouse-right",
+            Click::Middle => "mouse-middle",
+        }),
+        Does::Motion(motion) => own(match motion {
+            Motion::Turn => "lock-turn",
+            Motion::Move => "lock-move",
+            Motion::Dominant => "one-way",
+            Motion::Faster => "faster",
+            Motion::Slower => "slower",
+        }),
+        Does::Settings => own("settings"),
+        Does::Menu(_) => own("circular-pattern"),
+        Does::Keys(_) => own("keyboard"),
+        Does::Command(_) | Does::Nothing => None,
+    }
 }
 
-/// OrcaSlicer's file for an item of its menu.
-fn orca(label: &str) -> Option<&'static str> {
-    Some(match label {
-        "Scale" => "toolbar_scale.svg",
-        "Rotate" => "toolbar_rotate.svg",
-        "Move" => "toolbar_move.svg",
-        "Lay on Face" => "toolbar_flatten.svg",
-        "Support Painting" => "toolbar_support.svg",
-        "Undo" => "menu_undo.svg",
-        "Redo" => "menu_redo.svg",
-        _ => return None,
-    })
-}
-
-/// A cube with the side that a view shows.
-fn cube(key: VirtualKey) -> Option<String> {
-    const TOP: &str = "12,2 21,7 12,12 3,7";
-    const LEFT: &str = "3,7 12,12 12,22 3,17";
-    const RIGHT: &str = "12,12 21,7 21,17 12,22";
-    // The far sides, seen through the cube.
-    const FAR_LEFT: &str = "12,2 12,12 3,17 3,7";
-    const FAR_RIGHT: &str = "12,2 21,7 21,17 12,12";
-    const FAR_BOTTOM: &str = "3,17 12,12 21,17 12,22";
-    const NEAR_EDGES: &str = "M3 7 12 12 21 7M12 12V22";
-    const FAR_EDGES: &str = "M3 17 12 12 21 17M12 12V2";
-    let (sides, edges): (&[_], _) = match key {
-        VirtualKey::Top => (&[TOP], NEAR_EDGES),
-        VirtualKey::Front => (&[LEFT], NEAR_EDGES),
-        VirtualKey::Right => (&[RIGHT], NEAR_EDGES),
-        VirtualKey::Bottom => (&[FAR_BOTTOM], FAR_EDGES),
-        VirtualKey::Left => (&[FAR_LEFT], FAR_EDGES),
-        VirtualKey::Back => (&[FAR_RIGHT], FAR_EDGES),
-        VirtualKey::Iso1 => (&[TOP, LEFT, RIGHT], NEAR_EDGES),
-        VirtualKey::Iso2 => (&[FAR_BOTTOM, FAR_LEFT, FAR_RIGHT], FAR_EDGES),
-        _ => return None,
-    };
-    let sides: String = sides
-        .iter()
-        .zip(["#3d8bd9", "#6aaae6", "#2a6cb0"])
-        .map(|(points, fill)| format!(r#"<polygon points="{points}" fill="{fill}"/>"#))
-        .collect();
-    Some(drawing(&format!(
-        r#"{sides}<path d="M12 2 21 7V17L12 22 3 17V7Z{edges}"/>"#
-    )))
-}
-
-/// Icons for what no application has one of.
-fn general(label: &str) -> Option<String> {
-    let path = match label {
-        "Esc" => "M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18ZM8.5 8.5l7 7M15.5 8.5l-7 7",
-        "Copy" => "M9 9H20V20H9ZM5 15H4V4H15V5",
-        "Paste" => "M8 5H5V21H19V5H16M8 3H16V7H8ZM9 12H15M9 16H15",
-        "Cut" => {
-            "M6 15a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM18 15a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM16.3 15.5 7 3M7.7 15.5 17 3"
-        }
-        "Undo" => "M8 4 3 9l5 5M3 9H15a5.5 5.5 0 0 1 0 11H9",
-        "Redo" => "M16 4l5 5-5 5M21 9H9a5.5 5.5 0 0 0 0 11h6",
-        "Save" => "M4 4H16L20 8V20H4ZM8 4V9H15V4M7 20V13H17V20",
-        "Select All" => {
-            "M4 7V4H7M10.5 4h3M17 4h3V7M20 10.5v3M20 17v3H17M13.5 20h-3M7 20H4V17M4 13.5v-3M8 8H16V16H8Z"
-        }
-        "Slice Plate" => "M12 3 21 8 12 13 3 8ZM3 12l9 5 9-5M3 16l9 5 9-5",
-        // Onshape sends no icons for these two.
-        "Force" => "M4 20H20M12 3V16M7.5 11.5 12 16l4.5-4.5",
-        "Moment" => "M5 16a8 8 0 1 1 14 0M19 16l1-5M19 16l-5-1.5M12 12v.1",
-        "Settings" => {
-            "M4 7H13M17 7H20M4 17H7M11 17H20M15 5a2 2 0 1 0 0 4 2 2 0 1 0 0-4ZM9 15a2 2 0 1 0 0 4 2 2 0 1 0 0-4Z"
-        }
-        "Find" => "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13ZM15.5 15.5 21 21",
-        _ => return None,
-    };
-    Some(drawing(&format!(r#"<path d="{path}"/>"#)))
-}
-
-fn drawing(content: &str) -> String {
-    format!(
-        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#333" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">{content}</svg>"##
-    )
+/// One of our own icons.
+pub fn own(name: &str) -> Option<Vec<u8>> {
+    drawings::named(name.strip_prefix("own:")?).map(String::into_bytes)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::profile;
 
-    /// Items typed or shared by applications have an icon that can be drawn,
-    /// and every SolidWorks and Fusion command has a name.
+    /// Every built-in item has an icon, also when the application was never
+    /// connected.
     #[test]
     fn every_item_has_an_icon() {
         for (app, menu) in profile::menus() {
+            let mut icons = Icons::from(profile::find(app, ""), Path::new(""), None);
+            icons.sent = None;
             for &(label, action) in menu.items {
-                let own = match action {
-                    Action::Key(key) => cube(key),
-                    Action::Keys(_) | Action::Settings => general(label),
-                    _ => None,
-                };
-                let found = match action {
-                    Action::Command(id) => match app {
-                        "SLDWORKS.EXE" => solidworks(id).is_some(),
-                        "Fusion360.exe" => fusion(id).is_some(),
-                        // They send theirs.
-                        _ => true,
-                    },
-                    Action::Keys(_) if app == "orca-slicer.exe" => {
-                        own.is_some() || orca(label).is_some()
-                    }
-                    _ => own.is_some(),
-                };
-                assert!(found, "{app}: {label}");
-                if let Some(svg) = own {
-                    let icon = rustmouse_radial::icon::draw(svg.as_bytes(), 32, false);
-                    let drawn = icon.expect(label).iter().any(|&b| b != 0);
-                    assert!(drawn, "{label}");
+                let name = icons.name_for(label, &action.into());
+                let name = name.unwrap_or_else(|| panic!("{app}: {label}"));
+                if name.starts_with("own:") {
+                    assert!(icons.named(&name).is_some(), "{app}: {label}: {name}");
                 }
             }
         }
+    }
+
+    /// The icons in the lists are in the applications that are installed
+    /// here, if any.
+    #[test]
+    fn icons_of_installed_applications() {
+        for app in &profile::PROFILES {
+            if installed(app.title).is_none() {
+                continue;
+            }
+            let icons = Icons::of(Some(app));
+            let missing: Vec<_> = tables::of(app.title)
+                .filter(|e| !e.icon.is_empty() && icons.named(e.icon).is_none())
+                .map(|e| e.icon)
+                .collect();
+            // Another version may have fewer.
+            let all = tables::of(app.title).count();
+            assert!(missing.len() * 10 < all, "{}: {missing:?}", app.title);
+            assert!(icons.offered().len() > 20, "{}", app.title);
+        }
+    }
+
+    #[test]
+    fn names() {
+        assert_eq!(title("own:select-all"), "Select All");
+        assert_eq!(title("app:FEATURES_EXTRUDE_BOSS"), "Features extrude boss");
+        assert_eq!(title("app:solid/primitive_box"), "Solid primitive box");
+        let icons = Icons::of(None);
+        for bad in ["", "own", "own:nothing", r"app:..\x", "other:x", "sent:x"] {
+            assert_eq!(icons.named(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn archives() {
+        let mut tar = Vec::new();
+        for (name, file) in [("./a_64.png", &b"one"[..]), ("b", &[7; 600])] {
+            let mut header = [0; 512];
+            header[..name.len()].copy_from_slice(name.as_bytes());
+            let size = format!("{:011o}", file.len());
+            header[124..135].copy_from_slice(size.as_bytes());
+            tar.extend(header);
+            tar.extend(file);
+            tar.resize(tar.len().next_multiple_of(512), 0);
+        }
+        tar.extend([0; 1024]);
+        let files: Vec<_> = unpack(&tar).collect();
+        assert_eq!(files, [("./a_64.png", &b"one"[..]), ("b", &[7; 600])]);
+        // Cut off in the second file.
+        assert_eq!(unpack(&tar[..1700]).count(), 1);
     }
 }

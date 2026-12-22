@@ -12,7 +12,7 @@ const MODIFIERS: [(&str, u16); 4] = [
 ];
 
 /// Keys that are not a letter, a digit or an F key.
-const NAMED: [(&str, u16); 31] = [
+const NAMED: [(&str, u16); 40] = [
     ("Esc", 0x1B),
     ("Enter", 0x0D),
     ("Tab", 0x09),
@@ -45,6 +45,15 @@ const NAMED: [(&str, u16); 31] = [
     ("[", 0xDB),
     ("\\", 0xDC),
     ("]", 0xDD),
+    ("BrowserBack", 0xA6),
+    ("BrowserForward", 0xA7),
+    ("VolumeMute", 0xAD),
+    ("VolumeDown", 0xAE),
+    ("VolumeUp", 0xAF),
+    ("MediaNext", 0xB0),
+    ("MediaPrevious", 0xB1),
+    ("MediaStop", 0xB2),
+    ("MediaPlay", 0xB3),
 ];
 
 fn key(name: &str) -> Option<u16> {

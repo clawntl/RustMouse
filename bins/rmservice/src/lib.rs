@@ -21,6 +21,7 @@ pub mod server;
 pub mod commands;
 #[cfg(windows)]
 pub mod device;
+pub mod drawings;
 #[cfg(windows)]
 pub mod icons;
 #[cfg(windows)]
@@ -30,5 +31,6 @@ pub mod profile;
 pub mod rpc;
 pub mod settings;
 pub mod shortcut;
+pub mod tables;
 #[cfg(windows)]
 pub mod win;

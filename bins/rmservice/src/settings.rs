@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use rustmouse_hid::VirtualKey;
 use serde::{Deserialize, Serialize};
 
-use crate::profile::{self, Action, Menu, Profile};
+use crate::profile::{self, Action, Click, Menu, Motion, Profile};
 use crate::shortcut;
 
 /// Speeds are kept in this range.
@@ -144,10 +144,51 @@ pub struct App {
     pub speed: Option<Speed>,
     /// By button bank, then by [`key_name`].
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub buttons: BTreeMap<String, BTreeMap<String, Does>>,
+    pub buttons: Buttons,
+    /// The same for keys that are held for a moment.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub long: Buttons,
+    /// And for keys pressed twice.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub double: Buttons,
     /// Of an application the user added.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub program: Option<Program>,
+}
+
+/// What keys do, by button bank and [`key_name`].
+pub type Buttons = BTreeMap<String, BTreeMap<String, Does>>;
+
+/// How a key is pressed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum Press {
+    #[default]
+    Short,
+    Long,
+    Double,
+}
+
+impl Press {
+    pub const ALL: [Self; 3] = [Self::Short, Self::Long, Self::Double];
+}
+
+impl App {
+    /// What the user set for a kind of press.
+    pub fn of(&self, press: Press) -> &Buttons {
+        match press {
+            Press::Short => &self.buttons,
+            Press::Long => &self.long,
+            Press::Double => &self.double,
+        }
+    }
+
+    pub fn of_mut(&mut self, press: Press) -> &mut Buttons {
+        match press {
+            Press::Short => &mut self.buttons,
+            Press::Long => &mut self.long,
+            Press::Double => &mut self.double,
+        }
+    }
 }
 
 /// A program as the settings window shows it.
@@ -164,12 +205,19 @@ pub struct Program {
 #[serde(rename_all = "snake_case")]
 pub enum Does {
     Nothing,
-    /// One of the application's commands, by its ID.
+    /// One of the application's commands, or a shortcut with a name
+    /// ([`crate::tables`]), by its ID.
     Command(String),
     /// The same as this device key.
     Button(String),
     /// Shortcuts ([`shortcut`]).
     Keys(String),
+    /// Text to type.
+    Text(String),
+    /// A program, a file, a folder or the address of a web page.
+    Open(String),
+    Click(Click),
+    Motion(Motion),
     Menu(MenuText),
     /// Opens the settings window.
     Settings,
@@ -186,6 +234,9 @@ pub struct MenuText {
 pub struct ItemText {
     pub label: String,
     pub does: Does,
+    /// The name of its icon, if not the action's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
 }
 
 /// Items a menu can have.
@@ -198,15 +249,21 @@ impl From<Action> for Does {
             Action::Command(id) => Does::Command(id.into()),
             Action::Key(key) => Does::Button(key_name(key)),
             Action::Keys(keys) => Does::Keys(shortcut::text(keys)),
+            Action::Text(text) => Does::Text(text.into()),
+            Action::Launch(target) => Does::Open(target.into()),
+            Action::Click(click) => Does::Click(click),
+            Action::Motion(motion) => Does::Motion(motion),
             Action::Settings => Does::Settings,
             Action::Menu(menu) => Does::Menu(MenuText {
                 title: menu.title.into(),
                 items: menu
                     .items
                     .iter()
-                    .map(|&(label, action)| ItemText {
+                    .enumerate()
+                    .map(|(i, &(label, action))| ItemText {
                         label: label.into(),
                         does: action.into(),
+                        icon: menu.icons.get(i).copied().flatten().map(Into::into),
                     })
                     .collect(),
             }),
@@ -228,6 +285,12 @@ impl Does {
                 Action::Key(key_by_name(name).filter(|&k| profile::keyboard_key(k).is_none())?)
             }
             Does::Keys(text) => Action::Keys(shortcut::parse(text)?.leak()),
+            Does::Text(text) if text.is_empty() => return None,
+            Does::Text(text) => Action::Text(text.clone().leak()),
+            Does::Open(target) if target.trim().is_empty() => return None,
+            Does::Open(target) => Action::Launch(target.trim().to_owned().leak()),
+            Does::Click(click) => Action::Click(*click),
+            Does::Motion(motion) => Action::Motion(*motion),
             Does::Settings => Action::Settings,
             Does::Menu(menu) => Action::Menu(menu.menu()?),
         })
@@ -239,18 +302,23 @@ impl MenuText {
     pub fn menu(&self) -> Option<&'static Menu> {
         let item = |i: &ItemText| match i.does {
             Does::Menu(_) => None,
-            ref does => Some((&*i.label.clone().leak(), does.action()?)),
+            ref does => {
+                let icon = i.icon.clone().map(|name| &*name.leak());
+                Some(((&*i.label.clone().leak(), does.action()?), icon))
+            }
         };
-        let items: Vec<_> = self
+        let (items, icons): (Vec<_>, Vec<_>) = self
             .items
             .iter()
             .filter_map(item)
             .take(*MENU_ITEMS.end())
-            .collect();
+            .unzip();
+        let chosen = icons.iter().any(Option::is_some);
         (!items.is_empty()).then(|| {
             &*Box::leak(Box::new(Menu {
                 title: self.title.clone().leak(),
                 items: items.leak(),
+                icons: if chosen { icons.leak() } else { &[] },
             }))
         })
     }
@@ -296,28 +364,31 @@ impl Settings {
 #[derive(Debug, Default)]
 pub struct Active {
     settings: Settings,
-    /// By application, bank and key.
-    actions: HashMap<(String, String, VirtualKey), Action>,
+    /// By application, bank, key and press.
+    actions: HashMap<(String, String, VirtualKey, Press), Action>,
 }
 
 impl Active {
     /// Takes over changed settings.
     pub fn update(&mut self, settings: Settings) {
         let buttons = |s: &Settings| -> Vec<_> {
-            let app = |(name, a): (&String, &App)| (name.clone(), a.buttons.clone());
+            let of = |a: &App| Press::ALL.map(|press| a.of(press).clone());
+            let app = |(name, a): (&String, &App)| (name.clone(), of(a));
             s.apps.iter().map(app).collect()
         };
         // Moving a speed slider makes many changes; the actions stay.
         if buttons(&settings) != buttons(&self.settings) {
             self.actions.clear();
             for (app, a) in &settings.apps {
-                for (bank, keys) in &a.buttons {
+                let all = Press::ALL.into_iter();
+                let all = all.flat_map(|p| a.of(p).iter().map(move |b| (p, b)));
+                for (press, (bank, keys)) in all {
                     for (name, does) in keys {
                         let Some((key, action)) = key_by_name(name).zip(does.action()) else {
                             tracing::warn!(app, bank, name, ?does, "setting ignored");
                             continue;
                         };
-                        let place = (app.clone(), bank.clone(), key);
+                        let place = (app.clone(), bank.clone(), key, press);
                         self.actions.insert(place, action);
                     }
                 }
@@ -332,9 +403,29 @@ impl Active {
         own.unwrap_or(&self.settings.speed)
     }
 
+    fn set(&self, app: &str, bank: &str, key: VirtualKey, press: Press) -> Option<Action> {
+        let place = (app.to_owned(), bank.to_owned(), key, press);
+        self.actions.get(&place).map(|a| a.typed())
+    }
+
     fn own(&self, app: &str, bank: &str, key: VirtualKey) -> Option<Action> {
-        let place = (app.to_owned(), bank.to_owned(), key);
-        self.actions.get(&place).copied()
+        self.set(app, bank, key, Press::Short)
+    }
+
+    /// What the user makes a long or double press of `key` do in an
+    /// application while `bank` is active.
+    pub fn extra(&self, app: &str, bank: &str, key: VirtualKey, press: Press) -> Option<Action> {
+        let set = |bank| self.set(app, bank, key, press);
+        set(bank).or_else(|| set(""))
+    }
+
+    /// The same for an application that is not connected.
+    pub fn extra_unconnected(&self, exe: &str, key: VirtualKey, press: Press) -> Option<Action> {
+        let own = self.extra(&app_name(exe, ""), "", key, press);
+        match profile::find(exe, "") {
+            Some(_) => own,
+            None => own.or_else(|| self.extra("", "", key, press)),
+        }
     }
 
     /// What the user or the profile makes `key` do in an application while
@@ -349,6 +440,7 @@ impl Active {
         [bank, ""].into_iter().find_map(|bank| {
             self.own(app, bank, key)
                 .or_else(|| profile?.in_bank(bank, key))
+                .map(Action::typed)
         })
     }
 
@@ -360,7 +452,8 @@ impl Active {
             None => self
                 .own(&app, "", key)
                 .or_else(|| self.own("", "", key))
-                .or_else(|| profile::general(key)),
+                .or_else(|| profile::general(key))
+                .map(Action::typed),
         }
     }
 
@@ -404,6 +497,37 @@ mod tests {
             let back: Does = serde_json::from_str(&text).unwrap();
             assert_eq!(back.action(), Some(Action::Menu(menu)), "{app}");
         }
+    }
+
+    #[test]
+    fn every_action_there_and_back() {
+        let text = r#"{"menu": {"title": "Mine", "items": [
+            {"label": "a", "does": {"text": "Hello"}, "icon": "own:star"},
+            {"label": "b", "does": {"open": " C:\\x.txt "}},
+            {"label": "c", "does": {"click": "right"}},
+            {"label": "d", "does": {"motion": "slower"}},
+            {"label": "e", "does": {"command": "windows.copy"}},
+            {"label": "f", "does": {"text": ""}}
+        ]}}"#;
+        let does: Does = serde_json::from_str(text).unwrap();
+        let Some(Action::Menu(menu)) = does.action() else {
+            panic!("no menu");
+        };
+        let actions: Vec<_> = menu.items.iter().map(|i| i.1).collect();
+        assert_eq!(
+            actions,
+            [
+                Action::Text("Hello"),
+                Action::Launch(r"C:\x.txt"),
+                Action::Click(Click::Right),
+                Action::Motion(Motion::Slower),
+                Action::Command("windows.copy"),
+            ]
+        );
+        assert_eq!(menu.icons, [Some("own:star"), None, None, None, None]);
+        assert!(matches!(actions[4].typed(), Action::Keys(_)));
+        let back = Does::from(Action::Menu(menu));
+        assert_eq!(back.action(), Some(Action::Menu(menu)));
     }
 
     #[test]
