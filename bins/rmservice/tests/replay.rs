@@ -4,8 +4,8 @@
 
 use std::collections::HashMap;
 
-use rmservice::profile;
-use rmservice::server::{Device, FromApp, Link, Platform, Reply, Server, ToApp};
+use rmservice::profile::{self, Action};
+use rmservice::server::{Device, FromApp, Link, MenuControl, Platform, Reply, Server, ToApp};
 use rustmouse_hid::{Axes, VirtualKey};
 use rustmouse_spw_proto::command::{DeviceInfoReply, DriverInfoReply, OpenReply, OpenRequest};
 use rustmouse_spw_proto::event::{Event, SpwEvent, kind};
@@ -64,6 +64,7 @@ struct Fake {
     reports: Vec<Vec<u8>>,
     magellan: Vec<(u64, ToApp)>,
     typed: Vec<(u16, bool)>,
+    menus: Vec<MenuControl>,
 }
 
 const PID: u32 = 4242;
@@ -80,6 +81,7 @@ impl Fake {
             reports: Vec::new(),
             magellan: Vec::new(),
             typed: Vec::new(),
+            menus: Vec::new(),
         }
     }
 
@@ -123,6 +125,9 @@ impl Platform for Fake {
     }
     fn type_keys(&mut self, keys: &[(u16, bool)]) {
         self.typed.extend(keys);
+    }
+    fn menu(&mut self, control: MenuControl) {
+        self.menus.push(control);
     }
     fn exe_name(&mut self, _pid: u32) -> String {
         self.exe.into()
@@ -707,10 +712,16 @@ fn bad_requests() {
 
 // ----- profiles -----
 
-/// The key that sends command `id` in `app` while `bank` is active.
+/// The key that sends command `id` in `app` while `bank` is active, by
+/// itself or from its menu.
 fn command_key(app: &str, bank: &str, id: &str) -> VirtualKey {
     let profile = profile::find(app, "").unwrap();
-    let sends = |k: &VirtualKey| profile.command(bank, *k) == Some(id);
+    let command = Action::Command(id.to_owned().leak());
+    let sends = |k: &VirtualKey| match profile.action(bank, *k) {
+        // The Menu key is not in the traces.
+        Some(Action::Menu(m)) if *k != VirtualKey::Menu => m.items.iter().any(|i| i.1 == command),
+        action => action == Some(command),
+    };
     let key = VirtualKey::ALL.into_iter().find(sends);
     key.unwrap_or_else(|| panic!("{app} {bank}: no key for {id}"))
 }
@@ -793,6 +804,76 @@ fn keyboard_keys() {
     s.button(VirtualKey::K1, true, 1400, &mut p);
     s.button(VirtualKey::K1, false, 1410, &mut p);
     assert_eq!(p.typed, [(0x4D, true), (0x4D, false)]);
+}
+
+#[test]
+fn radial_menus() {
+    let (mut s, mut p) = (server(), Fake::new("SLDWORKS.exe"));
+    s.set_foreground(PID, 0, &mut p);
+    let register = FromApp::Command(command::REGISTER_WINDOW, 0x100);
+    s.magellan(register, 1000, &mut p);
+    p.magellan.clear();
+    s.button(VirtualKey::Menu, true, 1100, &mut p);
+    let first = number_of_last_open(&p);
+    // The key works the menu while it is open.
+    s.button(VirtualKey::Menu, false, 1150, &mut p);
+    s.button(VirtualKey::Menu, true, 1200, &mut p);
+    s.button(VirtualKey::Menu, false, 1250, &mut p);
+    assert_eq!(
+        p.menus[1..],
+        [
+            MenuControl::Key(false),
+            MenuControl::Key(true),
+            MenuControl::Key(false)
+        ]
+    );
+    // The app gets no button, only the chosen command, though another
+    // window has the device by then.
+    assert_eq!(p.magellan, []);
+    s.set_foreground(0, 1300, &mut p);
+    p.magellan.clear();
+    s.menu_closed(first, Some(2), &mut p);
+    let action = |data: &[u8]| {
+        let data = data.to_vec();
+        (0x100, ToApp::CopyData(magellan::COPYDATA_APP_ACTION, data))
+    };
+    let open = [action(b"\x01\0\0\0APP_0\0"), action(b"\0\0\0\0APP_0\0")];
+    assert_eq!(p.magellan, open);
+    // It is closed now, so nothing more comes of it.
+    s.menu_closed(first, Some(2), &mut p);
+    assert_eq!(p.magellan.len(), 2);
+
+    // Without a connection: the general menu, which types.
+    p.exe = "notepad.exe";
+    s.button(VirtualKey::Menu, true, 1400, &mut p);
+    s.button(VirtualKey::Menu, false, 1410, &mut p);
+    s.menu_closed(number_of_last_open(&p), Some(0), &mut p);
+    let copy = [(0xA2, true), (0x43, true), (0x43, false), (0xA2, false)];
+    assert_eq!(p.typed, copy);
+    // The press that chooses closes the menu before the key is released: a
+    // connected app sees neither.
+    s.set_foreground(PID, 1420, &mut p);
+    p.magellan.clear();
+    s.button(VirtualKey::Menu, true, 1430, &mut p);
+    s.button(VirtualKey::Menu, false, 1440, &mut p);
+    s.button(VirtualKey::Menu, true, 1450, &mut p);
+    s.menu_closed(number_of_last_open(&p), None, &mut p);
+    s.button(VirtualKey::Menu, false, 1460, &mut p);
+    assert_eq!(p.magellan, []);
+    s.set_foreground(0, 1470, &mut p);
+    // No choice.
+    s.button(VirtualKey::Menu, true, 1500, &mut p);
+    s.button(VirtualKey::Menu, false, 1510, &mut p);
+    s.menu_closed(number_of_last_open(&p), None, &mut p);
+    assert_eq!(p.typed.len(), 4);
+}
+
+fn number_of_last_open(p: &Fake) -> u32 {
+    let open = |m: &MenuControl| match m {
+        MenuControl::Open(n, _) => Some(*n),
+        MenuControl::Key(_) => None,
+    };
+    p.menus.iter().rev().find_map(open).unwrap()
 }
 
 // ----- Magellan apps -----

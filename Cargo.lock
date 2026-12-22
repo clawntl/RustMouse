@@ -463,6 +463,7 @@ name = "rmservice"
 version = "0.0.0"
 dependencies = [
  "rustmouse-hid",
+ "rustmouse-radial",
  "rustmouse-spw-proto",
  "tracing",
  "tracing-subscriber",
@@ -592,6 +593,15 @@ dependencies = [
 [[package]]
 name = "rustmouse-pair"
 version = "0.0.0"
+
+[[package]]
+name = "rustmouse-radial"
+version = "0.0.0"
+dependencies = [
+ "tracing",
+ "windows",
+ "windows-numerics",
+]
 
 [[package]]
 name = "rustmouse-siapp"

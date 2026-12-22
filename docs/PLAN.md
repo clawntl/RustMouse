@@ -46,7 +46,8 @@ TDxNavLib.dll (rust) ───────────────────�
 | `3DxNLServer.exe` | `bins/nlserver` | tokio + rustls WSS, WAMP subset matching stock, local cert bootstrap for 127.51.68.120; started by rmservice when web support is on |
 | `UdDev`/`UdTrans` plug-ins, `SiFocusHook.dll`, `memory_mapped_file.dll` | folded into `rmservice` | Internals, no external ABI (verify) |
 | `Win64\DLLs\*` legacy-app helpers | `crates/rustmouse-legacyapps` | Scroll/zoom/pan emulation for apps with no native support |
-| Pie menus, numpad, virtual LCD, SmartUI, Home (settings), Diag, Test | `bins/ui` (egui) | Launched on demand |
+| Pie menus | `crates/radial` (Direct2D), inside `rmservice` | A thread and window only while a menu is open |
+| Numpad, virtual LCD, SmartUI, Home (settings), Diag, Test | `bins/ui` (egui) | Launched on demand |
 | `3dxhid.sys` | none | Devices are standard HID. The driver does add something user-visible: for RawInput-transport apps (OrcaSlicer, PrusaSlicer, Bambu Studio, Blender, …) it rewrites raw-input reports with the app profile's scales and curve and zeroes buttons (FINDINGS §4.2). Without it those apps get the true reports, which their own handlers expect; their button macros come from rmservice `SendInput` actions |
 | `3dxkmj.sys` / `3dxshim.sys` | none | Keyboard/mouse/joystick emulation is out of scope (§1). Button-to-keystroke actions use `SendInput` in rmservice. |
 | `3DxPair.exe` | `bins/pair` | Optional, low priority: receiver pairing protocol to be reverse-engineered. Only wireless devices need it. |

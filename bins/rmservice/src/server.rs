@@ -22,7 +22,7 @@ use rustmouse_spw_proto::magellan::{
 use rustmouse_spw_proto::sync::{Opcode, SyncPacket, SyncReply, item, server_hash_code, wstr_at};
 use rustmouse_spw_proto::{Command, DecodeError, HandleWidth, OpenTarget, Reader, Writer};
 
-use crate::profile::{self, KeyStroke, Profile};
+use crate::profile::{self, Action, KeyStroke, Menu, Profile};
 
 /// Motion events are at least this far apart (stock: about 16 ms).
 const MOTION_INTERVAL: u64 = 16;
@@ -114,8 +114,30 @@ pub trait Platform {
     fn send_magellan(&mut self, hwnd: u64, message: ToApp);
     /// Types on the keyboard, in whatever window has the keyboard focus.
     fn type_keys(&mut self, keys: &[KeyStroke]);
+    /// Works the radial menu. [`Server::menu_closed`] gets the outcome.
+    fn menu(&mut self, control: MenuControl);
     /// Executable name of a process; empty if unknown.
     fn exe_name(&mut self, pid: u32) -> String;
+}
+
+/// What happens to the radial menu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuControl {
+    /// Opens a menu under this number, instead of the one that is open.
+    Open(u32, &'static Menu),
+    /// The key that opened it went down again, or up.
+    Key(bool),
+}
+
+/// The open radial menu.
+#[derive(Debug)]
+struct OpenMenu {
+    number: u32,
+    menu: &'static Menu,
+    /// The key that opened it.
+    key: VirtualKey,
+    /// The connection it is for, if the application has one.
+    handle: Option<u64>,
 }
 
 /// What the server sends to a Magellan app (`docs/spec/magellan.md`).
@@ -237,9 +259,9 @@ struct Conn {
     enabled: bool,
     style: ButtonStyle,
     profile: Option<&'static Profile>,
-    /// Commands whose key is down, so that the release names the same
-    /// command even if the bank changed in between.
-    commands: Vec<(VirtualKey, &'static str)>,
+    /// What the keys that are down did, so that the release means the same
+    /// even if the bank changed in between.
+    actions: Vec<(VirtualKey, Action)>,
     /// Classic button state (`bData` "current").
     button_mask: u32,
     last_event: u64,
@@ -410,6 +432,12 @@ pub struct Server {
     held: Vec<VirtualKey>,
     /// Keyboard keys held down for the user, by device key.
     typed: Vec<(VirtualKey, u16)>,
+    menu: Option<OpenMenu>,
+    /// The key that was pressed again while its menu was open, until it is
+    /// released.
+    menu_key: Option<VirtualKey>,
+    /// Number of the last menu.
+    menus: u32,
     /// wParam counter: advances on motion and zero events, server-wide.
     counter: u8,
     quit: bool,
@@ -441,6 +469,9 @@ impl Server {
             next_motion: 0,
             held: Vec::new(),
             typed: Vec::new(),
+            menu: None,
+            menu_key: None,
+            menus: 0,
             counter: 0,
             quit: false,
         }
@@ -1260,6 +1291,17 @@ impl Server {
             p.type_keys(&[(k, pressed)]);
             return;
         }
+        if self.menu.as_ref().is_some_and(|m| m.key == key) {
+            p.menu(MenuControl::Key(pressed));
+            if pressed {
+                self.menu_key = Some(key);
+                return;
+            }
+        }
+        // The app did not get the press, so it does not get the release.
+        if !pressed && self.menu_key.take_if(|k| *k == key).is_some() {
+            return;
+        }
         match (self.held.iter().position(|&k| k == key), pressed) {
             (None, true) => self.held.push(key),
             (Some(i), false) => {
@@ -1295,8 +1337,10 @@ impl Server {
         let Some(handle) = self.focused else {
             if pressed {
                 let exe = p.exe_name(self.foreground);
-                if let Some(keys) = profile::keystrokes(&exe, key) {
-                    p.type_keys(&keys);
+                match profile::unconnected(&exe, key) {
+                    Some(Action::Keys(keys)) => p.type_keys(keys),
+                    Some(Action::Menu(menu)) => self.open_menu(menu, key, None, p),
+                    _ => {}
                 }
             }
             return;
@@ -1313,23 +1357,48 @@ impl Server {
     /// A key event in the form this connection asked for.
     fn key_to(&mut self, handle: u64, key: VirtualKey, pressed: bool, p: &mut impl Platform) {
         let Some(c) = self.conn(handle) else { return };
-        let down = c.commands.iter().position(|d| d.0 == key);
-        let command = match (pressed, down) {
-            (true, _) => c.profile.and_then(|f| f.command(&c.bank, key)),
-            (false, Some(i)) => Some(c.commands.remove(i).1),
+        let down = c.actions.iter().position(|d| d.0 == key);
+        let action = match (pressed, down) {
+            (true, _) => c.profile.and_then(|f| f.action(&c.bank, key)),
+            (false, Some(i)) => Some(c.actions.remove(i).1),
             (false, None) => None,
         };
-        if let Some(command) = command {
-            if pressed {
-                c.commands.push((key, command));
-            }
-            let event = Event::App {
-                pressed: pressed.into(),
-                action_id: command.into(),
-            };
-            self.send_app(handle, event, p);
-            return;
+        if let (true, Some(action)) = (pressed, action) {
+            c.actions.push((key, action));
         }
+        match action {
+            // Only for whoever has the device, not for listeners.
+            Some(Action::Menu(menu)) => {
+                if pressed && self.focused == Some(handle) {
+                    self.open_menu(menu, key, Some(handle), p);
+                }
+            }
+            Some(action) => self.act(handle, action, pressed, p),
+            None => self.act(handle, Action::Key(key), pressed, p),
+        }
+    }
+
+    /// Does an action, other than opening a menu, for a connection.
+    fn act(&mut self, handle: u64, action: Action, pressed: bool, p: &mut impl Platform) {
+        let key = match action {
+            Action::Command(id) => {
+                let event = Event::App {
+                    pressed: pressed.into(),
+                    action_id: id.into(),
+                };
+                self.send_app(handle, event, p);
+                return;
+            }
+            Action::Keys(keys) => {
+                if pressed {
+                    p.type_keys(keys);
+                }
+                return;
+            }
+            Action::Menu(_) => return,
+            Action::Key(key) => key,
+        };
+        let Some(c) = self.conn(handle) else { return };
         let event = match c.style {
             ButtonStyle::V3dCmd => v3dcmd(key).map(|function| Event::Cmd {
                 pressed: pressed.into(),
@@ -1348,6 +1417,45 @@ impl Server {
         };
         if let Some(e) = event {
             self.send_app(handle, e, p);
+        }
+    }
+
+    fn open_menu(
+        &mut self,
+        menu: &'static Menu,
+        key: VirtualKey,
+        handle: Option<u64>,
+        p: &mut impl Platform,
+    ) {
+        self.menus = self.menus.wrapping_add(1);
+        let number = self.menus;
+        self.menu = Some(OpenMenu {
+            number,
+            menu,
+            key,
+            handle,
+        });
+        p.menu(MenuControl::Open(number, menu));
+    }
+
+    /// Menu `number` is gone; `choice` is the chosen item. The command goes
+    /// to the connection the menu was opened for, even if the device is
+    /// elsewhere by now.
+    pub fn menu_closed(&mut self, number: u32, choice: Option<usize>, p: &mut impl Platform) {
+        let Some(open) = self.menu.take_if(|m| m.number == number) else {
+            return;
+        };
+        let Some((label, action)) = choice.and_then(|i| open.menu.items.get(i)) else {
+            return;
+        };
+        tracing::debug!(menu = open.menu.title, label, "chosen");
+        match (open.handle, *action) {
+            (Some(h), action) => {
+                self.act(h, action, true, p);
+                self.act(h, action, false, p);
+            }
+            (None, Action::Keys(keys)) => p.type_keys(keys),
+            (None, _) => {}
         }
     }
 
@@ -1470,7 +1578,7 @@ impl Conn {
             enabled: true,
             style,
             profile: None,
-            commands: Vec::new(),
+            actions: Vec::new(),
             button_mask: 0,
             last_event: 0,
             axes_mask: TRANSLATION | ROTATION,

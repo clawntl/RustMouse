@@ -55,7 +55,9 @@ use crate::device::{Input, Monitor};
 use crate::magellan;
 use crate::profile::KeyStroke;
 use crate::rpc::Endpoint;
-use crate::server::{Link, Platform, Reply, STATUS_NO_REPLY, STATUS_SHORT, Server, ToApp};
+use crate::server::{
+    Link, MenuControl, Platform, Reply, STATUS_NO_REPLY, STATUS_SHORT, Server, ToApp,
+};
 
 /// How often to look for dead clients and whether the server is still needed.
 const SWEEP: u64 = 1000;
@@ -309,6 +311,10 @@ struct WinPlatform {
     /// Windows of Magellan apps and their processes, by map number.
     apps: HashMap<u32, (HWND, Option<Handle>)>,
     next_app: u32,
+    /// For the menu, which runs on its own thread.
+    sender: InputSender,
+    /// The last radial menu.
+    open_menu: rustmouse_radial::Control,
     /// Writes output reports on its own thread, in order, so a slow device
     /// never stalls the loop. Started on first use; ends with the platform.
     reports: Option<std::sync::mpsc::Sender<(std::ffi::OsString, Vec<u8>)>>,
@@ -540,6 +546,23 @@ impl Platform for WinPlatform {
         };
         if sent as usize != inputs.len() {
             tracing::warn!(e = %io::Error::last_os_error(), "SendInput failed");
+        }
+    }
+
+    fn menu(&mut self, control: MenuControl) {
+        match control {
+            MenuControl::Open(number, menu) => {
+                let sender = self.sender.clone();
+                let menu = rustmouse_radial::Menu {
+                    title: menu.title.into(),
+                    items: menu.items.iter().map(|i| i.0.into()).collect(),
+                };
+                let done = move |choice| sender.send(Input::Menu(number, choice));
+                self.open_menu.close();
+                self.open_menu = rustmouse_radial::open(menu, done);
+            }
+            MenuControl::Key(true) => self.open_menu.pressed(),
+            MenuControl::Key(false) => self.open_menu.released(),
         }
     }
 
@@ -856,6 +879,7 @@ impl Service {
         });
         // Last: a client that sees the window expects the rest to be there.
         let window = DriverWindow::create(prefix)?;
+        let sender = InputSender { tx, wake };
         Ok(Self {
             platform: WinPlatform {
                 prefix: prefix.to_owned(),
@@ -866,6 +890,8 @@ impl Service {
                 magellan,
                 apps: HashMap::new(),
                 next_app: 0,
+                sender: sender.clone(),
+                open_menu: rustmouse_radial::Control::default(),
                 reports: None,
             },
             options,
@@ -873,7 +899,7 @@ impl Service {
             window,
             server: Server::new(message),
             inputs,
-            sender: InputSender { tx, wake },
+            sender,
             rpc,
             _instance: instance,
         })
@@ -931,6 +957,7 @@ impl Service {
         self.announce();
         let result = self.serve();
         self.server.release_keyboard(&mut self.platform);
+        self.platform.open_menu.close();
         self.say_goodbye();
         result
     }
@@ -989,6 +1016,7 @@ impl Service {
                     Input::Motion(axes) => self.server.motion(axes, now, p),
                     Input::Button(key, pressed) => self.server.button(key, pressed, now, p),
                     Input::Event(event) => self.server.event(&event, p),
+                    Input::Menu(number, choice) => self.server.menu_closed(number, choice, p),
                 }
             }
             self.server.tick(now, p);

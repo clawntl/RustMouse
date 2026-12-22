@@ -1,65 +1,515 @@
-//! What the keys do in each application.
+//! What the keys do in each application, and the radial menus.
 //!
-//! Every key not listed here goes to the application as a button event.
+//! A key not listed here goes to the application as a button event.
 //!
 //! Provenance: 3DxWare 10.9.14 application profiles `Onshape.xml`,
 //! `SolidWorks.xml`, `KiCad PCB.xml`, `KiCad Eeschema.xml`, `KiCad 3D.xml`
-//! and `OrcaSlicer.xml` (`3DxWinCore\Cfg`), and `KB_*` in `Base.xml`. Fusion
-//! is from the `fusion` trace. Where the stock profile opens a radial menu
-//! on key 2 or 3, there is one of that menu's commands until RustMouse has
-//! radial menus (Phase 10); those are marked "menu".
+//! and `OrcaSlicer.xml` (`3DxWinCore\Cfg`), and `KB_*` in `Base.xml`: the
+//! commands on keys 1 to 4 and the contents of the menus. Fusion's keys are
+//! from the `fusion` trace. The Menu key opens what stock has on the
+//! SpaceMouse Enterprise's first menu key (`V3DK_MENU_1`); stock opens its
+//! settings there.
 
 use rustmouse_hid::VirtualKey;
 
-/// Commands of keys 1 to 4; empty for none.
-type Commands = [&'static str; 4];
+/// A keyboard key by Windows virtual-key code, and whether it goes down.
+pub type KeyStroke = (u16, bool);
 
-/// The key commands of one application.
+/// What a key or a menu item does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Action {
+    /// One of the application's own commands, by its ID.
+    Command(&'static str),
+    /// The same as this device key.
+    Key(VirtualKey),
+    /// Typed on the keyboard.
+    Keys(&'static [KeyStroke]),
+    /// Opens a radial menu.
+    Menu(&'static Menu),
+}
+
+/// A radial menu. The first item is at the top, the others follow clockwise.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Menu {
+    pub title: &'static str,
+    pub items: &'static [(&'static str, Action)],
+}
+
+type Keys = &'static [(VirtualKey, Action)];
+
+/// The keys of one application.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Profile {
     /// Executables, or names the application gives when it connects.
     names: &'static [&'static str],
-    /// Commands by button bank (the application's action set). The bank ""
-    /// is for all others.
-    banks: &'static [(&'static str, Commands)],
+    /// Keys by button bank (the application's action set). The bank "" is
+    /// for what the others do not have.
+    banks: &'static [(&'static str, Keys)],
 }
 
-static PROFILES: [Profile; 4] = [
+const CTRL: u16 = 0xA2;
+const ESC: u16 = 0x1B;
+
+const fn cmd(id: &'static str) -> Action {
+    Action::Command(id)
+}
+
+/// A key pressed and released, or the same with Ctrl held.
+macro_rules! tap {
+    ($k:expr) => {
+        Action::Keys(&[($k as u16, true), ($k as u16, false)])
+    };
+}
+macro_rules! ctrl {
+    ($($k:expr),+) => {
+        Action::Keys(&[$((CTRL, true), ($k as u16, true), ($k as u16, false), (CTRL, false)),+])
+    };
+}
+
+const CANCEL: (&str, Action) = ("Esc", tap!(ESC));
+
+static VIEWS: Menu = Menu {
+    title: "Views",
+    items: &[
+        ("Top", Action::Key(VirtualKey::Top)),
+        ("Front", Action::Key(VirtualKey::Front)),
+        ("Right", Action::Key(VirtualKey::Right)),
+        ("Isometric", Action::Key(VirtualKey::Iso1)),
+        ("Bottom", Action::Key(VirtualKey::Bottom)),
+        ("Isometric 2", Action::Key(VirtualKey::Iso2)),
+        ("Left", Action::Key(VirtualKey::Left)),
+        ("Back", Action::Key(VirtualKey::Back)),
+    ],
+};
+
+/// For applications without a profile.
+static EDIT: Menu = Menu {
+    title: "Edit",
+    items: &[
+        ("Copy", ctrl!('C')),
+        ("Paste", ctrl!('V')),
+        ("Redo", ctrl!('Y')),
+        ("Save", ctrl!('S')),
+        ("Select All", ctrl!('A')),
+        ("Find", ctrl!('F')),
+        ("Undo", ctrl!('Z')),
+        ("Cut", ctrl!('X')),
+    ],
+};
+
+static ONSHAPE_PART: Menu = Menu {
+    title: "Part Studio",
+    items: &[
+        ("Sketch", cmd("newSketch")),
+        ("Extrude", cmd("extrude")),
+        ("Revolve", cmd("revolve")),
+        ("Sweep", cmd("sweep")),
+        ("Fillet", cmd("fillet")),
+        ("Chamfer", cmd("chamfer")),
+        CANCEL,
+        ("Mirror", cmd("mirror")),
+    ],
+};
+static ONSHAPE_PART_CREATE: Menu = Menu {
+    title: "Create",
+    items: &[
+        ("Extrude", cmd("extrude")),
+        ("Revolve", cmd("revolve")),
+        ("Sweep", cmd("sweep")),
+        ("Loft", cmd("loft")),
+        ("Thicken", cmd("thicken")),
+        ("Sheet Metal", cmd("sheetMetalStart")),
+        ("Flange", cmd("sheetMetalFlange")),
+        ("Hem", cmd("sheetMetalHem")),
+    ],
+};
+static ONSHAPE_PART_TOOLS: Menu = Menu {
+    title: "Part Tools",
+    items: &[
+        ("Hole", cmd("hole")),
+        ("Fillet", cmd("fillet")),
+        ("Chamfer", cmd("chamfer")),
+        ("Shell", cmd("shell")),
+        ("Face Blend", cmd("faceBlend")),
+        ("Linear Pattern", cmd("linearPattern")),
+        ("Circular Pattern", cmd("circularPattern")),
+        ("Mirror", cmd("mirror")),
+    ],
+};
+static ONSHAPE_SKETCH: Menu = Menu {
+    title: "Sketch",
+    items: &[
+        ("Dimension", cmd("DIMENSION")),
+        ("Line", cmd("LINESEGMENT")),
+        ("Point", cmd("POINT")),
+        ("Fillet", cmd("FILLET")),
+        ("Extrude", cmd("extrude")),
+        ("Revolve", cmd("revolve")),
+        CANCEL,
+        ("Mirror", cmd("SKETCHMIRROR")),
+    ],
+};
+static ONSHAPE_SKETCH_CREATE: Menu = Menu {
+    title: "Draw",
+    items: &[
+        ("Line", cmd("LINESEGMENT")),
+        ("Spline", cmd("SPLINE")),
+        ("Polygon", cmd("CIRCUMSCRIBED_POLYGON")),
+        ("Circle", cmd("CIRCLE_CENTER_RADIUS")),
+        ("Arc", cmd("CENTER_ARC")),
+        ("Rectangle", cmd("RECTANGLE_TWO_CORNERS")),
+        ("Text", cmd("TEXT_RECTANGLE_TWO_CORNERS")),
+        ("Point", cmd("POINT")),
+    ],
+};
+static ONSHAPE_SKETCH_TOOLS: Menu = Menu {
+    title: "Sketch Tools",
+    items: &[
+        ("Trim", cmd("TRIM")),
+        ("Extend", cmd("EXTEND")),
+        ("Offset", cmd("OFFSET")),
+        ("Slot", cmd("SLOT")),
+        ("Transform", cmd("TRANSFORM")),
+        ("Linear Pattern", cmd("SKETCHLPATTERN")),
+        ("Circular Pattern", cmd("SKETCHCPATTERN")),
+        ("Mirror", cmd("SKETCHMIRROR")),
+    ],
+};
+static ONSHAPE_ASSEMBLY: Menu = Menu {
+    title: "Assembly",
+    items: &[
+        ("Insert", cmd("insertPartOrAssembly")),
+        ("Mate Connector", cmd("mateConnector")),
+        ("Fastened Mate", cmd("mate_FASTENED")),
+        ("Parallel Mate", cmd("mate_PARALLEL")),
+        ("Gear Relation", cmd("mateRelation_GEAR")),
+        ("Force", cmd("load_FORCE")),
+        CANCEL,
+        ("Moment", cmd("load_MOMENT")),
+    ],
+};
+static ONSHAPE_MATES: Menu = Menu {
+    title: "Mates",
+    items: &[
+        ("Fastened", cmd("mate_FASTENED")),
+        ("Revolute", cmd("mate_REVOLUTE")),
+        ("Slider", cmd("mate_SLIDER")),
+        ("Planar", cmd("mate_PLANAR")),
+        ("Cylindrical", cmd("mate_CYLINDRICAL")),
+        ("Pin Slot", cmd("mate_PIN_SLOT")),
+        ("Ball", cmd("mate_BALL")),
+        ("Parallel", cmd("mate_PARALLEL")),
+    ],
+};
+static ONSHAPE_ASSEMBLY_TOOLS: Menu = Menu {
+    title: "Assembly Tools",
+    items: &[
+        ("Tangent Mate", cmd("geometryMate_TANGENT")),
+        ("Replace Instance", cmd("replaceAssemblyPart")),
+        ("Linear Pattern", cmd("assemblyLinearPattern")),
+        ("Circular Pattern", cmd("assemblyCircularPattern")),
+        ("Gear", cmd("mateRelation_GEAR")),
+        ("Rack and Pinion", cmd("mateRelation_RACK_AND_PINION")),
+        ("Screw", cmd("mateRelation_SCREW")),
+        ("Linear Relation", cmd("mateRelation_LINEAR")),
+    ],
+};
+
+static SOLIDWORKS_FILE: Menu = Menu {
+    title: "SolidWorks",
+    items: &[
+        ("Full Screen", cmd("APP_619")),
+        ("New", cmd("APP_1")),
+        ("Open", cmd("APP_0")),
+        ("Save As", cmd("APP_620")),
+    ],
+};
+static SOLIDWORKS_PART: Menu = Menu {
+    title: "Part",
+    items: &[
+        ("Sketch", cmd("APP_45")),
+        ("Smart Dimension", cmd("APP_38")),
+        ("Redo", cmd("APP_587")),
+        ("Line", cmd("APP_43")),
+        ("Corner Rectangle", cmd("APP_79")),
+        ("Extruded Boss", cmd("APP_8")),
+        ("Undo", cmd("APP_656")),
+        ("Extruded Cut", cmd("APP_10")),
+    ],
+};
+static SOLIDWORKS_SKETCH: Menu = Menu {
+    title: "Sketch Tools",
+    items: &[
+        ("Line", cmd("APP_43")),
+        ("Centerline", cmd("APP_49")),
+        ("Plane", cmd("APP_554")),
+        ("Point", cmd("APP_72")),
+        ("Circle", cmd("APP_46")),
+        ("Corner Rectangle", cmd("APP_79")),
+        ("Centerpoint Arc", cmd("APP_44")),
+        ("Polygon", cmd("APP_305")),
+    ],
+};
+static SOLIDWORKS_FEATURES: Menu = Menu {
+    title: "Features",
+    items: &[
+        ("Extruded Boss", cmd("APP_8")),
+        ("Revolved Boss", cmd("APP_24")),
+        ("Extruded Cut", cmd("APP_10")),
+        ("Hole Wizard", cmd("APP_39")),
+        ("Fillet", cmd("APP_9")),
+        ("Chamfer", cmd("APP_11")),
+        ("Mirror", cmd("APP_83")),
+        ("Linear Pattern", cmd("APP_18")),
+    ],
+};
+static SOLIDWORKS_ASSEMBLY: Menu = Menu {
+    title: "Assembly",
+    items: &[
+        ("Insert Components", cmd("APP_13")),
+        ("Mate", cmd("APP_90")),
+        ("Linear Component Pattern", cmd("APP_1941")),
+        ("Circular Component Pattern", cmd("APP_1942")),
+        ("Move Component", cmd("APP_20")),
+        ("New Motion Study", cmd("APP_2142")),
+        ("Mirror Components", cmd("APP_1638")),
+        ("Edit Component", cmd("APP_119")),
+    ],
+};
+static SOLIDWORKS_DRAWING: Menu = Menu {
+    title: "Drawing",
+    items: &[
+        ("Model View", cmd("APP_77")),
+        ("Projected View", cmd("APP_28")),
+        ("Auxiliary View", cmd("APP_33")),
+        ("Section View", cmd("APP_34")),
+        ("Detail View", cmd("APP_35")),
+        ("Broken-out Section", cmd("APP_328")),
+        ("Undo", cmd("APP_656")),
+        ("Break View", cmd("APP_110")),
+    ],
+};
+static SOLIDWORKS_ANNOTATE: Menu = Menu {
+    title: "Annotations",
+    items: &[
+        ("Smart Dimension", cmd("APP_38")),
+        ("Balloon", cmd("APP_37")),
+        ("Surface Finish", cmd("APP_112")),
+        ("Weld Symbol", cmd("APP_131")),
+        ("Hole Callout", cmd("APP_121")),
+        ("Geometric Tolerance", cmd("APP_58")),
+        ("Center Mark", cmd("APP_95")),
+        ("Centerline", cmd("APP_425")),
+    ],
+};
+
+static KICAD_PCB: Menu = Menu {
+    title: "PCB",
+    items: &[
+        ("Footprint", cmd("pcbnew.EditorControl.placeFootprint")),
+        ("Pad", cmd("pcbnew.PadTool.placePad")),
+        ("Via", cmd("pcbnew.InteractiveDrawing.via")),
+        ("Rule Area", cmd("pcbnew.InteractiveDrawing.ruleArea")),
+        (
+            "Aligned Dimension",
+            cmd("pcbnew.InteractiveDrawing.alignedDimension"),
+        ),
+        ("Filled Zone", cmd("pcbnew.InteractiveDrawing.zone")),
+        CANCEL,
+        ("Text", cmd("pcbnew.InteractiveDrawing.text")),
+    ],
+};
+static KICAD_3D: Menu = Menu {
+    title: "3D Viewer",
+    items: &[
+        ("Preferences", cmd("common.SuiteControl.openPreferences")),
+        ("Hotkeys", cmd("common.SuiteControl.listHotKeys")),
+        ("Help", cmd("common.SuiteControl.help")),
+        ("Flip Board", cmd("3DViewer.Control.flipView")),
+        ("Show Axis", cmd("3DViewer.Control.showAxis")),
+        ("Refresh", cmd("common.Control.zoomRedraw")),
+        CANCEL,
+        ("Orthographic", cmd("3DViewer.Control.toggleOrtho")),
+    ],
+};
+static KICAD_SCHEMATIC: Menu = Menu {
+    title: "Schematic",
+    items: &[
+        ("Symbol", cmd("eeschema.InteractiveDrawing.placeSymbol")),
+        ("Pin", cmd("eeschema.SymbolDrawing.placeSymbolPin")),
+        ("Update PCB", cmd("common.Control.updatePcbFromSchematic")),
+        ("PCB Editor", cmd("eeschema.EditorControl.showPcbNew")),
+        (
+            "Update Schematic",
+            cmd("common.Control.updateSchematicFromPCB"),
+        ),
+        ("New Symbol", cmd("eeschema.SymbolLibraryControl.newSymbol")),
+        CANCEL,
+        ("Sheet", cmd("eeschema.InteractiveDrawing.drawSheet")),
+    ],
+};
+static KICAD_DRAW: Menu = Menu {
+    title: "Draw",
+    items: &[
+        (
+            "Wire",
+            cmd("eeschema.InteractiveDrawingLineWireBus.drawWires"),
+        ),
+        (
+            "Bus",
+            cmd("eeschema.InteractiveDrawingLineWireBus.drawBuses"),
+        ),
+        (
+            "Bus Entry",
+            cmd("eeschema.InteractiveDrawing.placeBusWireEntry"),
+        ),
+        ("Junction", cmd("eeschema.InteractiveDrawing.placeJunction")),
+        ("Circle", cmd("eeschema.InteractiveDrawing.drawCircle")),
+        (
+            "Rectangle",
+            cmd("eeschema.InteractiveDrawing.drawRectangle"),
+        ),
+        ("Power", cmd("eeschema.InteractiveDrawing.placePowerSymbol")),
+        (
+            "Text",
+            cmd("eeschema.InteractiveDrawing.placeSchematicText"),
+        ),
+    ],
+};
+static KICAD_SYMBOL: Menu = Menu {
+    title: "Symbol Editor",
+    items: &[
+        ("Lines", cmd("eeschema.SymbolDrawing.drawSymbolLines")),
+        ("Arc", cmd("eeschema.InteractiveDrawing.drawArc")),
+        (
+            "Move Anchor",
+            cmd("eeschema.SymbolDrawing.placeSymbolAnchor"),
+        ),
+        ("Delete", cmd("common.Interactive.deleteTool")),
+        ("Circle", cmd("eeschema.InteractiveDrawing.drawCircle")),
+        (
+            "Rectangle",
+            cmd("eeschema.InteractiveDrawing.drawRectangle"),
+        ),
+        ("Pin", cmd("eeschema.SymbolDrawing.placeSymbolPin")),
+        ("Text", cmd("eeschema.SymbolDrawing.placeSymbolText")),
+    ],
+};
+
+static FUSION: Menu = Menu {
+    title: "Fusion",
+    items: &[
+        ("Extrude", cmd("Extrude")),
+        ("Revolve", cmd("Revolve")),
+        ("Hole", cmd("FusionHoleCommand")),
+        ("Rectangular Pattern", cmd("PatternRectangular")),
+    ],
+};
+
+static ORCA: Menu = Menu {
+    title: "OrcaSlicer",
+    items: &[
+        ("Scale", tap!('S')),
+        ("Rotate", tap!('R')),
+        ("Redo", ctrl!('Y')),
+        ("Lay on Face", tap!('F')),
+        ("Slice Plate", ctrl!('R')),
+        ("Support Painting", tap!('L')),
+        ("Undo", ctrl!('Z')),
+        ("Move", tap!('M')),
+    ],
+};
+
+use Action::Menu as Open;
+use VirtualKey::{Fit, Front, K1, K2, K3, K4, Menu as MenuKey, Right, Top};
+
+static PROFILES: [Profile; 5] = [
     Profile {
         names: &["Onshape"],
         banks: &[
-            // 2 and 3: menu.
-            ("Part Studio", ["newSketch", "extrude", "fillet", "cPlane"]),
-            ("Sketch", ["DIMENSION", "LINESEGMENT", "TRIM", "extrude"]),
+            (
+                "Part Studio",
+                &[
+                    (MenuKey, Open(&ONSHAPE_PART)),
+                    (K1, cmd("newSketch")),
+                    (K2, Open(&ONSHAPE_PART_CREATE)),
+                    (K3, Open(&ONSHAPE_PART_TOOLS)),
+                    (K4, cmd("cPlane")),
+                ],
+            ),
+            (
+                "Sketch",
+                &[
+                    (MenuKey, Open(&ONSHAPE_SKETCH)),
+                    (K1, cmd("DIMENSION")),
+                    (K2, Open(&ONSHAPE_SKETCH_CREATE)),
+                    (K3, Open(&ONSHAPE_SKETCH_TOOLS)),
+                    (K4, cmd("extrude")),
+                ],
+            ),
             (
                 "Assembly",
-                ["insertPartOrAssembly", "mate_FASTENED", "", "mateConnector"],
+                &[
+                    (MenuKey, Open(&ONSHAPE_ASSEMBLY)),
+                    (K1, cmd("insertPartOrAssembly")),
+                    (K2, Open(&ONSHAPE_MATES)),
+                    (K3, Open(&ONSHAPE_ASSEMBLY_TOOLS)),
+                    (K4, cmd("mateConnector")),
+                ],
             ),
             (
                 "Render Studio",
-                [
-                    "ID_INSERT",
-                    "ID_RENDER_SCENE",
-                    "ID_TRANSFORM",
-                    "ID_PROJECTOR",
+                &[
+                    (K1, cmd("ID_INSERT")),
+                    (K2, cmd("ID_RENDER_SCENE")),
+                    (K3, cmd("ID_TRANSFORM")),
+                    (K4, cmd("ID_PROJECTOR")),
                 ],
             ),
+            ("", &[(MenuKey, Open(&VIEWS))]),
         ],
     },
     Profile {
         names: &["SLDWORKS.EXE"],
         banks: &[
-            // Sketch, Extruded Boss/Base and Fillet (menu), Mirror Entities.
-            ("swDocPART", ["APP_45", "APP_8", "APP_9", "APP_61"]),
-            // Full Screen View, Mate, Edit Component, Shortcut Bar.
+            (
+                "swDocPART",
+                &[
+                    (MenuKey, Open(&SOLIDWORKS_PART)),
+                    (K1, cmd("APP_45")), // Sketch
+                    (K2, Open(&SOLIDWORKS_SKETCH)),
+                    (K3, Open(&SOLIDWORKS_FEATURES)),
+                    (K4, cmd("APP_61")), // Mirror Entities
+                ],
+            ),
             (
                 "swDocASSEMBLY",
-                ["APP_619", "APP_90", "APP_119", "APP_1037995"],
+                &[
+                    (MenuKey, Open(&SOLIDWORKS_ASSEMBLY)),
+                    (K2, cmd("APP_90")),      // Mate
+                    (K3, cmd("APP_119")),     // Edit Component
+                    (K4, cmd("APP_1037995")), // Shortcut Bar
+                ],
             ),
-            // Full Screen View, Section View and Smart Dimension (menu), Note.
-            ("swDocDRAWING", ["APP_619", "APP_34", "APP_38", "APP_36"]),
-            // Full Screen View, New, Open, Save As.
-            ("", ["APP_619", "APP_1", "APP_0", "APP_620"]),
+            (
+                "swDocDRAWING",
+                &[
+                    (MenuKey, Open(&SOLIDWORKS_DRAWING)),
+                    (K2, Open(&SOLIDWORKS_DRAWING)),
+                    (K3, Open(&SOLIDWORKS_ANNOTATE)),
+                    (K4, cmd("APP_36")), // Note
+                ],
+            ),
+            (
+                "",
+                &[
+                    (MenuKey, Open(&SOLIDWORKS_FILE)),
+                    (K1, cmd("APP_619")), // Full Screen View
+                    (K2, cmd("APP_1")),   // New
+                    (K3, cmd("APP_0")),   // Open
+                    (K4, cmd("APP_620")), // Save As
+                ],
+            ),
         ],
     },
     Profile {
@@ -67,30 +517,32 @@ static PROFILES: [Profile; 4] = [
         banks: &[
             (
                 "PCB_DRAW_PANEL_GAL",
-                [
-                    "pcbnew.InteractiveRouter.SingleTrack",
-                    "pcbnew.InteractiveDrawing.via",
-                    "common.Interactive.search",
-                    "common.Control.show3DViewer",
+                &[
+                    (MenuKey, Open(&KICAD_PCB)),
+                    (K1, cmd("pcbnew.InteractiveRouter.SingleTrack")),
+                    (K2, cmd("pcbnew.InteractiveDrawing.via")),
+                    (K3, cmd("common.Interactive.search")),
+                    (K4, cmd("common.Control.show3DViewer")),
                 ],
             ),
             (
                 "EDA_3D_CANVAS",
-                [
-                    "3DViewer.Control.showAxis",
-                    "common.Control.zoomRedraw",
-                    "3DViewer.Control.flipView",
-                    "3DViewer.Control.toggleOrtho",
+                &[
+                    (MenuKey, Open(&KICAD_3D)),
+                    (K1, cmd("3DViewer.Control.showAxis")),
+                    (K2, cmd("common.Control.zoomRedraw")),
+                    (K3, cmd("3DViewer.Control.flipView")),
+                    (K4, cmd("3DViewer.Control.toggleOrtho")),
                 ],
             ),
             (
                 "SCHEMATIC_EDITOR",
-                [
-                    "common.Control.updateSchematicFromPCB",
-                    // 2 and 3: menu.
-                    "eeschema.InteractiveDrawingLineWireBus.drawWires",
-                    "eeschema.InteractiveDrawing.placePowerSymbol",
-                    "eeschema.InteractiveDrawing.placeSymbol",
+                &[
+                    (MenuKey, Open(&KICAD_SCHEMATIC)),
+                    (K1, cmd("common.Control.updateSchematicFromPCB")),
+                    (K2, Open(&KICAD_DRAW)),
+                    (K3, Open(&KICAD_SYMBOL)),
+                    (K4, cmd("eeschema.InteractiveDrawing.placeSymbol")),
                 ],
             ),
         ],
@@ -99,11 +551,31 @@ static PROFILES: [Profile; 4] = [
         names: &["Fusion360.exe", "Fusion.exe"],
         banks: &[(
             "",
-            [
-                "Extrude",
-                "Revolve",
-                "FusionHoleCommand",
-                "PatternRectangular",
+            &[
+                (MenuKey, Open(&FUSION)),
+                (K1, cmd("Extrude")),
+                (K2, cmd("Revolve")),
+                (K3, cmd("FusionHoleCommand")),
+                (K4, cmd("PatternRectangular")),
+            ],
+        )],
+    },
+    // Reads the device itself and knows nothing of its keys.
+    Profile {
+        names: &["orca-slicer.exe"],
+        banks: &[(
+            "",
+            &[
+                (MenuKey, Open(&ORCA)),
+                (K1, tap!('M')), // Move
+                (K2, tap!('S')), // Scale
+                (K3, tap!('R')), // Rotate
+                (K4, tap!('F')), // Lay on Face
+                (Fit, ctrl!('0')),
+                // The stock profile goes to the default view before others.
+                (Top, ctrl!('0', '1')),
+                (Front, ctrl!('0', '3')),
+                (Right, ctrl!('0', '6')),
             ],
         )],
     },
@@ -116,55 +588,31 @@ pub fn find(exe: &str, app: &str) -> Option<&'static Profile> {
 }
 
 impl Profile {
-    /// The application's own command on `key` while `bank` is active.
-    pub fn command(&self, bank: &str, key: VirtualKey) -> Option<&'static str> {
-        let i = key.value().checked_sub(VirtualKey::K1.value())? as usize;
-        let named = |name| self.banks.iter().find(|b| b.0 == name);
-        let commands = named(bank).or_else(|| named(""))?;
-        commands.1.get(i).copied().filter(|c| !c.is_empty())
+    /// What `key` does while `bank` is active; `None` if it goes to the
+    /// application as it is.
+    pub fn action(&self, bank: &str, key: VirtualKey) -> Option<Action> {
+        [bank, ""].iter().find_map(|name| {
+            let (_, keys) = self.banks.iter().find(|b| b.0 == *name)?;
+            keys.iter().find(|k| k.0 == key).map(|k| k.1)
+        })
     }
 }
 
-/// A keyboard key by Windows virtual-key code, and whether it goes down.
-pub type KeyStroke = (u16, bool);
-
-const LEFT_CTRL: u16 = 0xA2;
+/// What `key` does in an application that is not connected.
+pub fn unconnected(exe: &str, key: VirtualKey) -> Option<Action> {
+    match find(exe, "") {
+        Some(p) => p.action("", key),
+        None => (key == MenuKey).then_some(Open(&EDIT)),
+    }
+}
 
 /// The keyboard key that `key` is, in every application (`KB_*`).
 pub fn keyboard_key(key: VirtualKey) -> Option<u16> {
     Some(match key {
-        VirtualKey::Esc => 0x1B,
+        VirtualKey::Esc => ESC,
         VirtualKey::Alt => 0xA4,
         VirtualKey::Shift => 0xA0,
-        VirtualKey::Ctrl => LEFT_CTRL,
-        _ => return None,
-    })
-}
-
-/// Keystrokes for applications that read the device themselves and know
-/// nothing of its keys.
-pub fn keystrokes(exe: &str, key: VirtualKey) -> Option<Vec<KeyStroke>> {
-    if !exe.eq_ignore_ascii_case("orca-slicer.exe") {
-        return None;
-    }
-    let tap = |c: char| vec![(c as u16, true), (c as u16, false)];
-    let with_ctrl = |c: char| {
-        let mut v = tap(c);
-        v.insert(0, (LEFT_CTRL, true));
-        v.push((LEFT_CTRL, false));
-        v
-    };
-    // The stock profile goes to the default view before the others.
-    let view = |c: char| [with_ctrl('0'), with_ctrl(c)].concat();
-    Some(match key {
-        VirtualKey::K1 => tap('M'), // move
-        VirtualKey::K2 => tap('S'), // scale
-        VirtualKey::K3 => tap('R'), // rotate
-        VirtualKey::K4 => tap('F'), // lay on face
-        VirtualKey::Fit => with_ctrl('0'),
-        VirtualKey::Top => view('1'),
-        VirtualKey::Front => view('3'),
-        VirtualKey::Right => view('6'),
+        VirtualKey::Ctrl => CTRL,
         _ => return None,
     })
 }
@@ -176,31 +624,56 @@ mod tests {
     #[test]
     fn commands() {
         let p = find("nlserver.exe", "Onshape").unwrap();
-        assert_eq!(p.command("Part Studio", VirtualKey::K1), Some("newSketch"));
-        assert_eq!(p.command("Sketch", VirtualKey::K4), Some("extrude"));
-        assert_eq!(p.command("Assembly", VirtualKey::K3), None);
-        assert_eq!(p.command("Part Studio", VirtualKey::K5), None);
-        assert_eq!(p.command("Part Studio", VirtualKey::Fit), None);
-        assert_eq!(p.command("Something new", VirtualKey::K1), None);
-        // SolidWorks has commands for when no document is open.
+        assert_eq!(p.action("Part Studio", K1), Some(cmd("newSketch")));
+        assert_eq!(p.action("Sketch", K4), Some(cmd("extrude")));
+        assert_eq!(p.action("Part Studio", VirtualKey::K5), None);
+        assert_eq!(p.action("Part Studio", Fit), None);
+        assert_eq!(p.action("Something new", K1), None);
+        assert_eq!(p.action("Something new", MenuKey), Some(Open(&VIEWS)));
+        // SolidWorks: an assembly has no key 1 of its own.
         let p = find("sldworks.exe", "sldworks.exe").unwrap();
-        assert_eq!(p.command("Default", VirtualKey::K2), Some("APP_1"));
+        assert_eq!(p.action("Default", K2), Some(cmd("APP_1")));
+        assert_eq!(p.action("swDocASSEMBLY", K1), Some(cmd("APP_619")));
         assert_eq!(find("other.exe", ""), None);
+        assert_eq!(unconnected("other.exe", K1), None);
+        assert_eq!(unconnected("other.exe", MenuKey), Some(Open(&EDIT)));
+    }
+
+    /// Every action, those in menus included.
+    fn all() -> Vec<Action> {
+        let mut all: Vec<_> = PROFILES
+            .iter()
+            .flat_map(|p| p.banks)
+            .flat_map(|b| b.1)
+            .map(|k| k.1)
+            .collect();
+        all.push(Open(&EDIT));
+        let inner: Vec<_> = all
+            .iter()
+            .filter_map(|a| match a {
+                Open(m) => Some(m.items.iter().map(|i| i.1)),
+                _ => None,
+            })
+            .flatten()
+            .collect();
+        assert!(inner.iter().all(|a| !matches!(a, Open(_))), "nested menu");
+        all.extend(inner);
+        all
     }
 
     #[test]
     fn every_keystroke_is_released() {
-        for key in VirtualKey::ALL {
+        for action in all() {
+            let Action::Keys(keys) = action else { continue };
             let mut down = Vec::new();
-            for (k, pressed) in keystrokes("orca-slicer.exe", key).unwrap_or_default() {
+            for &(k, pressed) in keys {
                 if pressed {
                     down.push(k);
                 } else {
                     down.retain(|&d| d != k);
                 }
             }
-            assert!(down.is_empty(), "{key:?}");
-            assert_eq!(keystrokes("other.exe", key), None);
+            assert!(down.is_empty(), "{keys:?}");
         }
     }
 }

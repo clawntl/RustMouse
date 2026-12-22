@@ -33,6 +33,8 @@ pub enum Input {
     Motion(Axes),
     /// A key changed.
     Button(VirtualKey, bool),
+    /// The radial menu with this number closed, with the chosen item.
+    Menu(u32, Option<usize>),
     /// An event for the client that has the device, made by an action.
     Event(rustmouse_spw_proto::event::Event),
 }
