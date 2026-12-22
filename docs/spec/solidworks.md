@@ -175,7 +175,7 @@ Done on 2026-12-22 but for "Move selected objects" and keys 1–4, with copies o
 
 ## 10. Our add-in
 
-`addins/solidworks` (`RustMouseSW.dll`, Rust). Its arithmetic is checked against the recording, and the built DLL runs in a stand-in for SolidWorks with our siappdll and server (`tests/session.rs`). **It has not worked in SolidWorks yet**: the first try (2026-12-22) failed as described below, and the corrected build has not been tried.
+`addins/solidworks` (`RustMouseSW.dll`, Rust). Its arithmetic is checked against the recording, and the built DLL runs in a stand-in for SolidWorks with our siappdll and server (`tests/session.rs`). The view and the view keys work in SolidWorks (owner-tested live, 2026-12-22); moving parts is not yet tried there.
 
 How it is made:
 
@@ -191,7 +191,8 @@ What it does differently, on purpose:
 
 - **Moving parts** is in the settings window, and can be switched by a key or menu item (command `RustMouse_MoveParts`). A part in a subassembly moves the whole subassembly; the stock add-in refuses it. If the selected part is fixed, fully constrained or not the only selection, the view moves. A part moves as far on the screen as the view would; the stock add-in does not take the view's scale into account.
 - Zooming and turning at once does not make the view drift (§4.1).
-- Commands `APP_n` go through `ISldWorks.RunCommand`, and the standard views through `ShowNamedView2`, instead of internal menu numbers.
+- Commands `APP_n`, the standard views and fit go through `ISldWorks.RunCommand` with the numbers of `swCommands_e` (front 161 to isometric 167, fit 332), instead of internal menu numbers. `ShowNamedView2` and `ViewZoomtofit2` change the view without SolidWorks' transition (seen live, 2026-12-22).
+- Roll, spin, tilt, the second isometric view and recalled views take a quarter of a second, each picture on a message of its own: SolidWorks does not draw while an add-in changes the view in a loop with `GraphicsRedraw` (seen live, 2026-12-22). The cap does nothing meanwhile.
 - The keys that save and recall views keep them until SolidWorks ends, not in the document, and show no box.
 - The centre of rotation is marked by a small window above the view, not drawn into it. In perspective it is not shown.
 - The search for the centre stops after 0.2 seconds. Components whose boxes the ray does not meet are not searched.

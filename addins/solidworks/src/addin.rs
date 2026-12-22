@@ -22,9 +22,9 @@ use windows::Win32::System::LibraryLoader::{
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, IsWindowEnabled, VK_MBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, GetClassNameW, GetCursorPos,
-    GetWindowThreadProcessId, MSG, PM_REMOVE, PeekMessageW, PostMessageW, RegisterClassW,
-    SB_LINEDOWN, SB_LINELEFT, SB_LINERIGHT, SB_LINEUP, SetTimer, WINDOW_EX_STYLE, WINDOW_STYLE,
-    WM_APP, WM_COMMAND, WM_HSCROLL, WM_TIMER, WM_VSCROLL, WNDCLASSW, WindowFromPoint,
+    GetWindowThreadProcessId, KillTimer, MSG, PM_REMOVE, PeekMessageW, PostMessageW,
+    RegisterClassW, SB_LINEDOWN, SB_LINELEFT, SB_LINERIGHT, SB_LINEUP, SetTimer, WINDOW_EX_STYLE,
+    WINDOW_STYLE, WM_APP, WM_COMMAND, WM_HSCROLL, WM_TIMER, WM_VSCROLL, WNDCLASSW, WindowFromPoint,
 };
 use windows::core::{HSTRING, PCWSTR};
 
@@ -50,6 +50,10 @@ const RETRY: Duration = Duration::from_secs(5);
 const LOST: Duration = Duration::from_millis(1000);
 /// How long a quarter turn takes: about the stock add-in's 15 steps.
 const TURN: Duration = Duration::from_millis(250);
+/// The timer for that.
+const STEP: usize = 2;
+/// After this, SolidWorks' own transition to another view is over.
+const SETTLED: Duration = Duration::from_millis(1200);
 /// Not more movements than this are skipped at once.
 const SKIP: usize = 64;
 
@@ -142,6 +146,16 @@ impl Addin {
     /// Whether the message was for us.
     fn message(&self, message: u32, wparam: usize, lparam: isize) -> bool {
         match message {
+            WM_TIMER if wparam == STEP => {
+                let Ok(mut state) = self.state.try_borrow_mut() else {
+                    return true;
+                };
+                state.step();
+                if state.turning.is_none() {
+                    // SAFETY: our own window.
+                    let _ = unsafe { KillTimer(Some(self.window), STEP) };
+                }
+            }
             WM_TIMER => self.tick(),
             RUN => {
                 let command = self.commands.borrow_mut().pop_front();
@@ -208,18 +222,30 @@ impl Addin {
             match event {
                 Event::Motion(axes, _) => state.moved(Input::from_device(axes)),
                 Event::Zero(_) => state.rest(),
-                Event::Command(function, true) => state.view_key(function),
+                Event::Command(function, true) => {
+                    let command = state.view_key(function);
+                    if state.turning.is_some() {
+                        // SAFETY: our own window.
+                        unsafe { SetTimer(Some(self.window), STEP, 10, None) };
+                    }
+                    if let Some(id) = command {
+                        self.later(id);
+                    }
+                }
                 Event::App(id, true) if id == MOVE_PARTS => state.toggle_parts(),
                 Event::App(id, true) if id == CENTRE_HERE => state.centre_here(),
-                Event::App(id, true) => {
-                    self.commands.borrow_mut().push_back(id);
-                    // SAFETY: our own window.
-                    let _ = unsafe { PostMessageW(Some(self.window), RUN, WPARAM(0), LPARAM(0)) };
-                }
+                Event::App(id, true) => self.later(id),
                 Event::Reconnected | Event::DeviceChange => state.bank = None,
                 _ => {}
             }
         }
+    }
+
+    /// Runs a command when nothing else is.
+    fn later(&self, id: String) {
+        self.commands.borrow_mut().push_back(id);
+        // SAFETY: our own window.
+        let _ = unsafe { PostMessageW(Some(self.window), RUN, WPARAM(0), LPARAM(0)) };
     }
 
     /// A command by its identifier: `APP_` and SolidWorks' number for it
@@ -242,7 +268,9 @@ impl Addin {
             // add-in's table has it as this menu item (`0x240d0`).
             "APP" if number == 1_037_995 => 0x946B,
             "APP" => {
-                let _ = self.app.call("RunCommand", vec![number.into(), "".into()]);
+                if let Err(error) = self.app.call("RunCommand", vec![number.into(), "".into()]) {
+                    tracing::warn!(id, %error, "command");
+                }
                 return;
             }
             "MNU" | "TLB" => number as usize,
@@ -310,6 +338,22 @@ enum Movement {
     },
 }
 
+/// A view that turns by itself, after a key.
+struct Turning {
+    document: Document,
+    view: Object,
+    old: View,
+    last: View,
+    change: Change,
+    started: Instant,
+}
+
+enum Change {
+    /// By this about this centre.
+    Turn(Rot, Vec3),
+    To(View),
+}
+
 /// The centre of rotation of a document.
 struct Centre {
     title: String,
@@ -326,7 +370,11 @@ struct State {
     /// the setting changes.
     parts: Option<bool>,
     movement: Option<(Movement, Instant)>,
+    turning: Option<Turning>,
     centre: Option<Centre>,
+    /// SolidWorks has begun to change the view then, and the centre is looked
+    /// for afterwards.
+    look: Option<Instant>,
     marker: Option<Marker>,
     /// The bank the server knows of.
     bank: Option<Kind>,
@@ -342,7 +390,9 @@ impl State {
             options,
             parts: None,
             movement: None,
+            turning: None,
             centre: None,
+            look: None,
             marker: None,
             bank: None,
             saved: [None; 3],
@@ -366,10 +416,26 @@ impl State {
         if self.movement.as_ref().is_some_and(|m| m.1.elapsed() > LOST) {
             self.rest();
         }
+        if self.movement.is_none() && self.look.is_some_and(|l| l.elapsed() > SETTLED) {
+            self.look_again();
+        }
         let Some(connection) = connection else { return };
         let kind = model::document(&self.app).kind;
         if self.bank != Some(kind) && connection.activate_set(kind.bank()) {
             self.bank = Some(kind);
+        }
+    }
+
+    /// Looks for the centre after a change that SolidWorks made.
+    fn look_again(&mut self) {
+        if self.look.take().is_none() {
+            return;
+        }
+        let document = model::document(&self.app);
+        if document.kind != Kind::Drawing
+            && let Some(view) = document.view()
+        {
+            self.look_for_centre(&document, &view);
         }
     }
 
@@ -443,6 +509,7 @@ impl State {
 
     fn begin(&mut self) -> Movement {
         self.read_options();
+        self.look_again();
         if self.options.scroll_trees
             && let Some(tree) = tree_under_cursor()
         {
@@ -493,6 +560,10 @@ impl State {
 
     /// One sample of the cap.
     fn moved(&mut self, input: Input) {
+        // A touch does not leave a turn unfinished.
+        if self.turning.is_some() {
+            return;
+        }
         let mut movement = match self.movement.take() {
             Some((m, _)) => m,
             None => self.begin(),
@@ -615,88 +686,107 @@ impl State {
         }
     }
 
-    /// A key for a view (docs/spec/solidworks.md §5).
-    fn view_key(&mut self, function: u32) {
+    /// A key for a view (docs/spec/solidworks.md §5). SolidWorks' own command
+    /// for it, if there is one: that has the user's transitions.
+    fn view_key(&mut self, function: u32) -> Option<String> {
         use v3dcmd::*;
         self.rest();
+        self.finish_turning();
         let document = model::document(&self.app);
-        let Some(view) = document.view() else { return };
-        // `swStandardViews_e`.
-        let standard = match function {
-            FRONT => 1,
-            BACK => 2,
-            LEFT => 3,
-            RIGHT => 4,
-            TOP => 5,
-            BOTTOM => 6,
-            ISO1 => 7,
+        let view = document.view()?;
+        // `swCommands_e`.
+        let command = match function {
+            FIT => 332,
+            FRONT => 161,
+            BACK => 162,
+            TOP => 163,
+            LEFT => 164,
+            RIGHT => 165,
+            BOTTOM => 166,
+            ISO1 => 167,
             _ => 0,
         };
-        if function == FIT {
-            document.object.run("ViewZoomtofit2");
-            // Also back from a centre that the user has set.
-            self.centre = None;
-            return;
+        if document.kind == Kind::Drawing && function != FIT {
+            return None;
         }
-        if document.kind == Kind::Drawing {
-            return;
+        if command != 0 {
+            if function == FIT {
+                // Also back from a centre that the user has set.
+                self.centre = None;
+            }
+            self.look = Some(Instant::now());
+            return Some(format!("APP_{command}"));
         }
-        if standard != 0 {
-            let args = vec!["".into(), standard.into()];
-            let _ = document.object.call("ShowNamedView2", args);
-            return self.look_for_centre(&document, &view);
-        }
-        let Some(old) = model::read(&view) else {
-            return;
-        };
+        let old = model::read(&view)?;
         let quarter = std::f64::consts::FRAC_PI_2;
         // Clockwise as the user sees the model.
-        let angles = match function {
-            ROLL_CW => [0.0, 0.0, -quarter],
-            ROLL_CCW => [0.0, 0.0, quarter],
-            SPIN_CW => [0.0, -quarter, 0.0],
-            SPIN_CCW => [0.0, quarter, 0.0],
-            TILT_CW => [-quarter, 0.0, 0.0],
-            TILT_CCW => [quarter, 0.0, 0.0],
-            ISO2 => {
-                let centre = self.centre(&document, &view);
-                let turn = old.rot.inverse().then(&math::isometric_behind());
-                return self.show(&document, &view, &old, &old.turned(&turn, centre));
-            }
+        let turn = match function {
+            ROLL_CW => Rot::of([0.0, 0.0, -quarter]),
+            ROLL_CCW => Rot::of([0.0, 0.0, quarter]),
+            SPIN_CW => Rot::of([0.0, -quarter, 0.0]),
+            SPIN_CCW => Rot::of([0.0, quarter, 0.0]),
+            TILT_CW => Rot::of([-quarter, 0.0, 0.0]),
+            TILT_CCW => Rot::of([quarter, 0.0, 0.0]),
+            ISO2 => old.rot.inverse().then(&math::isometric_behind()),
             n if (VIEW_1..VIEW_1 + 3).contains(&n) => {
-                if let Some(saved) = self.saved[(n - VIEW_1) as usize] {
-                    self.show(&document, &view, &old, &saved);
-                }
-                return;
+                let to = self.saved[(n - VIEW_1) as usize]?;
+                self.turn(document, view, old, Change::To(to));
+                return None;
             }
             n if (SAVE_VIEW_1..SAVE_VIEW_1 + 3).contains(&n) => {
                 self.saved[(n - SAVE_VIEW_1) as usize] = Some(old);
-                return;
+                return None;
             }
-            _ => return,
+            _ => return None,
         };
         let centre = self.centre(&document, &view);
-        let started = Instant::now();
-        let mut last = old;
-        loop {
-            let t = started.elapsed().as_secs_f64() / TURN.as_secs_f64();
-            let turn = Rot::of(angles.map(|a| a * math::eased(t)));
-            let new = old.turned(&turn, centre);
-            model::write(&view, &last, &new);
-            document.object.run("GraphicsRedraw");
-            last = new;
-            if t >= 1.0 {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        self.look_for_centre(&document, &view);
+        self.turn(document, view, old, Change::Turn(turn, centre));
+        None
     }
 
-    fn show(&mut self, document: &Document, view: &Object, old: &View, new: &View) {
-        model::write(view, old, new);
-        document.object.run("GraphicsRedraw");
-        self.look_for_centre(document, view);
+    fn turn(&mut self, document: Document, view: Object, old: View, change: Change) {
+        view.run("StartDynamics");
+        self.turning = Some(Turning {
+            document,
+            view,
+            old,
+            last: old,
+            change,
+            started: Instant::now(),
+        });
+    }
+
+    /// The next picture of a view that turns by itself. Each is a message of
+    /// its own, as with the cap: SolidWorks only draws between messages.
+    fn step(&mut self) {
+        if let Some(t) = &self.turning {
+            self.step_to(t.started.elapsed().as_secs_f64() / TURN.as_secs_f64());
+        }
+    }
+
+    fn finish_turning(&mut self) {
+        self.step_to(1.0);
+    }
+
+    fn step_to(&mut self, t: f64) {
+        let Some(mut turning) = self.turning.take() else {
+            return;
+        };
+        let (old, eased) = (&turning.old, math::eased(t));
+        let new = match &turning.change {
+            Change::Turn(turn, centre) => old.turned(&turn.part(eased), *centre),
+            Change::To(to) => old.towards(to, eased),
+        };
+        model::write(&turning.view, &turning.last, &new);
+        turning.last = new;
+        if t < 1.0 {
+            turning.document.object.run("GraphicsRedraw");
+            self.turning = Some(turning);
+        } else {
+            turning.view.run("StopDynamics");
+            turning.document.object.run("GraphicsRedraw");
+            self.look_for_centre(&turning.document, &turning.view);
+        }
     }
 }
 

@@ -67,6 +67,45 @@ impl Rot {
         Self(self.0.map(|row| then.apply(row)))
     }
 
+    /// A part of this turn, about the same axis: none of it at 0, all at 1.
+    pub fn part(&self, t: f64) -> Self {
+        let r = &self.0;
+        let cos = ((r[0][0] + r[1][1] + r[2][2] - 1.0) / 2.0).clamp(-1.0, 1.0);
+        let angle = cos.acos();
+        if t >= 1.0 || angle < 1e-9 {
+            return *self;
+        }
+        // The matrix that multiplies by the axis, from the part of the turn
+        // that differs from its inverse; half a turn has none, but its axis is
+        // in the rest.
+        let axis = if angle.sin() > 1e-6 {
+            let k = 2.0 * angle.sin();
+            [
+                (r[1][2] - r[2][1]) / k,
+                (r[2][0] - r[0][2]) / k,
+                (r[0][1] - r[1][0]) / k,
+            ]
+        } else {
+            let square = |i: usize| (r[i][i] + 1.0) / 2.0;
+            let i = (0..3).fold(0, |a, b| if square(b) > square(a) { b } else { a });
+            let length = square(i).sqrt();
+            std::array::from_fn(|j| {
+                if i == j {
+                    length
+                } else {
+                    (r[i][j] + r[j][i]) / (4.0 * length)
+                }
+            })
+        };
+        let [x, y, z] = axis;
+        let k = Self([[0.0, z, -y], [-z, 0.0, x], [y, -x, 0.0]]);
+        let kk = k.then(&k);
+        let (sin, cos) = (angle * t).sin_cos();
+        Self(std::array::from_fn(|i| {
+            std::array::from_fn(|j| Self::NONE.0[i][j] + sin * k.0[i][j] + (1.0 - cos) * kk.0[i][j])
+        }))
+    }
+
     /// The other way round.
     pub fn inverse(&self) -> Self {
         Self(std::array::from_fn(|i| {
@@ -196,6 +235,20 @@ impl View {
     /// A model's direction for one of the screen.
     pub fn direction(&self, v: Vec3) -> Vec3 {
         self.rot.inverse().apply(v)
+    }
+    /// On the way to another view: this one at 0, the other at 1.
+    pub fn towards(&self, to: &Self, t: f64) -> Self {
+        if t >= 1.0 {
+            return *to;
+        }
+        let between = |a: Vec3, b: Vec3| add(a, mul(sub(b, a), t));
+        Self {
+            scale: self.scale * (to.scale / self.scale).powf(t),
+            rot: self.rot.then(&self.rot.inverse().then(&to.rot).part(t)),
+            inner: between(self.inner, to.inner),
+            shift: between(self.shift, to.shift),
+            perspective: self.perspective,
+        }
     }
 
     /// Turned about the point `centre` of the model, which stays in its place.
@@ -398,6 +451,48 @@ mod tests {
             shift: [0.1, -0.2, 0.05],
             perspective: false,
         }
+    }
+
+    #[test]
+    fn parts_of_a_turn() {
+        let same = |a: Rot, b: Rot| (0..3).all(|i| close(a.0[i], b.0[i]));
+        let half = std::f64::consts::PI;
+        let diagonal = Rot::of([0.4, 0.3, 0.0]);
+        let turns = [
+            Rot::of([0.0, 0.0, half / 2.0]),
+            Rot::of([-half / 2.0, 0.0, 0.0]),
+            Rot::of([0.3, -0.7, 1.1]),
+            Rot::of([0.0, half, 0.0]),
+            // Half a turn about another axis.
+            diagonal
+                .inverse()
+                .then(&Rot::of([half, 0.0, 0.0]))
+                .then(&diagonal),
+            Rot::NONE,
+        ];
+        for turn in turns {
+            let third = turn.part(1.0 / 3.0);
+            assert!(same(third.then(&third).then(&third), turn), "{turn:?}");
+            assert!(same(turn.part(0.0), Rot::NONE));
+            assert_eq!(turn.part(1.0), turn);
+        }
+        let quarter = Rot::of([0.0, 0.0, half / 2.0]);
+        assert!(same(quarter.part(0.5), Rot::of([0.0, 0.0, half / 4.0])));
+    }
+
+    #[test]
+    fn on_the_way_to_a_view() {
+        let from = view();
+        let mut to = from.turned(&Rot::of([1.0, 0.0, 0.5]), [0.1; 3]);
+        to.scale = 8.0;
+        let half = from.towards(&to, 0.5);
+        assert!((half.scale - 4.0).abs() < 1e-12);
+        assert_eq!(from.towards(&to, 1.0), to);
+        let start = from.towards(&to, 0.0);
+        assert!(close(
+            start.on_screen([1.0, 2.0, 3.0]),
+            from.on_screen([1.0, 2.0, 3.0])
+        ));
     }
 
     #[test]

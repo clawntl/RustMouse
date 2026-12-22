@@ -186,7 +186,7 @@ mod inside {
                 (App, "ActiveDoc") => object(Document),
                 (App, "Frame") => object(Frame),
                 (App, "GetMathUtility") => object(Maths),
-                (App, "RunCommand") | (Document, "ShowNamedView2" | "Rebuild") => {
+                (App, "RunCommand") | (Document, "Rebuild") => {
                     self.note(name, args);
                     true.into()
                 }
@@ -198,7 +198,7 @@ mod inside {
                 (Document, "GetTitle") => format!("Document {}", self.kind).as_str().into(),
                 (Document, "ActiveView") => object(View),
                 (Document, "GraphicsRedraw" | "GraphicsRedraw2") => VARIANT::default(),
-                (Document, "ViewZoomtofit2") | (View, "StartDynamics" | "StopDynamics") => {
+                (View, "StartDynamics" | "StopDynamics") => {
                     self.note(name, args);
                     VARIANT::default()
                 }
@@ -583,10 +583,10 @@ mod inside {
         };
         press(VirtualKey::Top);
         until("the view from above", || {
-            called("ShowNamedView2(text,5)") == 1
+            called("RunCommand(163,text)") == 1
         });
         press(VirtualKey::Fit);
-        until("fit", || called("ViewZoomtofit2") == 1);
+        until("fit", || called("RunCommand(332,text)") == 1);
         let before = world(|w| w.view.rot);
         press(VirtualKey::RollCw);
         let quarter = Rot::of([0.0, 0.0, -std::f64::consts::FRAC_PI_2]);
@@ -594,9 +594,16 @@ mod inside {
             let far = |i: usize| sub(a.0[i], b.0[i]).iter().any(|d| d.abs() > 1e-9);
             !(0..3).any(far)
         };
+        // SolidWorks has time to draw on the way.
+        let mut seen = Vec::new();
         until("a quarter turn", || {
-            world(|w| is(w.view.rot, before.then(&quarter)))
+            let now = world(|w| w.view.rot);
+            if seen.last().is_none_or(|&last| !is(last, now)) {
+                seen.push(now);
+            }
+            is(now, before.then(&quarter))
         });
+        assert!(seen.len() > 5, "{} pictures", seen.len());
         press(VirtualKey::Iso2);
         until("from behind", || {
             world(|w| is(w.view.rot, isometric_behind()))
