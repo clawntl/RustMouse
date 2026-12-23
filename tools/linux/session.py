@@ -354,7 +354,8 @@ class XWindow:
                 keys.append((ctypes.string_at(self.x.XKeysymToString(sym)).decode(), kind == 2))
                 out = ctypes.create_string_buffer(8)
                 if kind == 2:
-                    text += out.raw[: self.x.XLookupString(e, out, 8, None, None)].decode()
+                    size = self.x.XLookupString(e, out, 8, None, None)
+                    text += out.raw[:size].decode()
         return keys, text
 
     def pointer(self, x, y):

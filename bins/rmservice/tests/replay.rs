@@ -1,6 +1,8 @@
 //! Replays requests captured from stock clients (`crates/spw-proto/tests/traces`,
 //! see `tools/oracle/s80trace.js`) into our server core and compares its
-//! replies and events with what the stock server sent.
+//! replies and events with what the stock server sent. Only with the profiles
+//! of applications for Windows.
+#![cfg(windows)]
 
 use std::collections::HashMap;
 

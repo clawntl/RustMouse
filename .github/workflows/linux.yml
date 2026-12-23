@@ -22,7 +22,7 @@ jobs:
       # certutil, for the certificate of web pages.
       - run: sudo apt-get update && sudo apt-get install -y libnss3-tools
       - run: cargo clippy --locked $PACKAGES --all-targets -- -D warnings
-      - run: cargo test --locked $PACKAGES
+      - run: cargo test --locked --no-fail-fast $PACKAGES
   build:
     # The window works with this one's C library and newer ones.
     runs-on: ubuntu-22.04
@@ -139,6 +139,8 @@ jobs:
       - run: |
           pacman -Syu --noconfirm python python-dbus kwin mesa ttf-dejavu
           pacman -U --noconfirm dist/rustmouse-*.pkg.tar.zst
+          # A container does not have the right to a higher priority that its file asks for.
+          setcap -r /usr/bin/kwin_wayland
           useradd -m tester
           install -d -o tester /tmp/pictures
       - run: runuser -u tester -- env -u DBUS_SESSION_BUS_ADDRESS python3 tools/linux/session.py kwin /tmp/pictures
