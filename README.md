@@ -2,7 +2,7 @@
 
 An open-source replacement, written in Rust, for the 3Dconnexion 3DxWare driver on Windows. It runs SpaceMouse devices without any of 3Dconnexion's software.
 
-> **Status: works, but not released yet.** There is no download. Our SolidWorks add-in works, but the installer has not been tried on a computer with the real 3DxWare. See [what is left](docs/PLAN.md#5-what-is-left).
+> **Status: works, but not released yet.** There is no download. Our SolidWorks add-in works, but the installer has not yet replaced the real 3DxWare on a computer: the first try stopped halfway. See [what is left](docs/PLAN.md#5-what-is-left).
 
 ## What works
 

@@ -5,10 +5,14 @@ use std::io::{self, Write};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::scan::{self, Folders, Item};
 use crate::sys;
+
+/// How long to wait, in all, for other programs' installations to end. The
+/// installer gives us 30 minutes.
+const PATIENCE: Duration = Duration::from_secs(10 * 60);
 
 /// How it ended for one thing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,9 +39,10 @@ pub fn all(settings: bool) -> u8 {
         Log(fs::File::create(std::env::temp_dir().join("rustmouse-remove-3dxware.log")).ok());
     let windows = Folders::read().windows;
     let mut restart = false;
+    let patient_until = Instant::now() + PATIENCE;
     let mut run = |items: Vec<Item>, log: &mut Log| {
         for item in items {
-            match remove(&item, &windows) {
+            match remove(&item, &windows, patient_until, log) {
                 Ok(Done::Now) => log.line(&format!("removed: {item}")),
                 Ok(Done::Restart) => {
                     restart = true;
@@ -88,10 +93,26 @@ fn only(mut wanted: impl FnMut(&Item) -> bool) -> Vec<Item> {
     all
 }
 
-fn remove(item: &Item, windows: &Path) -> io::Result<Done> {
+fn remove(item: &Item, windows: &Path, patient_until: Instant, log: &mut Log) -> io::Result<Done> {
     let tool = |name: &str, args: &str| call(&windows.join("System32").join(name), args);
     match item {
-        Item::Product { program, args, .. } => call(program, args),
+        Item::Product { program, args, .. } => {
+            let mut told = false;
+            in_turn(
+                || start(program, args),
+                || {
+                    if !told {
+                        log.line(&format!("waiting for another installation: {item}"));
+                        told = true;
+                    }
+                    let more = Instant::now() < patient_until;
+                    if more {
+                        std::thread::sleep(Duration::from_secs(3));
+                    }
+                    more
+                },
+            )
+        }
         Item::Process { id, file } => match sys::end(*id, file) {
             true => Ok(Done::Now),
             false => Err(io::Error::other("it does not end")),
@@ -126,14 +147,32 @@ fn remove(item: &Item, windows: &Path) -> io::Result<Done> {
     }
 }
 
-/// Runs a program and waits for it.
+/// Windows Installer does one installation at a time, and refuses others with
+/// 1618. `wait` returns whether to try again.
+fn in_turn(
+    mut start: impl FnMut() -> io::Result<i32>,
+    mut wait: impl FnMut() -> bool,
+) -> io::Result<Done> {
+    loop {
+        let code = start()?;
+        if code != 1618 || !wait() {
+            return result(code);
+        }
+    }
+}
+
 fn call(program: &Path, args: &str) -> io::Result<Done> {
+    result(start(program, args)?)
+}
+
+/// Runs a program, waits for it, and returns its exit code.
+fn start(program: &Path, args: &str) -> io::Result<i32> {
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let status = Command::new(program)
         .raw_arg(args)
         .creation_flags(CREATE_NO_WINDOW)
         .status()?;
-    result(status.code().unwrap_or(-1))
+    Ok(status.code().unwrap_or(-1))
 }
 
 /// Windows Installer's codes; the other programs have 0 only, or 3010 too.
@@ -215,6 +254,25 @@ mod tests {
             (code(true, false), code(false, true), code(false, false)),
             (0, 3, 1)
         );
+    }
+
+    #[test]
+    fn waits_for_other_installations() {
+        let run = |codes: &[i32], patience: u32| {
+            let (mut codes, mut waited) = (codes.iter(), 0);
+            let done = in_turn(
+                || Ok(*codes.next().unwrap()),
+                || {
+                    waited += 1;
+                    waited <= patience
+                },
+            );
+            (done.ok(), waited)
+        };
+        assert_eq!(run(&[1618, 1618, 0], 5), (Some(Done::Now), 2));
+        assert_eq!(run(&[1618, 3010], 5), (Some(Done::Restart), 1));
+        assert_eq!(run(&[1603], 5), (None, 0), "another error is not repeated");
+        assert_eq!(run(&[1618, 1618], 1), (None, 2), "not for ever");
     }
 
     #[test]
