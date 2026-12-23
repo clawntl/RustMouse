@@ -97,6 +97,8 @@ pub struct Window {
     connected: Vec<&'static str>,
     watched: Option<std::sync::mpsc::Receiver<Vec<&'static str>>>,
     had_focus: bool,
+    /// The known applications that are here.
+    installed: Vec<&'static str>,
     /// The driver, if it does not read the settings file itself.
     told: Told,
     /// Sets up web pages, or undoes it.
@@ -191,6 +193,7 @@ impl Window {
             connected: Vec::new(),
             watched: None,
             had_focus: false,
+            installed: system::installed(),
             told: Told::new(),
             #[cfg(windows)]
             web: None,
@@ -253,10 +256,7 @@ impl Window {
 
     fn sidebar(&mut self, ui: &mut Ui) {
         let mut open = None;
-        let mut names = system::known();
-        let known = names.clone();
-        let added = self.store.value.apps.keys().map(String::as_str);
-        names.extend(added.filter(|n| !n.is_empty() && !known.contains(n)));
+        let names = listed(&self.store.value, &self.installed);
         // What is below the list stays in sight.
         let height = ui.available_height() - 134.0;
         egui::ScrollArea::vertical()
@@ -360,7 +360,8 @@ impl Window {
         let Some(adding) = &mut self.adding else {
             return;
         };
-        let (pictures, settings) = (&mut self.pictures, &self.store.value);
+        let there = listed(&self.store.value, &self.installed);
+        let pictures = &mut self.pictures;
         let mut open = true;
         let mut cancel = false;
         let chosen = tidy_ui::dialog(ui, "Add application", 420.0, &mut open, |ui| {
@@ -375,7 +376,7 @@ impl Window {
                 let mut none = true;
                 for p in &adding.programs {
                     // Those that have a page are in the list already.
-                    let Some(name) = name_of(&p.path).filter(|n| !has_page(settings, n)) else {
+                    let Some(name) = name_of(&p.path).filter(|n| !there.contains(&&**n)) else {
                         continue;
                     };
                     if !p.name.to_lowercase().contains(&words) && !name.contains(&words) {
@@ -417,8 +418,8 @@ impl Window {
         if let Some(program) = chosen
             && let Some(name) = name_of(&program.path)
         {
-            // The known ones have a page already.
-            if !system::known().contains(&&*name) {
+            // Or it is in the list already.
+            if !there.contains(&&*name) {
                 self.store
                     .value
                     .apps
@@ -519,6 +520,7 @@ impl Window {
             };
             if let Some(failed) = failed {
                 self.web = None;
+                self.installed = system::installed();
                 if failed {
                     let error = "Web pages are not set up: Windows did not add the certificate";
                     self.error = Some(error.into());
@@ -626,7 +628,9 @@ impl Window {
                 self.store.value.solidworks = Default::default();
             }
             self.editor = Editor::default();
-            if own {
+            // One that is not installed was there only for its settings.
+            let stays = listed(&self.store.value, &self.installed).contains(&app);
+            if !stays && !app.is_empty() {
                 self.open(Page::General);
                 return;
             }
@@ -953,8 +957,14 @@ impl Window {
         }
         // Another window may have changed the file meanwhile.
         let focus = ctx.input(|i| i.focused);
-        if focus && !std::mem::replace(&mut self.had_focus, focus) && !self.store.changed() {
-            self.store.reload();
+        if focus && !std::mem::replace(&mut self.had_focus, focus) {
+            if !self.store.changed() {
+                self.store.reload();
+            }
+            // Or something was installed.
+            if self.live {
+                self.installed = system::installed();
+            }
         }
         self.had_focus = focus;
         let mut options = options(&self.store.value);
@@ -1153,8 +1163,19 @@ fn name_of(path: &Path) -> Option<String> {
     (!ours.contains(&&*name) && !system.contains(&&*name)).then_some(name)
 }
 
-fn has_page(settings: &Settings, name: &str) -> bool {
-    settings.apps.contains_key(name) || system::known().contains(&name)
+/// The applications in the list: the known ones that are installed or have
+/// settings, then those that the user added.
+fn listed<'a>(settings: &'a Settings, installed: &[&'static str]) -> Vec<&'a str> {
+    let known = system::known();
+    let set = |name: &str| {
+        let solidworks = name == SOLIDWORKS && settings.solidworks != Default::default();
+        settings.apps.contains_key(name) || solidworks
+    };
+    let mut names: Vec<&str> = known.clone();
+    names.retain(|n| installed.contains(n) || set(n));
+    let added = settings.apps.keys().map(String::as_str);
+    names.extend(added.filter(|n| !n.is_empty() && !known.contains(n)));
+    names
 }
 
 /// The name of an application for people.
@@ -1322,7 +1343,14 @@ mod tests {
                     move |ui, w: &mut Option<Window>| match w {
                         Some(w) => w.frame(ui),
                         // The fonts come with the next frame.
-                        None => *w = Some(Window::new(ui.ctx(), Some(path.clone()), Vec::new())),
+                        None => {
+                            let new = Window::new(ui.ctx(), Some(path.clone()), Vec::new());
+                            // Not what happens to be installed here.
+                            *w = Some(Window {
+                                installed: system::known(),
+                                ..new
+                            });
+                        }
                     },
                     None,
                 );
@@ -1497,6 +1525,35 @@ mod tests {
         // The keyboard's own keys are held down as they are.
         t.click("Esc");
         assert!(t.window.query_by_label("Long press").is_none());
+    }
+
+    #[test]
+    fn only_applications_that_are_here() {
+        let mut t = Test::new("installed");
+        let (here, other) = ("SolidCraft", "KiCad");
+        let w = t.window.state_mut().as_mut().unwrap();
+        w.installed = vec![here];
+        t.window.run();
+        assert!(t.window.query_by_label(here).is_some());
+        assert!(t.window.query_by_label(other).is_none());
+        // It runs from another folder.
+        let w = t.window.state_mut().as_mut().unwrap();
+        let file = if cfg!(windows) { "kicad.exe" } else { "kicad" };
+        let program = Program {
+            name: "KiCad 10".into(),
+            path: file.into(),
+        };
+        w.adding = Some(Adding {
+            programs: vec![program],
+            search: String::new(),
+        });
+        t.window.run();
+        t.click("KiCad 10");
+        let path = t.folder.join("settings.json");
+        assert!(Settings::load(&path).unwrap().apps.contains_key(other));
+        t.click("Reset all");
+        assert!(Settings::load(&path).unwrap().apps.is_empty());
+        assert!(t.window.query_by_label("KiCad 10").is_none());
     }
 
     #[test]

@@ -11,8 +11,9 @@ use std::time::Duration;
 
 use eframe::egui::ColorImage;
 use rmservice::icons;
-use rmservice::profile::PROFILES;
+use rmservice::profile::{PROFILES, Profile};
 use rmservice::settings::{self, Light, Program, Settings};
+use rmservice::startup;
 use rustmouse_hid::{Decoder, button_to_vkey};
 use rustmouse_siapp::{Connection, Event};
 use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM};
@@ -55,9 +56,18 @@ pub const CHOOSE: &str = "Choose a running program, or browse for one.";
 /// If there is none.
 pub const NONE: &str = "No other programs with a window";
 
-/// The applications that are always in the list.
+/// The applications that RustMouse knows.
 pub fn known() -> Vec<&'static str> {
     PROFILES.iter().map(|p| p.title).collect()
+}
+
+/// Those of them that can be used here: Onshape once web pages are set up.
+pub fn installed() -> Vec<&'static str> {
+    let is = |p: &&Profile| match p.title {
+        "Onshape" => startup::web_is_set_up(),
+        _ => icons::is_installed(p),
+    };
+    PROFILES.iter().filter(is).map(|p| p.title).collect()
 }
 
 /// The name that a program has in the settings.

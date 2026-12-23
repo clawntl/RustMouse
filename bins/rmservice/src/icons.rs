@@ -76,6 +76,13 @@ fn yearless(exe: &Path, size: u32) -> Option<Vec<u8>> {
     })
 }
 
+/// Whether an application with a profile is installed, by its title. Not for
+/// Onshape, which is a web page.
+pub fn is_installed(profile: &Profile) -> bool {
+    let names = profile.names.iter().map(|n| n.to_lowercase());
+    installed(profile.title).is_some() || names.into_iter().any(|n| registered(&n).is_some())
+}
+
 /// Where an application is installed, if it is one whose files have icons.
 fn installed(title: &str) -> Option<PathBuf> {
     let folder = |name| std::env::var_os(name).map(PathBuf::from);

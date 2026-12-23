@@ -148,6 +148,8 @@ fn settings_from_the_window() {
         dark: true,
     };
     window.settings(&settings).unwrap();
+    // The light goes off, which this pipe would mix with the next report.
+    sleep(Duration::from_millis(50));
     report(&mut device, &[1, 10, 0, 20, 0, 0xE2, 0xFF]);
     assert_eq!(next(&mut app)[..4], [event::MOTION, 20, 60, -40]);
     let wait = Duration::from_secs(5);

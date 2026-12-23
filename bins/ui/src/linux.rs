@@ -45,9 +45,23 @@ pub const NONE: &str = "No other program uses the device now";
 /// How the window calls itself to the driver.
 const NAME: &str = "RustMouse Settings";
 
-/// The applications that are always in the list.
+/// The applications that RustMouse knows.
 pub fn known() -> Vec<&'static str> {
     APPS.iter().map(|a| a.0).collect()
+}
+
+/// Those of them that are installed: they have a menu entry, or a program in
+/// the usual folders.
+pub fn installed() -> Vec<&'static str> {
+    let folders = folders();
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let path: Vec<_> = std::env::split_paths(&path).collect();
+    let is = |programs: &[&str]| {
+        let there = |p: &&str| path.iter().any(|f| f.join(p).is_file());
+        entry(&folders, programs).is_some() || programs.iter().any(there)
+    };
+    let all = APPS.iter().filter(|a| is(a.1));
+    all.map(|a| a.0).collect()
 }
 
 /// The user's programs that use the driver now, by name.

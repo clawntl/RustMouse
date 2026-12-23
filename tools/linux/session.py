@@ -213,6 +213,11 @@ def with_window():
         with open(path, "w") as f:
             json.dump({"speed": {"overall": 3.0}, "light": "off",
                        "apps": {own: {"speed": {"overall": 2.0}}}}, f)
+        # As if KiCad was installed, and nothing else.
+        os.makedirs(f"{folder}/applications")
+        with open(f"{folder}/applications/org.kicad.kicad.desktop", "w") as f:
+            f.write("[Desktop Entry]\nName=KiCad\nExec=kicad %f\n")
+        os.environ["XDG_DATA_HOME"] = folder
         args = ["rustmouse-settings", "--settings", path]
         window = subprocess.Popen(args)
         time.sleep(8)
