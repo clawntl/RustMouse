@@ -12,6 +12,10 @@ use std::path::{Path, PathBuf};
 use std::{fs, io};
 
 use rustmouse_options::driver::Driver;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
+use crate::server::Helper;
 
 /// Buttons that can be set up.
 pub const BUTTONS: usize = 64;
@@ -312,21 +316,42 @@ impl Files {
 
     /// What the settings window of a user sent last.
     pub fn load_user(&self, user: u32) -> Driver {
-        let text = fs::read(self.of_user(user)).ok();
-        let read = text.and_then(|t| serde_json::from_slice(&t).ok());
-        read.unwrap_or_default()
+        read(&self.of_user(user))
     }
 
     /// Keeps it, as [`Self::save`] does.
     pub fn save_user(&self, user: u32, settings: &Driver) -> io::Result<()> {
-        let path = self.of_user(user);
-        if let Some(folder) = path.parent() {
-            fs::create_dir_all(folder)?;
-        }
-        let new = path.with_extension("new");
-        fs::write(&new, serde_json::to_vec(settings)?)?;
-        fs::rename(&new, &path)
+        write(&self.of_user(user), settings)
     }
+
+    fn of_helper(&self, user: u32) -> PathBuf {
+        self.of_user(user).with_extension("helper.json")
+    }
+
+    /// Which keys the program in a user's session acts on, as it said last.
+    pub fn load_helper(&self, user: u32) -> Helper {
+        read(&self.of_helper(user))
+    }
+
+    /// Keeps it.
+    pub fn save_helper(&self, user: u32, helper: &Helper) -> io::Result<()> {
+        write(&self.of_helper(user), helper)
+    }
+}
+
+fn read<T: Default + DeserializeOwned>(path: &Path) -> T {
+    let text = fs::read(path).ok();
+    let read = text.and_then(|t| serde_json::from_slice(&t).ok());
+    read.unwrap_or_default()
+}
+
+fn write(path: &Path, value: &impl Serialize) -> io::Result<()> {
+    if let Some(folder) = path.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    let new = path.with_extension("new");
+    fs::write(&new, serde_json::to_vec(value)?)?;
+    fs::rename(&new, path)
 }
 
 #[cfg(test)]

@@ -1,33 +1,30 @@
-//! Shows a menu at the mouse pointer: `show [close after this many ms]`
+//! Opens a menu on the screen and says what was chosen, `-` if nothing:
+//! `show [items]`. For trying it out, and for the tests on a virtual screen.
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn main() {
-    use std::time::{Duration, Instant};
+    use rustmouse_radial::{Item, Menu, open};
 
-    let ms = std::env::args().nth(1).and_then(|a| a.parse().ok());
-    let menu = rustmouse_radial::Menu {
-        title: "Example".into(),
-        items: (1..=8)
-            .map(|i| rustmouse_radial::Item {
-                label: format!("Item {i}"),
-                icon: None,
-            })
-            .collect(),
+    let count = std::env::args().nth(1).and_then(|n| n.parse().ok());
+    let icon = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path
+        d="M4 4H20V20H4Z" fill="#8fbfec" stroke="#333" stroke-width="1.5"/></svg>"##;
+    let item = |i| Item {
+        label: format!("Item {i}"),
+        icon: Some(icon.to_vec()),
     };
-    let (tx, rx) = std::sync::mpsc::channel();
-    let start = Instant::now();
-    let control = rustmouse_radial::open(
-        || menu,
-        move |choice| {
-            let _ = tx.send(choice);
-        },
-    );
-    if let Some(ms) = ms {
-        std::thread::sleep(Duration::from_millis(ms));
-        control.close();
+    let menu = Menu {
+        title: "Example".into(),
+        items: (0..count.unwrap_or(8)).map(item).collect(),
+    };
+    let (tell, hear) = std::sync::mpsc::channel();
+    let _control = open(move || menu, move |choice| tell.send(choice).expect("wait"));
+    match hear.recv() {
+        Ok(Some(i)) => println!("{i}"),
+        _ => println!("-"),
     }
-    println!("{:?} after {:?}", rx.recv(), start.elapsed());
+    // It fades out.
+    std::thread::sleep(std::time::Duration::from_millis(200));
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 fn main() {}

@@ -14,6 +14,7 @@ workspace = true
 [dependencies]
 rustmouse-hid = { path = "../../crates/hid" }
 rustmouse-options = { path = "../../crates/options" }
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tracing = "0.1"
 

@@ -5,6 +5,7 @@
 //! - [`commands`]: the commands of applications, for the settings window.
 //! - [`device`]: HID reader threads with hot-plug.
 //! - [`icons`]: icons for the radial menus, from the applications.
+//! - [`input`]: what comes in from devices, menus and bridges.
 //! - [`magellan`]: the hidden window for Magellan apps.
 //! - [`profile`]: what the keys do in each application.
 //! - [`rpc`]: the RPC endpoint CATIA finds that window with.
@@ -24,6 +25,7 @@ pub mod commands;
 pub mod device;
 pub mod drawings;
 pub mod icons;
+pub mod input;
 #[cfg(windows)]
 pub mod magellan;
 pub mod profile;

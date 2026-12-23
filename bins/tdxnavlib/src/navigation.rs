@@ -5,15 +5,35 @@
 use std::sync::Arc;
 
 use rustmouse_navlib::Value;
-use rustmouse_nl_proto::property::Property;
+use rustmouse_nl_proto::property::{Access, Property, ValueType, property};
 use rustmouse_siapp::{Action, Image};
 
-use crate::ffi;
 use crate::instance::{self, Client, Instance, Setup};
+
+/// Properties the library knows beyond the SDK table (`navlib.h` of later
+/// SDKs; accepted by 0.9.26171.3006).
+const MORE: &[Property] = &[
+    Property {
+        name: "model.floorPlane",
+        ty: ValueType::Plane,
+        access: Access::Read,
+    },
+    Property {
+        name: "model.unitsToMeters",
+        ty: ValueType::Double,
+        access: Access::Read,
+    },
+];
+
+/// Looks up a property by its C name.
+pub fn find(name: &[u8]) -> Option<&'static Property> {
+    let name = std::str::from_utf8(name).ok()?;
+    property(name).or_else(|| MORE.iter().find(|p| p.name == name))
+}
 
 /// Looks up a property the library knows.
 pub fn find_property(name: &str) -> Option<&'static Property> {
-    ffi::find(name.as_bytes())
+    find(name.as_bytes())
 }
 
 /// A navigation instance. Dropping it ends it.

@@ -50,17 +50,33 @@ Differences on purpose:
 - A client that does not read gets only the newest movement later; from spacenavd it may miss the end of one.
 - With "dominant axis" the strongest direction counts at any time. If two axes of the device are the same axis for clients, they add up.
 
-Two requests of our own, with which the settings window tells the driver what it needs: the driver runs as a user of its own and cannot read anybody's files. spacenavd refuses them.
+Requests of our own, with which the settings window and `rustmouse-session` tell the driver what it needs: the driver runs as a user of its own and cannot read anybody's files. spacenavd refuses them.
 
 - `0x5200`, a text: this user's settings as JSON (`crates/options/src/driver.rs`): the speeds of all applications and of single ones, and whether the light stays off. It is answered once the text is complete. The driver keeps them in `/var/lib/rustmouse/user-<number>.json`.
 - `0x5201`: the answer is a text with the names of this user's programs that are connected, one in a line. The window offers them when an application is added.
+- `0x5202`, a text: the keys that `rustmouse-session` acts on, by application, as JSON (`Keys` in the same file). The driver does not give them to the application as well. It only takes this from a program of that name, and only for as long as that one runs.
+- `0x5203`: the key in the first value goes down (second value 1) or up (0) for the application that a key of the device would go to. For keys that `rustmouse-session` took and then does not use.
+- `0x5204`, a text: the client speaks for this program from now on. `rustmouse-session` does it for older programs (§5).
 
 Whose program a client is comes from the kernel (`SO_PEERCRED`), and its name from `/proc/<pid>/comm`, or `cmdline` if that one is cut off. So each user's settings are only for their own programs. The speed of the application is applied after everything in `spnavrc` and before the client's own sensitivity. The light follows the user whose program connected last.
 
 Missing:
 
-- the older X11 messages (PLAN §5.1, L3), and serial devices
-- pressing keys (`kbmap`): kept in the settings, but requests for it fail, as with a spacenavd without X11 (L5)
+- serial devices
+- pressing keys by spacenavd's own settings (`kbmap`): kept, but requests for it fail, as with a spacenavd without X11. Ours are in the settings window
 - the keys of devices whose reports are not known, above all the SpaceMouse Enterprise, which sends most of them in another report
 
-Tests: `bins/spnavd/tests/session.rs` runs the program with a pipe as the device; `tools/linux/session.py` tries the packages with the real libspnav, on Ubuntu with systemd and a virtual SpaceMouse Pro made with uhid, and in containers of Debian and Arch Linux (`.github/workflows/linux.yml`). On Ubuntu it also opens the settings window on a virtual screen and checks that its speed reaches a program that uses libspnav. Not yet tried with a real device or an application.
+Tests: `bins/spnavd/tests/session.rs` runs the program with a pipe as the device; `tools/linux/session.py` tries the packages with the real libspnav, on Ubuntu with systemd and a virtual SpaceMouse Pro made with uhid, and in containers of Debian and Arch Linux (`.github/workflows/linux.yml`). On Ubuntu it also opens the settings window on a virtual screen and checks that its speed reaches a program that uses libspnav, and tries `rustmouse-session` (§5). Not yet tried with a real device or an application.
+
+## 5. The program in the session
+
+`rustmouse-session` (`bins/session`) does what a system service must not: it sees which application is in front, types, and opens windows. It runs the server of Windows (`bins/rmservice/src/server.rs`) with its own `Platform`, and reads the devices itself. It is one process, started at sign-in by `/etc/xdg/autostart/rustmouse-session.desktop` unless `manual_start` is set, and by the settings window. `--quit` ends it.
+
+- **The application in front**: on X11 `_NET_ACTIVE_WINDOW`. On Wayland a script that KWin takes over D-Bus (`org.kde.kwin.Scripting`, KWin 5 and 6), else `wlr-foreign-toplevel-management`, else the active window of XWayland. GNOME on Wayland has none of these for its own windows.
+- **Typing**: XTEST on X11, else two devices made with `/dev/uinput`, a keyboard and a mouse. Letters go by the user's layout, asked of X11 or XWayland, other keys by their place on a US keyboard. A text only has the characters that the layout has.
+- **Radial menus** (`crates/radial/src/linux`): a layer of `wlr-layer-shell`, else a window of X11.
+- **The driver** is told which keys are taken (`0x5202`) and the speeds, also when a key changes them. The program is connected to it only for that, and while a web page or SolidCraft is, so that the light is on. When it ends, it gives the applications all keys again.
+- **Web pages**: the browser bridge ([nlproxy.md](nlproxy.md)), without `siappdll`: its connections go to the server over a channel (`bins/session/src/pages.rs`). The certificate goes into the databases of Firefox, Chromium and their relatives with `certutil`.
+- **Older programs**, over X11: a window with the class `magellan_win`, whose number is in the root window's property `CommandEvent`. A program registers its window with a `CommandEvent` message whose third value is 27695, and sets the sensitivity with 27696. Movements and buttons are messages of format 16 (FINDINGS §11.1). Each program is a client of the driver. After spacenavd's `src/proto_x11.c`.
+
+Tests: `bins/session/tests/pages.rs` has the Onshape-like page of the Windows test; `tools/linux/session.py` with `x11` (keys, a text, a menu, an older program with libspnav), `sway` (the virtual keyboard is read back) and `kwin` (the window in front, and a picture of a menu).

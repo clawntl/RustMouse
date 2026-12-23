@@ -68,7 +68,7 @@ use crate::rpc::Endpoint;
 use crate::server::{
     Link, MenuControl, Platform, Reply, STATUS_NO_REPLY, STATUS_SHORT, Server, ToApp,
 };
-use crate::settings::Settings;
+use crate::settings::SettingsFile;
 use crate::tray::{Chosen, Tray};
 use crate::{commands, icons, startup};
 
@@ -360,40 +360,6 @@ impl WinPlatform {
             })
             .map(|(&n, ..)| n)
             .collect()
-    }
-}
-
-/// Watches the settings file.
-struct SettingsFile {
-    path: Option<PathBuf>,
-    /// When it was last changed, and its size.
-    seen: Option<(SystemTime, u64)>,
-}
-
-impl SettingsFile {
-    fn new(path: Option<PathBuf>) -> Self {
-        Self { path, seen: None }
-    }
-
-    /// The settings, if the file is another one than last time. A file that
-    /// cannot be read changes nothing.
-    fn changed(&mut self) -> Option<Settings> {
-        let path = self.path.as_ref()?;
-        let info = std::fs::metadata(path).ok();
-        let now = info.and_then(|m| Some((m.modified().ok()?, m.len())));
-        if now == std::mem::replace(&mut self.seen, now) {
-            return None;
-        }
-        match Settings::load(path) {
-            Ok(s) => {
-                tracing::info!(path = %path.display(), "settings read");
-                Some(s)
-            }
-            Err(e) => {
-                tracing::error!(%e, path = %path.display(), "settings not read");
-                None
-            }
-        }
     }
 }
 
@@ -1253,7 +1219,7 @@ impl Service {
         if let Some(s) = settings.changed() {
             start_with_windows(&mut self.options, !s.manual_start);
             self.server.set_settings(s, p);
-        } else if settings.seen.is_none() {
+        } else if !settings.is_there() {
             // No file yet. One that cannot be read changes nothing.
             start_with_windows(&mut self.options, true);
         }
@@ -1364,27 +1330,5 @@ impl Service {
             }
         }
         Ok(())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_changed_settings_file_is_read_once() {
-        let name = format!("rustmouse-watch-{}.json", std::process::id());
-        let path = std::env::temp_dir().join(name);
-        let mut file = SettingsFile::new(Some(path.clone()));
-        assert!(file.changed().is_none(), "there is none yet");
-        let mut s = Settings::default();
-        s.speed.overall = 2.0;
-        s.save(&path).unwrap();
-        assert_eq!(file.changed(), Some(s));
-        assert!(file.changed().is_none());
-        std::fs::write(&path, "{").unwrap();
-        assert!(file.changed().is_none(), "the old ones stay");
-        std::fs::remove_file(&path).unwrap();
-        assert_eq!(file.changed(), Some(Settings::default()));
     }
 }

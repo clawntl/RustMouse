@@ -1,35 +1,54 @@
 //! What the window needs from Linux: the driver (`rustmouse-spnavd`), the
-//! device, and the names and icons of applications.
+//! program in the session (`rustmouse-session`), the device, and the names and
+//! icons of applications.
 //!
-//! Which programs run is asked of the driver: desktops with Wayland do not
-//! tell it, and only those that use the device matter.
+//! Desktops with Wayland do not tell which windows are open, so the programs to
+//! choose from are the running ones with an entry in the desktop's menu, and
+//! those that use the driver.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Child, Command};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
 use eframe::egui::{self, ColorImage};
+use rmservice::profile::{PROFILES, Profile};
 use rmservice::settings::{Light, Program, Settings};
 use rustmouse_hid::devices::Model;
 use rustmouse_hid::linux::{Device, Places, enumerate};
 use rustmouse_hid::{Decoder, button_to_vkey};
-pub use rustmouse_options::driver::app_name;
-use rustmouse_options::driver::{APPS, Driver};
+use rustmouse_options::driver::{self, Driver};
 use rustmouse_spnavd::client::Client;
 use rustmouse_spnavd::proto::event;
 
 use crate::news::{News, Teller, title};
 
-/// The driver does not press keys or open menus yet.
-pub const KEYS: bool = false;
+/// What device keys do can be set up here.
+pub const KEYS: bool = true;
 /// The packages are not in the releases yet, and the system's package manager
 /// installs them.
 pub const UPDATES: bool = false;
+/// The card for what follows.
+pub const DESKTOP: &str = "Desktop and browsers";
+/// The switch for starting when the user signs in, and why.
+pub const START: &str = "Start at sign-in";
+pub const START_HINT: &str = "Buttons, menus and web pages only work while RustMouse runs";
+/// What setting up web pages needs, and what to say if it fails.
+pub const WEB_HINT: &str = "Adds a certificate for this computer to those that your browsers trust";
+pub const WEB_FAILED: &str = "Web pages are not set up. This needs the program certutil, from the \
+                              package nss or libnss3-tools";
+/// What the browser needs besides that: a name, a hint and a page.
+pub const SCRIPT: Option<(&str, &str, &str)> = Some((
+    "Script for Onshape",
+    "Onshape ignores 3D mice on Linux without it. Needs an extension such as Violentmonkey",
+    "https://127.51.68.120:8181/rustmouse.user.js",
+));
+/// The options for a server that stays.
+pub const STAY: &[&str] = &[];
 /// What the look "System" follows.
 pub const FOLLOWS: &str = "System follows the setting of the desktop";
 /// What the light can be, for people.
@@ -37,64 +56,120 @@ pub const LIGHTS: [(Light, &str); 2] = [(Light::Applications, "Automatic"), (Lig
 /// What the first of them does.
 pub const LIGHT: &str = "Automatic switches it on while an application uses the device";
 /// How to choose another application.
-pub const CHOOSE: &str = "Choose a program that uses the device now. If yours is missing, start it \
-                          and open this list again.";
+pub const CHOOSE: &str = "Choose a running program. If yours is missing, start it and open this \
+                          list again.";
 /// If there is none.
-pub const NONE: &str = "No other program uses the device now";
+pub const NONE: &str = "No other programs run";
 
 /// How the window calls itself to the driver.
 const NAME: &str = "RustMouse Settings";
 
 /// The applications that RustMouse knows.
 pub fn known() -> Vec<&'static str> {
-    APPS.iter().map(|a| a.0).collect()
+    PROFILES.iter().map(|p| p.title).collect()
+}
+
+/// The name that a program has in the settings.
+pub fn app_name(program: &str) -> String {
+    match rmservice::profile::find(program, "") {
+        Some(p) => p.title.into(),
+        None => driver::app_name(program),
+    }
+}
+
+/// The program that does what keys do: next to this one, or where programs are.
+fn server() -> Option<PathBuf> {
+    const NAME: &str = "rustmouse-session";
+    let beside = std::env::current_exe().ok()?.with_file_name(NAME);
+    beside.is_file().then_some(beside)
+}
+
+/// Whether it is there, so that it can run.
+pub fn installed_server() -> bool {
+    server().is_some()
+}
+
+/// Starts it with these options. A second one ends at once.
+pub fn run_server(args: &[&str]) -> std::io::Result<Child> {
+    let server = server().ok_or(std::io::ErrorKind::NotFound)?;
+    Command::new(server).args(args).spawn()
+}
+
+/// Whether web pages can use the device: `ca.crt` is written last.
+pub fn web_is_set_up() -> bool {
+    let own = folders().into_iter().next();
+    own.is_some_and(|f| f.join("RustMouse/web/ca.crt").is_file())
 }
 
 /// Those of them that are installed: they have a menu entry, or a program in
-/// the usual folders.
+/// the usual folders. Onshape is once web pages are set up.
 pub fn installed() -> Vec<&'static str> {
-    let folders = folders();
+    let menu = Menu::read(&folders());
     let path = std::env::var_os("PATH").unwrap_or_default();
     let path: Vec<_> = std::env::split_paths(&path).collect();
-    let is = |programs: &[&str]| {
-        let there = |p: &&str| path.iter().any(|f| f.join(p).is_file());
-        entry(&folders, programs).is_some() || programs.iter().any(there)
+    let there = |p: &&str| path.iter().any(|f| f.join(p).is_file());
+    let is = |p: &&Profile| match p.title {
+        "Onshape" => web_is_set_up(),
+        _ => menu.entry(p.names).is_some() || p.names.iter().any(there),
     };
-    let all = APPS.iter().filter(|a| is(a.1));
-    all.map(|a| a.0).collect()
+    PROFILES.iter().filter(is).map(|p| p.title).collect()
 }
 
-/// The user's programs that use the driver now, by name.
+/// The programs that run and are in the desktop's menu, and those that use the
+/// driver, by name.
 pub fn programs() -> Vec<Program> {
-    let names = Client::open(NAME).and_then(|mut c| c.programs());
-    let names = names.unwrap_or_else(|e| {
-        eprintln!("rustmouse-settings: {e}");
-        Vec::new()
+    let menu = Menu::read(&folders());
+    let processes = fs::read_dir("/proc").into_iter().flatten().flatten();
+    // Those of others do not tell what they run.
+    let names = processes.filter_map(|p| {
+        fs::read_link(p.path().join("exe")).ok()?;
+        rustmouse_spnavd::linux::program(&p.path())
     });
-    let mut programs: Vec<_> = names.into_iter().map(|n| program(n.into())).collect();
+    let mut names: BTreeSet<String> = names.filter(|n| menu.entry(&[n]).is_some()).collect();
+    match Client::open(NAME).and_then(|mut c| c.programs()) {
+        Ok(theirs) => names.extend(theirs),
+        Err(e) => eprintln!("rustmouse-settings: {e}"),
+    }
+    let mut programs: Vec<_> = names.into_iter().map(|n| menu.program(n.into())).collect();
     programs.sort_by_key(|p| p.name.to_lowercase());
     programs
 }
 
 /// A program with the name that its menu entry has.
 pub fn program(path: PathBuf) -> Program {
-    let file = path.file_name().unwrap_or_default().to_string_lossy();
-    let entry = entry(&folders(), &[&file]);
-    let name = entry.map_or_else(|| title(&file), |e| e.name);
-    Program { name, path }
+    Menu::read(&folders()).program(path)
 }
 
-/// There is no dialog for files.
-pub fn browse(_: bool) -> Option<PathBuf> {
-    None
+/// Asks for a program, or for any file, with the dialog of KDE or GNOME. Waits
+/// until the user has chosen.
+pub fn browse(program: bool) -> Option<PathBuf> {
+    let start = if program { "/usr/bin/" } else { "." };
+    let kde = Command::new("kdialog")
+        .args(["--title", "RustMouse", "--getopenfilename", start])
+        .output();
+    let answer = kde.or_else(|_| {
+        let start = format!("--filename={start}");
+        let args = ["--file-selection", "--title=RustMouse", &start];
+        Command::new("zenity").args(args).output()
+    });
+    let answer = answer.inspect_err(|e| eprintln!("rustmouse-settings: no file dialog: {e}"));
+    let answer = String::from_utf8(answer.ok()?.stdout).ok()?;
+    let path = answer.trim_end_matches('\n');
+    (!path.is_empty()).then(|| path.into())
 }
 
 /// An application in the desktop's menu.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct Entry {
     name: String,
     icon: String,
+    /// The programs it may be for, in lower case: the one it runs, and the one
+    /// that it is named after.
+    programs: [String; 2],
 }
+
+/// The desktop's menu: the user's own entries first.
+struct Menu(Vec<Entry>);
 
 /// Where menu entries and icons are: the folders of the XDG rules.
 fn folders() -> Vec<PathBuf> {
@@ -106,46 +181,61 @@ fn folders() -> Vec<PathBuf> {
     all.map(PathBuf::from).collect()
 }
 
-/// The menu entry of the first of these programs that has one.
-fn entry(folders: &[PathBuf], programs: &[&str]) -> Option<Entry> {
-    let mut files: Vec<PathBuf> = folders
-        .iter()
-        .filter_map(|f| fs::read_dir(f.join("applications")).ok())
-        .flat_map(|entries| entries.flatten().map(|e| e.path()))
-        .filter(|f| f.extension().is_some_and(|e| e == "desktop"))
-        .collect();
-    // The same on each start; the folders keep their order.
-    files.sort_by_key(|f| {
-        let folder = folders.iter().position(|d| f.starts_with(d));
-        (folder, f.clone())
-    });
-    let texts: Vec<_> = files
-        .iter()
-        .filter_map(|f| Some((f.file_stem()?.to_str()?, fs::read_to_string(f).ok()?)))
-        .collect();
-    programs
-        .iter()
-        .find_map(|p| texts.iter().find_map(|(stem, text)| read(text, stem, p)))
+impl Menu {
+    fn read(folders: &[PathBuf]) -> Self {
+        let mut files: Vec<PathBuf> = folders
+            .iter()
+            .filter_map(|f| fs::read_dir(f.join("applications")).ok())
+            .flat_map(|entries| entries.flatten().map(|e| e.path()))
+            .filter(|f| f.extension().is_some_and(|e| e == "desktop"))
+            .collect();
+        // The same on each start; the folders keep their order.
+        files.sort_by_key(|f| {
+            let folder = folders.iter().position(|d| f.starts_with(d));
+            (folder, f.clone())
+        });
+        let entry = |f: &PathBuf| read(&fs::read_to_string(f).ok()?, f.file_stem()?.to_str()?);
+        Self(files.iter().filter_map(entry).collect())
+    }
+
+    /// The entry of the first of these programs that has one.
+    fn entry(&self, programs: &[&str]) -> Option<&Entry> {
+        programs.iter().find_map(|p| {
+            let p = p.to_lowercase();
+            self.0.iter().find(|e| e.programs.contains(&p))
+        })
+    }
+
+    /// A program with the name that its entry has.
+    fn program(&self, path: PathBuf) -> Program {
+        let file = path.file_name().unwrap_or_default().to_string_lossy();
+        let entry = self.entry(&[&file]);
+        let name = entry.map_or_else(|| title(&file), |e| e.name.clone());
+        Program { name, path }
+    }
 }
 
-/// Reads a menu entry, if it is that of `program`.
-fn read(text: &str, stem: &str, program: &str) -> Option<Entry> {
+/// Reads a menu entry.
+fn read(text: &str, stem: &str) -> Option<Entry> {
     // Other parts are actions such as "New window".
     let mut lines = text.lines().map(str::trim);
     lines.find(|l| *l == "[Desktop Entry]")?;
     let lines = lines.take_while(|l| !l.starts_with('['));
     let pairs = lines.filter_map(|l| l.split_once('='));
     let values: BTreeMap<&str, &str> = pairs.map(|(k, v)| (k.trim(), v.trim())).collect();
+    if values.get("NoDisplay") == Some(&"true") {
+        return None;
+    }
     let mut words = values.get("Exec")?.split_whitespace();
     // `env NAME=value program`
     let word = words.find(|w| *w != "env" && !w.contains('='))?;
     let runs = word.trim_matches('"').rsplit('/').next()?;
     // `org.freecad.FreeCAD`, whose command may be another one.
     let stem = stem.rsplit('.').next()?;
-    let is = |name: &str| name.eq_ignore_ascii_case(program);
-    (is(runs) || is(stem)).then(|| Entry {
-        name: values.get("Name").map_or(program, |n| n).to_owned(),
+    Some(Entry {
+        name: values.get("Name").map_or(stem, |n| n).to_owned(),
         icon: values.get("Icon").copied().unwrap_or_default().to_owned(),
+        programs: [runs.to_lowercase(), stem.to_lowercase()],
     })
 }
 
@@ -173,12 +263,13 @@ fn icon_file(folders: &[PathBuf], icon: &str) -> Option<PathBuf> {
 pub fn app_icon(name: &str, path: Option<&Path>, size: u32) -> Option<ColorImage> {
     let folders = folders();
     let file = path.and_then(|p| p.file_name()?.to_str());
-    let known = APPS.iter().find(|a| a.0 == name);
+    let known = PROFILES.iter().find(|p| p.title == name);
     let programs: Vec<&str> = match known {
-        Some(app) => app.1.to_vec(),
+        Some(app) => app.names.to_vec(),
         None => file.into_iter().chain([name]).collect(),
     };
-    let entry = entry(&folders, &programs)?;
+    let menu = Menu::read(&folders);
+    let entry = menu.entry(&programs)?;
     let file = fs::read(icon_file(&folders, &entry.icon)?).ok()?;
     let mut pixels = rustmouse_radial::draw_icon(&file, size, false)?;
     for p in pixels.as_chunks_mut::<4>().0 {
@@ -375,7 +466,7 @@ mod tests {
             "[Desktop Entry]\nName = A Tool\nExec=env A=b \"/opt/tool/bin/tool-bin\" %u\nIcon=/opt/t.png\n",
         );
         put("all/icons/hicolor/64x64/apps/org.freecad.FreeCAD.png", "");
-        let of = |names: &[&str]| entry(&folders, names);
+        let of = |names: &[&str]| Menu::read(&folders).entry(names).cloned();
         let freecad = of(&["nothing", "freecad"]).unwrap();
         assert_eq!(freecad.name, "FreeCAD");
         let file = icon_file(&folders, &freecad.icon).unwrap();
@@ -389,6 +480,10 @@ mod tests {
         put(
             "own/applications/x.desktop",
             "[Desktop Entry]\nName=Mine\nExec=freecad\n",
+        );
+        put(
+            "own/applications/a.desktop",
+            "[Desktop Entry]\nName=Hidden\nExec=freecad\nNoDisplay=true\n",
         );
         assert_eq!(of(&["freecad"]).unwrap().name, "Mine");
         fs::remove_dir_all(&folder).unwrap();

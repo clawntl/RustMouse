@@ -12,10 +12,15 @@ jobs:
   check:
     runs-on: ubuntu-latest
     env:
-      PACKAGES: -p rustmouse-options -p rustmouse-hid -p rustmouse-spnavd -p rustmouse-ui
+      PACKAGES: >-
+        -p rustmouse-options -p rustmouse-hid -p rustmouse-spnavd -p rustmouse-ui
+        -p rustmouse-radial -p rustmouse-siapp -p rustmouse-tdxnavlib -p rustmouse-nlserver
+        -p rmservice -p rustmouse-session
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal -c clippy
+      # certutil, for the certificate of web pages.
+      - run: sudo apt-get update && sudo apt-get install -y libnss3-tools
       - run: cargo clippy --locked $PACKAGES --all-targets -- -D warnings
       - run: cargo test --locked $PACKAGES
   build:
@@ -27,10 +32,10 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal -t $TARGET
       - run: cargo build --release --locked --target $TARGET -p rustmouse-spnavd
-      - run: cargo build --release --locked -p rustmouse-ui
+      - run: cargo build --release --locked -p rustmouse-ui -p rustmouse-session
       - run: sudo apt-get update && sudo apt-get install -y libarchive-tools zstd
-      - run: LICENSES_TARGET=x86_64-unknown-linux-gnu python3 tools/licenses.py licenses.txt Cargo.toml rustmouse-spnavd,rustmouse-ui
-      - run: tools/linux/package.sh target/$TARGET/release/rustmouse-spnavd target/release/rustmouse-settings licenses.txt dist
+      - run: LICENSES_TARGET=x86_64-unknown-linux-gnu python3 tools/licenses.py licenses.txt Cargo.toml rustmouse-spnavd,rustmouse-session,rustmouse-ui
+      - run: tools/linux/package.sh target/$TARGET/release/rustmouse-spnavd target/release/rustmouse-session target/release/rustmouse-settings licenses.txt dist
       - uses: actions/upload-artifact@v4
         with:
           name: linux-packages
@@ -49,7 +54,8 @@ jobs:
       - name: Get the kernel's uhid, libspnav, and spacenavd to be replaced
         run: |
           sudo apt-get update
-          sudo apt-get install -y libspnav0 spacenavd xvfb libgl1-mesa-dri
+          sudo apt-get install -y libspnav0 spacenavd xvfb libgl1-mesa-dri \
+            imagemagick libxtst6 sway grim
           sudo modprobe uhid || {
             sudo apt-get install -y "linux-modules-extra-$(uname -r)"
             sudo modprobe uhid
@@ -63,6 +69,10 @@ jobs:
         run: sudo python3 tools/linux/session.py systemd
       - name: Use its window
         run: sudo xvfb-run -a -s "-screen 0 1280x1024x24" python3 tools/linux/session.py window pictures
+      - name: Keys, menus and older programs on X11
+        run: sudo xvfb-run -a -s "-screen 0 1280x1024x24" python3 tools/linux/session.py x11 pictures
+      - name: Keys and menus on Wayland
+        run: sudo python3 tools/linux/session.py sway pictures
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -76,6 +86,8 @@ jobs:
           sudo apt-get remove -y rustmouse
           for f in /usr/lib/rustmouse /var/lib/rustmouse /var/lib/private/rustmouse \
             /usr/lib/udev/rules.d/60-rustmouse.rules /run/spnav.sock /usr/bin/rustmouse-settings \
+            /usr/bin/rustmouse-session /etc/xdg/autostart/rustmouse-session.desktop \
+            /usr/lib/modules-load.d/rustmouse.conf \
             /usr/share/applications/rustmouse-settings.desktop \
             /usr/lib/systemd/system/sockets.target.wants/rustmouse-spnavd.socket; do
             if sudo test -e "$f" -o -L "$f"; then echo "$f is still there"; exit 1; fi
@@ -112,3 +124,26 @@ jobs:
           test -s /tmp/window.png
       - run: ${{ matrix.remove }}
       - run: test ! -e /usr/lib/rustmouse
+  kwin:
+    # KDE's window manager, as CachyOS has it.
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: archlinux:latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-packages
+          path: dist
+      - run: |
+          pacman -Syu --noconfirm python python-dbus kwin mesa ttf-dejavu
+          pacman -U --noconfirm dist/rustmouse-*.pkg.tar.zst
+          useradd -m tester
+          install -d -o tester /tmp/pictures
+      - run: runuser -u tester -- env -u DBUS_SESSION_BUS_ADDRESS python3 tools/linux/session.py kwin /tmp/pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-kwin
+          path: /tmp/pictures/*

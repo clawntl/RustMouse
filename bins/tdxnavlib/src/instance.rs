@@ -8,17 +8,16 @@
 //! threads while it is inside another one's callback.
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
+#[cfg(windows)]
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, RwLock, TryLockError};
 use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 
-use rustmouse_capi::wide;
 use rustmouse_navlib::{App, Engine, Settings, Value};
 use rustmouse_nl_proto::property::Property;
 use rustmouse_siapp::{Action, Image};
-use windows_sys::Win32::UI::WindowsAndMessaging::RegisterWindowMessageW;
 
 use crate::config;
 use crate::siapp::{self, Connection, Event};
@@ -59,8 +58,10 @@ pub struct Setup {
     /// Callbacks may come from a thread of the library's own.
     pub multithreaded: bool,
     /// Matrices have the translation in the last column.
+    #[cfg_attr(not(windows), expect(dead_code))]
     pub row_major: bool,
     /// Frames may interrupt a wait for sent messages.
+    #[cfg_attr(not(windows), expect(dead_code))]
     pub nonqueued: bool,
 }
 
@@ -76,7 +77,9 @@ pub struct Instance {
     pub id: u32,
     name: String,
     client: Box<dyn Client>,
+    #[cfg(windows)]
     row_major: bool,
+    #[cfg(windows)]
     pub nonqueued: bool,
     /// Whether the timer should run.
     pub ticking: AtomicBool,
@@ -108,10 +111,13 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// The message all servers announce themselves with.
+#[cfg(windows)]
 fn announcement() -> u32 {
+    use windows_sys::Win32::UI::WindowsAndMessaging::RegisterWindowMessageW;
+
     static ID: LazyLock<u32> = LazyLock::new(|| {
         // SAFETY: a NUL-terminated name.
-        unsafe { RegisterWindowMessageW(wide("SpaceWareMessage00").as_ptr()) }
+        unsafe { RegisterWindowMessageW(rustmouse_capi::wide("SpaceWareMessage00").as_ptr()) }
     });
     *ID
 }
@@ -126,7 +132,9 @@ impl Instance {
             id,
             name: setup.name,
             client: setup.client,
+            #[cfg(windows)]
             row_major: setup.row_major,
+            #[cfg(windows)]
             nonqueued: setup.nonqueued,
             ticking: AtomicBool::new(false),
             tick_pending: AtomicBool::new(false),
@@ -181,10 +189,10 @@ impl Instance {
             if device.is_some() {
                 return;
             }
-            let Some(hwnd) = lock(&self.window).as_ref().map(Window::hwnd) else {
+            let Some(target) = lock(&self.window).as_ref().map(Window::target) else {
                 return;
             };
-            *device = siapp::open(&self.name, hwnd);
+            *device = siapp::open(&self.name, target);
             let Some(d) = &*device else { return };
             if self.focused.load(Ordering::Relaxed) {
                 d.grab(true);
@@ -205,6 +213,7 @@ impl Instance {
     ///
     /// # Safety
     /// `tree` must be an `SiActionNodeEx` tree.
+    #[cfg(windows)]
     pub unsafe fn publish_actions(&self, tree: *const c_void) {
         if let Some(d) = &*lock(&self.device) {
             // SAFETY: the caller's promise.
@@ -216,6 +225,7 @@ impl Instance {
     ///
     /// # Safety
     /// `images` must point to `count` `SiImage` structs.
+    #[cfg(windows)]
     pub unsafe fn publish_images(&self, images: *const c_void, count: u32) {
         if let Some(d) = &*lock(&self.device) {
             // SAFETY: the caller's promise.
@@ -238,6 +248,7 @@ impl Instance {
     }
 
     /// How the app wants matrices.
+    #[cfg(windows)]
     pub fn row_major(&self) -> bool {
         self.row_major
     }
@@ -249,6 +260,7 @@ impl Instance {
     }
 
     /// Any other message arrived at the window.
+    #[cfg(windows)]
     pub fn message(&self, message: u32, wparam: usize, lparam: isize) {
         // Everything of interest is a registered message.
         if message < 0xC000 {
@@ -261,15 +273,22 @@ impl Instance {
         let event = lock(&self.device)
             .as_ref()
             .and_then(|d| d.event(message, wparam, lparam));
+        if let Some(event) = event {
+            self.event(event);
+        }
+    }
+
+    /// The device sent something.
+    pub fn event(&self, event: Event) {
         match event {
-            Some(Event::Reconnected) => {
+            Event::Reconnected => {
                 if self.focused.load(Ordering::Relaxed) {
                     if let Some(d) = &*lock(&self.device) {
                         d.grab(true);
                     }
                 }
             }
-            Some(Event::Settings) => {
+            Event::Settings => {
                 let settings = lock(&self.device)
                     .as_ref()
                     .map(|d| siapp::settings(d, Settings::default()));
@@ -278,10 +297,9 @@ impl Instance {
                 }
             }
             // A zero event is motion at rest; classic buttons are not used.
-            Some(Event::Zero(period)) => self.submit(Work::Device(Event::Motion([0; 6], period))),
-            Some(Event::Buttons { .. } | Event::DeviceChange) => {}
-            Some(e) => self.submit(Work::Device(e)),
-            None => {}
+            Event::Zero(period) => self.submit(Work::Device(Event::Motion([0; 6], period))),
+            Event::Buttons { .. } | Event::DeviceChange => {}
+            e => self.submit(Work::Device(e)),
         }
     }
 
@@ -321,6 +339,7 @@ impl Instance {
     }
 
     /// `NlReadValue`: what the library last knew, or what the app says.
+    #[cfg(windows)]
     pub fn value(&self, property: &'static Property) -> Option<Value> {
         if property.name == "device.present" {
             return Some(Value::Bool(lock(&self.device).is_some()));

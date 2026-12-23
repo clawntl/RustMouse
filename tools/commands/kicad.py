@@ -1,4 +1,5 @@
-"""Makes bins/rmservice/src/commands/kicad.tsv from KiCad's source files:
+"""Makes bins/rmservice/src/commands/kicad.tsv, and kicad-linux.tsv with the
+actions that have a shortcut, from KiCad's source files:
 
     python tools/commands/kicad.py <folder with the four files below> <images.tar.gz>
 
@@ -29,8 +30,35 @@ def text(block, method):
     return joined and re.sub(r"\.\.\.$|\u2026$", "", joined.replace("&&", "&")).strip()
 
 
+def hotkey(block):
+    """The default shortcut as RustMouse writes it, or ""."""
+    block = re.sub(r"#if defined\( __WXMAC__ \)(.*?)#else(.*?)#endif", r"\2", block, flags=re.S)
+    block = re.sub(r"#if defined\( __WXMAC__ \)(.*?)#endif", "", block, flags=re.S)
+    m = re.search(r"\.DefaultHotkey\(\s*(.+?)\s*\)\n", block)
+    if not m:
+        return ""
+    parts = re.split(r" \+ ", re.sub(r"static_cast<int>\( (\w+) \)", r"\1", m[1]))
+    held = [{"MD_CTRL": "Ctrl", "MD_ALT": "Alt", "MD_SHIFT": "Shift"}[p] for p in parts[:-1]]
+    key = parts[-1].strip("'") if parts[-1] != "' '" else "Space"
+    named = {"WXK_BACK": "Backspace", "WXK_RETURN": "Enter", ",": "Comma", "\\\\": "\\"}
+    # On a US keyboard.
+    shifted = {"~": "`", "{": "[", "}": "]", "<": "Comma", ">": ".", "?": "/", "+": "="}
+    if key in shifted:
+        held.append("Shift")
+        key = shifted[key]
+    if key in named:
+        key = named[key]
+    elif key.startswith("WXK_"):
+        name = key[4:]
+        key = {"PAGEUP": "PageUp", "PAGEDOWN": "PageDown"}.get(name, name.capitalize())
+    elif not re.fullmatch(r"[A-Z0-9]|Space|Comma|[-=./;`\[\]]", key):
+        return ""
+    return "+".join(dict.fromkeys(held + [key]))
+
+
 def main():
     rows = {}
+    typed = {}
     with tarfile.open(sys.argv[2]) as archive:
         icons = {name.split("/")[-1] for name in archive.getnames()}
     for file in FILES:
@@ -43,11 +71,20 @@ def main():
             if label and bank is not None:
                 known = icon and icon[1] + "_64.png" in icons
                 rows[name[1]] = (bank, name[1], label, "app:" + icon[1] if known else "")
+                if keys := hotkey(block):
+                    typed[name[1]] = rows[name[1]] + (keys,)
     out = Path(__file__).parents[2] / "bins/rmservice/src/commands/kicad.tsv"
     head = "# KiCad 10.0's actions, made by tools/commands/kicad.py from its source (GPL-3.0-or-later).\n"
     lines = sorted("\t".join(row) for row in rows.values())
     out.write_text(head + "\n".join(lines) + "\n", encoding="utf-8", newline="\n")
-    print(len(rows))
+    out = out.with_name("kicad-linux.tsv")
+    head = (
+        "# KiCad 10.0's actions with a default shortcut, made by tools/commands/kicad.py from its"
+        " source (GPL-3.0-or-later). The user can change them there.\n"
+    )
+    lines = sorted("\t".join(row) for row in typed.values())
+    out.write_text(head + "\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    print(len(rows), len(typed))
 
 
 main()

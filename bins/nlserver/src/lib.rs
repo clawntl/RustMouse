@@ -7,12 +7,11 @@
 //! of our TDxNavLib, whose app is the page ([`page`]). RustMouse's server runs
 //! the bridge on a thread of its own ([`host`]).
 
-#![cfg(windows)]
-
 pub mod cert;
 mod convert;
 pub mod host;
 mod page;
 pub mod server;
 mod session;
+#[cfg_attr(not(windows), path = "trust/linux.rs")]
 pub mod trust;

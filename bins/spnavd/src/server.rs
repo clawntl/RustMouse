@@ -6,10 +6,11 @@
 
 use std::collections::BTreeMap;
 
-use rustmouse_hid::Axes;
 use rustmouse_hid::descriptor::Layout;
-use rustmouse_hid::devices::{VID_3DCONNEXION, VID_LOGITECH};
-use rustmouse_options::driver::{Driver, app_name};
+use rustmouse_hid::devices::{VID_3DCONNEXION, VID_LOGITECH, lookup};
+use rustmouse_hid::{Axes, VirtualKey, button_to_vkey};
+use rustmouse_options::driver::{Driver, Keys, app_name};
+use serde::{Deserialize, Serialize};
 
 use crate::config::{Action, BUTTONS, Config, Files};
 use crate::proto::{self, CHANGE_PROTO, Message, TAG, Text, event, mask, request};
@@ -31,8 +32,21 @@ pub struct Send {
 pub struct Who {
     /// The number of the user.
     pub user: u32,
+    /// The number of its process.
+    pub process: u32,
     /// The program's name; "" if it is not known.
     pub program: String,
+}
+
+/// RustMouse's program in the session of a user (`rustmouse-session`), which
+/// acts on some keys itself.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Helper {
+    /// The number of its process.
+    pub process: u32,
+    /// What it acts on.
+    pub keys: Keys,
 }
 
 /// A device that came.
@@ -96,6 +110,7 @@ struct Down {
     held: Option<u64>,
     /// The number that clients got, if they did.
     sent: Option<i32>,
+    key: Option<VirtualKey>,
 }
 
 impl Connected {
@@ -123,6 +138,11 @@ impl Connected {
             return PRO.iter().position(|b| *b == bit);
         }
         Some(bit as usize).filter(|b| *b < BUTTONS)
+    }
+
+    /// The key that a button bit is, if that is known.
+    fn key(&self, bit: u32) -> Option<VirtualKey> {
+        button_to_vkey(lookup(self.info.vid, self.info.pid)?, bit)
     }
 
     fn buttons(&self) -> i32 {
@@ -162,6 +182,10 @@ pub struct Server {
     config: Config,
     /// What users set in the settings window, once they had a client.
     users: BTreeMap<u32, Driver>,
+    /// The helpers of users, and whether they run.
+    helpers: BTreeMap<u32, (Helper, bool)>,
+    /// Says whether a process of a user is a helper.
+    is_helper: fn(u32, u32) -> bool,
     /// The user of the newest client wants no light.
     dark: bool,
     clients: Vec<Client>,
@@ -190,6 +214,8 @@ impl Server {
             config: files.load(),
             files,
             users: BTreeMap::new(),
+            helpers: BTreeMap::new(),
+            is_helper: |_, _| false,
             dark: false,
             clients: Vec::new(),
             devices: Vec::new(),
@@ -198,6 +224,20 @@ impl Server {
             no_translation: false,
             dominant: false,
             out: Vec::new(),
+        }
+    }
+
+    /// With a way to find out whether a process (the first number) of a user
+    /// (the second) is RustMouse's program in the session.
+    pub fn with_helpers(mut self, is_helper: fn(u32, u32) -> bool) -> Self {
+        self.is_helper = is_helper;
+        self
+    }
+
+    /// Looks which helpers run. To be called every few seconds.
+    pub fn look(&mut self) {
+        for (user, (helper, runs)) in &mut self.helpers {
+            *runs = (self.is_helper)(helper.process, *user);
         }
     }
 
@@ -222,6 +262,9 @@ impl Server {
         let files = &self.files;
         let load = || files.load_user(who.user);
         self.dark = self.users.entry(who.user).or_insert_with(load).dark;
+        let load = || (files.load_helper(who.user), false);
+        self.helpers.entry(who.user).or_insert_with(load);
+        self.look();
         self.clients.push(Client {
             id,
             app: app_name(&who.program),
@@ -397,6 +440,27 @@ impl Server {
                 let names = names.join("\n");
                 return self.answer_text(to, m[0], &names);
             }
+            request::KEYS => {
+                let Some(text) = client.text.add(&m) else {
+                    return;
+                };
+                let (user, process) = (client.who.user, client.who.process);
+                m = [m[0], 0, 0, 0, 0, 0, 0, 0];
+                self.set_helper(user, process, &text)
+            }
+            request::PRESS => {
+                let user = client.who.user;
+                self.press_key(user, m[1], m[2] != 0).is_some()
+            }
+            request::PROGRAM => {
+                let Some(name) = client.text.add(&m) else {
+                    return;
+                };
+                client.app = app_name(&name);
+                client.who.program = name;
+                m = [m[0], 0, 0, 0, 0, 0, 0, 0];
+                true
+            }
             0x3000..=0x3FFD => self.setting(kind & !1, kind & 1 == 1, &mut m).is_some(),
             _ => false,
         };
@@ -416,6 +480,49 @@ impl Server {
         self.dark = settings.dark;
         self.users.insert(user, settings);
         saved.is_ok()
+    }
+
+    /// A program acts on these keys itself from now on. `false` if it is not a
+    /// helper.
+    fn set_helper(&mut self, user: u32, process: u32, text: &str) -> bool {
+        let Ok(keys) = serde_json::from_str::<Keys>(text) else {
+            return false;
+        };
+        if !(self.is_helper)(process, user) {
+            return false;
+        }
+        let helper = Helper { process, keys };
+        // The next server, after this one was idle, has to know it.
+        if let Err(e) = self.files.save_helper(user, &helper) {
+            tracing::warn!(user, %e, "keys are not saved");
+        }
+        self.helpers.insert(user, (helper, true));
+        true
+    }
+
+    /// Whether a helper acts on this key instead of a client.
+    fn is_taken(&self, client: &Client, key: Option<VirtualKey>) -> bool {
+        let helper = self.helpers.get(&client.who.user).filter(|h| h.1);
+        let both = helper.zip(key);
+        both.is_some_and(|(h, k)| h.0.keys.has(&client.app, k.value()))
+    }
+
+    /// A helper leaves a key to the clients of its user after all. `None` if
+    /// no device has it.
+    fn press_key(&mut self, user: u32, key: i32, down: bool) -> Option<()> {
+        let key = VirtualKey::from_u32(key.try_into().ok()?)?;
+        let button = |d: &Connected| {
+            let bit = (0..32).find(|b| d.key(*b) == Some(key))?;
+            d.button(bit)
+        };
+        let button = self.devices.iter().rev().find_map(button)?;
+        let bytes = proto::bytes(&press(self.config.button_map[button], down));
+        let mine = |c: &&Client| c.who.user == user && c.mask & mask::BUTTON != 0;
+        for c in self.clients.iter().filter(mine) {
+            let (to, bytes) = (c.id, bytes.clone());
+            self.out.push(Send { to, bytes });
+        }
+        Some(())
     }
 
     /// Sets a setting from the request, or puts it into it (`get`). `None` if
@@ -530,8 +637,8 @@ impl Server {
             device.motion = [0; 6];
             self.moved(&mut device, now);
         }
-        for number in device.down.iter().filter_map(|d| d.sent) {
-            self.press(number, false);
+        for (number, key) in device.down.iter().filter_map(|d| Some((d.sent?, d.key))) {
+            self.press(number, key, false);
         }
         self.broadcast(mask::DEVICE, device.message(true));
     }
@@ -545,10 +652,17 @@ impl Server {
         self.broadcast(mask::MOTION, m);
     }
 
-    fn press(&mut self, number: i32, down: bool) {
-        let kind = if down { event::PRESS } else { event::RELEASE };
-        let m = [kind, number, down.into(), 0, 0, 0, 0, 0];
-        self.broadcast(mask::BUTTON, m);
+    /// Sends a button to the clients, but not to those for which a helper acts
+    /// on it.
+    fn press(&mut self, number: i32, key: Option<VirtualKey>, down: bool) {
+        let bytes = proto::bytes(&press(number, down));
+        let wants = |c: &&Client| c.mask & mask::BUTTON != 0 && !self.is_taken(c, key);
+        let to: Vec<_> = self.clients.iter().filter(wants).map(|c| c.id).collect();
+        let send = |to| Send {
+            to,
+            bytes: bytes.clone(),
+        };
+        self.out.extend(to.into_iter().map(send));
     }
 
     /// Takes a device out, to work with it and the rest at the same time. It
@@ -644,10 +758,16 @@ impl Server {
                 let held = hold.then_some(now + s.config.hold_time.unsigned_abs() as u64);
                 let number = s.config.button_map[button];
                 let sent = (!hold && !action).then_some(number);
+                let key = d.key(bit);
                 if let Some(number) = sent {
-                    s.press(number, true);
+                    s.press(number, key, true);
                 }
-                d.down.push(Down { button, held, sent });
+                d.down.push(Down {
+                    button,
+                    held,
+                    sent,
+                    key,
+                });
                 return;
             }
             let Some(at) = d.down.iter().position(|x| x.button == button) else {
@@ -656,9 +776,9 @@ impl Server {
             let down = d.down.remove(at);
             if let Some(number) = down.sent {
                 // Also if it was given another number in between.
-                s.press(number, false);
+                s.press(number, down.key, false);
             } else if down.held.is_some() {
-                s.click(button, false);
+                s.click(button, down.key, false);
             } else if !hold {
                 s.act(s.config.actions[button]);
             }
@@ -666,15 +786,15 @@ impl Server {
     }
 
     /// A button that can be held, once it is known whether it was.
-    fn click(&mut self, button: usize, held: bool) {
+    fn click(&mut self, button: usize, key: Option<VirtualKey>, held: bool) {
         let c = &self.config;
         if c.actions[button] != Action::None {
             return self.act(c.actions[button]);
         }
         let map = if held { &c.hold_map } else { &c.button_map };
         let number = map[button];
-        self.press(number, true);
-        self.press(number, false);
+        self.press(number, key, true);
+        self.press(number, key, false);
     }
 
     fn act(&mut self, action: Action) {
@@ -727,18 +847,23 @@ impl Server {
             for down in &mut d.down {
                 if down.held.is_some_and(|at| at <= now) {
                     down.held = None;
-                    clicks.push(down.button);
+                    clicks.push((down.button, down.key));
                 }
             }
         }
-        for button in clicks {
-            self.click(button, true);
+        for (button, key) in clicks {
+            self.click(button, key, true);
         }
         let due: Vec<_> = self.repeats().filter(|(_, at)| *at <= now).collect();
         for (id, _) in due {
             self.with(id, |s, d| s.moved(d, now));
         }
     }
+}
+
+fn press(number: i32, down: bool) -> Message {
+    let kind = if down { event::PRESS } else { event::RELEASE };
+    [kind, number, down.into(), 0, 0, 0, 0, 0]
 }
 
 /// Whether this is an answer to a request, and not an event.
@@ -1057,7 +1182,14 @@ mod tests {
     /// A client of version 1 that belongs to a user's program.
     fn join(s: &mut Server, id: ClientId, user: u32, program: &str) {
         let program = program.into();
-        s.connect(id, Who { user, program });
+        s.connect(
+            id,
+            Who {
+                user,
+                program,
+                ..Who::default()
+            },
+        );
         s.receive(id, &NEW.to_ne_bytes());
     }
 
@@ -1105,6 +1237,65 @@ mod tests {
         let got: Vec<_> = sent(&mut s).iter().map(|m| m[1]).collect();
         assert_eq!(got, [-200, 100]);
         std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn keys_of_a_helper() {
+        let files = files("helper");
+        let new =
+            || Server::new(files.clone()).with_helpers(|process, user| process == 7 && user == 1);
+        let mut s = new();
+        s.add(pro(None), 0);
+        join(&mut s, 1, 1, "blender");
+        join(&mut s, 2, 1, "other");
+        join(&mut s, 3, 2, "blender");
+        s.take();
+        let ask = |s: &mut Server, id, process, kind, text: &str| {
+            let at = s.clients.iter().position(|c| c.id == id).unwrap();
+            s.clients[at].who.process = process;
+            for m in proto::text(TAG | kind, text) {
+                s.receive(id, &proto::bytes(&m));
+            }
+            s.take()
+                .into_iter()
+                .map(|m| proto::message(m.bytes[..].try_into().unwrap())[7])
+                .next()
+        };
+        // Key 1 is 13, Fit 2.
+        let keys = r#"{"apps": {"Blender": [13]}, "others": [13, 2]}"#;
+        assert_eq!(ask(&mut s, 2, 8, request::KEYS, keys), Some(-1));
+        assert!(s.helpers.values().all(|h| !h.1));
+        assert_eq!(ask(&mut s, 2, 7, request::KEYS, keys), Some(0));
+        assert!(s.helpers.values().any(|h| h.1));
+        let click = |s: &mut Server, bit| -> Vec<ClientId> {
+            s.button(0, bit, true, 0);
+            s.button(0, bit, false, 0);
+            s.take().iter().map(|m| m.to).collect()
+        };
+        assert_eq!(click(&mut s, 12), [3, 3]);
+        assert_eq!(click(&mut s, 1), [1, 3, 1, 3]);
+        // Another name, for a program that this one speaks for.
+        assert_eq!(ask(&mut s, 2, 7, request::PROGRAM, "blender"), Some(0));
+        assert_eq!(click(&mut s, 1), [1, 2, 3, 1, 2, 3]);
+        // The helper has no use for it.
+        s.receive(
+            2,
+            &proto::bytes(&[TAG | request::PRESS, 13, 1, 0, 0, 0, 0, 0]),
+        );
+        let got: Vec<_> = s.take().iter().map(|m| (m.to, m.bytes[4])).collect();
+        assert_eq!(got[..2], [(1, 0), (2, 0)]);
+        assert_eq!(got.len(), 3);
+        // The next server knows it as well.
+        let mut s = new();
+        s.add(pro(None), 0);
+        join(&mut s, 1, 1, "blender");
+        s.take();
+        assert!(click(&mut s, 12).is_empty());
+        // Until the helper ends.
+        s.is_helper = |_, _| false;
+        s.look();
+        assert_eq!(click(&mut s, 12), [1, 1]);
+        std::fs::remove_file(files.own.with_file_name("user-1.helper.json")).unwrap();
     }
 
     #[test]

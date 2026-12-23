@@ -16,6 +16,8 @@ use crate::config::Files;
 use crate::proto::event::MOTION;
 use crate::server::{ClientId, Device, Server, Who, is_answer};
 
+/// The program in the session of a user.
+pub const HELPER: &str = "rustmouse-session";
 /// How often to look for new devices, in milliseconds.
 const SCAN: u64 = 2000;
 /// So many messages wait for a client that does not read, before it is
@@ -87,13 +89,14 @@ fn who(stream: &UnixStream) -> Who {
     let folder = format!("/proc/{}", peer.pid.as_raw_nonzero());
     Who {
         user: peer.uid.as_raw(),
+        process: peer.pid.as_raw_nonzero().get() as u32,
         program: program(Path::new(&folder)).unwrap_or_default(),
     }
 }
 
 /// The name of a program by its folder in `/proc`. Its file (`exe`) is only for
 /// the user itself to know.
-fn program(folder: &Path) -> Option<String> {
+pub fn program(folder: &Path) -> Option<String> {
     /// The kernel keeps no more of a name.
     const KEPT: usize = 15;
     let read = |name| std::fs::read(folder.join(name)).ok();
@@ -108,6 +111,15 @@ fn program(folder: &Path) -> Option<String> {
     let first = String::from_utf8_lossy(first);
     let long = first.rsplit('/').next().filter(|f| f.starts_with(&name));
     Some(long.map_or(name.clone(), Into::into))
+}
+
+/// Whether a process is the program in the session of its user.
+fn is_helper(process: u32, user: u32) -> bool {
+    use std::os::unix::fs::MetadataExt;
+
+    let folder = PathBuf::from(format!("/proc/{process}"));
+    let own = std::fs::metadata(&folder).is_ok_and(|m| m.uid() == user);
+    own && program(&folder).is_some_and(|p| p == HELPER)
 }
 
 struct Open {
@@ -160,7 +172,7 @@ pub fn run(listener: UnixListener, options: Options) -> io::Result<()> {
     }
     let start = Instant::now();
     let now = || start.elapsed().as_millis() as u64;
-    let mut server = Server::new(options.files);
+    let mut server = Server::new(options.files).with_helpers(is_helper);
     let mut clients: Vec<Client> = Vec::new();
     let mut next_client: ClientId = 0;
     let mut devices: Vec<Open> = Vec::new();
@@ -169,6 +181,7 @@ pub fn run(listener: UnixListener, options: Options) -> io::Result<()> {
     let mut unused = 0;
     loop {
         if now() >= scan_at {
+            server.look();
             scan(
                 &options.places,
                 &mut devices,

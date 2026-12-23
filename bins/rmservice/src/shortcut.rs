@@ -12,7 +12,7 @@ const MODIFIERS: [(&str, u16); 4] = [
 ];
 
 /// Keys that are not a letter, a digit or an F key.
-const NAMED: [(&str, u16); 40] = [
+const NAMED: [(&str, u16); 50] = [
     ("Esc", 0x1B),
     ("Enter", 0x0D),
     ("Tab", 0x09),
@@ -30,6 +30,16 @@ const NAMED: [(&str, u16); 40] = [
     ("Down", 0x28),
     ("Pause", 0x13),
     ("PrintScreen", 0x2C),
+    ("Num0", 0x60),
+    ("Num1", 0x61),
+    ("Num2", 0x62),
+    ("Num3", 0x63),
+    ("Num4", 0x64),
+    ("Num5", 0x65),
+    ("Num6", 0x66),
+    ("Num7", 0x67),
+    ("Num8", 0x68),
+    ("Num9", 0x69),
     ("Num+", 0x6B),
     ("Num-", 0x6D),
     ("Num*", 0x6A),

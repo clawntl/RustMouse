@@ -3,7 +3,7 @@
 ## Unreleased
 
 - The list of applications in the settings window has only those that are installed or have settings of their own.
-- A first driver for Linux, in place of spacenavd, with packages for Debian, Ubuntu, Arch and CachyOS. The settings window is there too, with speeds for each application. Not yet tried with a real device.
+- A first version for Linux, with packages for Debian, Ubuntu, Arch and CachyOS: a driver in place of spacenavd, keys and radial menus in the application in front, the bridge for Onshape, the older X11 protocol, a tray icon and the settings window. Only tested with a virtual device so far.
 
 ## v0.1.0 (2026-12-23)
 

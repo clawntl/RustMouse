@@ -7,6 +7,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use rustmouse_hid::VirtualKey;
 pub use rustmouse_options::{SPEED, SolidWorks, Speed, path};
@@ -303,6 +304,47 @@ impl Settings {
     }
 }
 
+/// Watches the settings file.
+#[derive(Debug)]
+pub struct SettingsFile {
+    path: Option<PathBuf>,
+    /// When it was last changed, and its size.
+    seen: Option<(SystemTime, u64)>,
+}
+
+impl SettingsFile {
+    /// Looks at this file; at nothing without one.
+    pub fn new(path: Option<PathBuf>) -> Self {
+        Self { path, seen: None }
+    }
+
+    /// The settings, if the file is another one than last time. A file that
+    /// cannot be read changes nothing.
+    pub fn changed(&mut self) -> Option<Settings> {
+        let path = self.path.as_ref()?;
+        let info = std::fs::metadata(path).ok();
+        let now = info.and_then(|m| Some((m.modified().ok()?, m.len())));
+        if now == std::mem::replace(&mut self.seen, now) {
+            return None;
+        }
+        match Settings::load(path) {
+            Ok(s) => {
+                tracing::info!(path = %path.display(), "settings read");
+                Some(s)
+            }
+            Err(e) => {
+                tracing::error!(%e, path = %path.display(), "settings not read");
+                None
+            }
+        }
+    }
+
+    /// Whether there was a file the last time.
+    pub fn is_there(&self) -> bool {
+        self.seen.is_some()
+    }
+}
+
 /// The settings as the server uses them.
 #[derive(Debug, Default)]
 pub struct Active {
@@ -363,8 +405,14 @@ impl Active {
     }
 
     /// The same for an application that is not connected.
-    pub fn extra_unconnected(&self, exe: &str, key: VirtualKey, press: Press) -> Option<Action> {
-        let own = self.extra(&app_name(exe, ""), "", key, press);
+    pub fn extra_unconnected(
+        &self,
+        exe: &str,
+        bank: &str,
+        key: VirtualKey,
+        press: Press,
+    ) -> Option<Action> {
+        let own = self.extra(&app_name(exe, ""), bank, key, press);
         match profile::find(exe, "") {
             Some(_) => own,
             None => own.or_else(|| self.extra("", "", key, press)),
@@ -388,16 +436,34 @@ impl Active {
     }
 
     /// The same for an application that is not connected.
-    pub fn unconnected(&self, exe: &str, key: VirtualKey) -> Option<Action> {
+    pub fn unconnected(&self, exe: &str, bank: &str, key: VirtualKey) -> Option<Action> {
         let app = app_name(exe, "");
         match profile::find(exe, "") {
-            Some(p) => self.action(&app, Some(p), "", key),
+            Some(p) => self.action(&app, Some(p), bank, key),
             None => self
                 .own(&app, "", key)
                 .or_else(|| self.own("", "", key))
                 .or_else(|| profile::general(key))
                 .map(Action::typed),
         }
+    }
+
+    /// Whether something else than the application itself may act on a key of
+    /// the device in an application that is not connected.
+    pub fn takes(&self, exe: &str, device: u16, key: VirtualKey) -> bool {
+        let profile = profile::find(exe, "");
+        if profile.is_some_and(|p| p.handles(device, key)) {
+            return false;
+        }
+        let app = app_name(exe, "");
+        let mut set = self.actions.keys();
+        let banks = profile.map_or(&[][..], |p| p.banks);
+        profile::keyboard_key(key).is_some()
+            || self.unconnected(exe, "", key).is_some()
+            || banks
+                .iter()
+                .any(|(_, keys)| keys.iter().any(|k| k.0 == key))
+            || set.any(|(a, _, k, _)| *k == key && (*a == app || profile.is_none() && a.is_empty()))
     }
 
     /// Whether the user gave a keyboard key of the device another meaning.
@@ -411,7 +477,6 @@ impl Active {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use VirtualKey::{Esc, Fit, K1, K2, Menu as MenuKey};
 
     #[test]
     fn speeds() {
@@ -429,6 +494,23 @@ mod tests {
         assert_eq!(s.apply(axes), [0, 0, 0, 0, 0, -700]);
         s.overall = f32::NAN;
         assert_eq!(s.apply(axes)[5], -350);
+    }
+
+    #[test]
+    fn a_changed_settings_file_is_read_once() {
+        let name = format!("rustmouse-watch-{}.json", std::process::id());
+        let path = std::env::temp_dir().join(name);
+        let mut file = SettingsFile::new(Some(path.clone()));
+        assert!(file.changed().is_none(), "there is none yet");
+        let mut s = Settings::default();
+        s.speed.overall = 2.0;
+        s.save(&path).unwrap();
+        assert_eq!(file.changed(), Some(s));
+        assert!(file.changed().is_none());
+        std::fs::write(&path, "{").unwrap();
+        assert!(file.changed().is_none(), "the old ones stay");
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(file.changed(), Some(Settings::default()));
     }
 
     /// Everything built in survives the way through the file.
@@ -474,7 +556,10 @@ mod tests {
     }
 
     #[test]
+    // It has applications for Windows.
+    #[cfg(windows)]
     fn user_before_profile() {
+        use VirtualKey::{Esc, Fit, K1, K2, Menu as MenuKey};
         let text = r#"{
             "speed": {"overall": 2},
             "apps": {
@@ -501,27 +586,19 @@ mod tests {
         assert!(matches!(sw("swDocPART", Fit), Some(Action::Keys(_))));
         assert!(matches!(sw("swDocDRAWING", K2), Some(Action::Menu(_))));
         assert!(matches!(
-            a.unconnected("Notepad.exe", K1),
+            a.unconnected("Notepad.exe", "", K1),
             Some(Action::Keys(_))
         ));
-        assert_eq!(a.unconnected("notepad.exe", K2), Some(Action::Settings));
+        assert_eq!(a.unconnected("notepad.exe", "", K2), Some(Action::Settings));
         assert!(matches!(
-            a.unconnected("x.exe", MenuKey),
+            a.unconnected("x.exe", "", MenuKey),
             Some(Action::Menu(_))
         ));
-        assert!(a.unconnected("orca-slicer.exe", Fit).is_some());
+        assert!(a.unconnected("orca-slicer.exe", "", Fit).is_some());
         assert!(a.replaced("", "", Esc) && !a.replaced("SolidWorks", "", Esc));
         a.update(Settings::default());
-        assert!(matches!(sw_menu(&a), Some(Action::Menu(_))));
-    }
-
-    fn sw_menu(a: &Active) -> Option<Action> {
-        a.action(
-            "SolidWorks",
-            profile::find("SLDWORKS.exe", ""),
-            "swDocPART",
-            K2,
-        )
+        let menu = a.action("SolidWorks", p, "swDocPART", K2);
+        assert!(matches!(menu, Some(Action::Menu(_))));
     }
 
     #[test]

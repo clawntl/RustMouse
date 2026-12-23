@@ -6,9 +6,10 @@ use std::ffi::{CStr, CString, c_char, c_void};
 
 use rustmouse_capi::Ptr;
 use rustmouse_navlib::Value;
-use rustmouse_nl_proto::property::{Access, Property, ValueType, errc, property, result_code};
+use rustmouse_nl_proto::property::{Property, ValueType, errc, result_code};
 
 use crate::instance::Client;
+use crate::navigation::find;
 
 /// `value_t`: the type and a union as large as a matrix. The union holds
 /// doubles, so it is at offset 8 on x86 too.
@@ -48,27 +49,6 @@ pub struct CreateOptions {
     /// `bool`; read as a byte so that any value is valid.
     pub multithreaded: u8,
     pub options: u32,
-}
-
-/// Properties the library knows beyond the SDK table (`navlib.h` of later
-/// SDKs; accepted by 0.9.26171.3006).
-const MORE: &[Property] = &[
-    Property {
-        name: "model.floorPlane",
-        ty: ValueType::Plane,
-        access: Access::Read,
-    },
-    Property {
-        name: "model.unitsToMeters",
-        ty: ValueType::Double,
-        access: Access::Read,
-    },
-];
-
-/// Looks up a property by its C name.
-pub fn find(name: &[u8]) -> Option<&'static Property> {
-    let name = std::str::from_utf8(name).ok()?;
-    property(name).or_else(|| MORE.iter().find(|p| p.name == name))
 }
 
 /// One property the app gave access to.

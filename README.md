@@ -30,7 +30,17 @@ Only the SpaceMouse Pro has been tested. The other 3Dconnexion devices are recog
 
 ### Linux and macOS
 
-Linux is being worked on, for Arch, CachyOS, Debian and Ubuntu. There is a driver that programs can use in place of spacenavd, with packages, but so far it has only been tested with a virtual device, and there is no release. The settings window has the speeds for each application and the test page there. There are no radial menus or keyboard shortcuts yet. macOS may follow: see [the plan](docs/PLAN.md#51-linux-and-macos).
+Linux is being worked on, for Arch, CachyOS, Debian and Ubuntu. **So far it has only been tested on GitHub's computers with a virtual device**, never with a real one or in a real application, and there is no release: the packages are the artifacts of the [CI runs](https://github.com/clawntl/RustMouse/actions/workflows/linux.yml). They have:
+
+- a driver that programs such as KiCad, FreeCAD and Blender use in place of spacenavd, and only runs while one of them does
+- a program in the user's session for the keys: shortcuts, text, and radial menus, in the application in front. It has a tray icon, and starts at sign-in unless you switch that off
+- the browser bridge for Onshape. The settings window sets it up; Onshape also needs a small script in the browser, which the window opens
+- the older protocol over X11
+- the settings window, as on Windows but without updates
+
+On Wayland, KDE, Sway and similar desktops tell which application is in front. GNOME does not, so there every application has the same keys, and menus open as a window of X11. To type on Wayland, the packages allow the user who sits at the computer to make a virtual keyboard (`/dev/uinput`), which then every program of that user may do. Before you remove the package, turn off web pages in the settings window: that takes the certificate out of your browsers.
+
+macOS may follow: see [the plan](docs/PLAN.md#51-linux-and-macos).
 
 ### Not planned
 
@@ -54,7 +64,7 @@ cargo build --release -p rmservice -p rustmouse-ui
 
 This makes the background program, `rmservice.exe` (installed as `3DxService.exe`), and the settings window, `rustmouse-settings.exe`. Quit 3DxWare before you start `rmservice.exe --stay`: only one of them can serve the device. Applications find RustMouse's DLLs only once it is installed. `tools/package.sh` and `tidy.toml` describe the installer, which [CI](.github/workflows/installer.yml) builds and tests, and from which it makes releases. `tools/licenses.py` collects the licences of the libraries that go with it.
 
-For Linux there are only `bins/spnavd` and the settings window, `bins/ui`. `tools/linux/package.sh` makes the packages, which [CI](.github/workflows/linux.yml) builds and tests.
+For Linux, build `rustmouse-spnavd`, `rustmouse-session` and `rustmouse-ui` there. `tools/linux/package.sh` makes the packages, which [CI](.github/workflows/linux.yml) builds and tests.
 
 [CLAUDE.md](CLAUDE.md) has the rules for changing the code and the checks to run before a commit.
 
@@ -66,7 +76,7 @@ For Linux there are only `bins/spnavd` and the settings window, `bins/ui`. `tool
 | `bins/ui` | the settings window |
 | `bins/siappdll`, `spwini`, `tdxnavlib`, `tdxinput` | the DLLs that applications load |
 | `bins/nlserver` | the browser bridge, a library that runs inside `rmservice` |
-| `bins/spnavd` | the driver for Linux, with its packages in `packaging/linux` |
+| `bins/spnavd`, `bins/session` | for Linux: the driver, and the program in the user's session; their packages are in `packaging/linux` |
 | `bins/remove3dx` | removes 3DxWare; without options it only lists what it finds |
 | `crates` | shared libraries: protocols, device reports, navigation, radial menus |
 | `addins` | the SolidWorks add-in |

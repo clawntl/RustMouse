@@ -88,6 +88,14 @@ pub mod request {
     pub const USER_SETTINGS: i32 = 0x5200;
     /// The names of that user's programs that are connected, one in a line.
     pub const PROGRAMS: i32 = 0x5201;
+    /// The keys that the program that asks acts on itself, for as long as it
+    /// runs (`rustmouse_options`' `Keys`), as a text in JSON.
+    pub const KEYS: i32 = 0x5202;
+    /// One of these keys, by its number, goes down (1) or up (0) after all, for
+    /// that user's programs.
+    pub const PRESS: i32 = 0x5203;
+    /// The name of the program that the one that asks speaks for, as a text.
+    pub const PROGRAM: i32 = 0x5204;
 }
 
 /// The most bytes a text can have.

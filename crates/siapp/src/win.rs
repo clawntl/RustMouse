@@ -12,7 +12,7 @@ use windows_sys::Win32::System::LibraryLoader::{
     GetModuleFileNameW, GetModuleHandleExW, GetProcAddress, LoadLibraryW,
 };
 
-use crate::publish::{Images, Tree};
+use crate::forms::{Images, Tree};
 use crate::{Action, DeviceInfo, Event, Image, decode};
 
 /// `SiGetEvent` found an event.

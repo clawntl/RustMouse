@@ -2,10 +2,8 @@
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
-#[cfg(windows)]
 use std::process::Child;
 use std::rc::Rc;
-#[cfg(windows)]
 use std::time::Duration;
 
 use eframe::egui::{self, Rect, Ui};
@@ -14,8 +12,6 @@ use rmservice::profile::{self, PROFILES, Profile};
 use rmservice::settings::{
     self, Does, Light, Look, Press, Program, SPEED, Settings, Speed, key_name,
 };
-#[cfg(windows)]
-use rmservice::startup;
 use rustmouse_hid::VirtualKey;
 use tidy_store::Store;
 use tidy_ui::{Button, Choice, Glyph, Icon, Row, Status};
@@ -102,7 +98,6 @@ pub struct Window {
     /// The driver, if it does not read the settings file itself.
     told: Told,
     /// Sets up web pages, or undoes it.
-    #[cfg(windows)]
     web: Option<Child>,
     /// The test page, while it is open.
     trial: Option<Trial>,
@@ -117,11 +112,10 @@ impl Window {
     pub fn live(mut self, ctx: &egui::Context, restart: Restart, watch: bool) -> Self {
         self.live = true;
         system::opened(ctx);
-        #[cfg(windows)]
         // After the installation, an update, or Quit.
-        if startup::installed()
+        if system::installed_server()
             && !self.store.value.manual_start
-            && let Err(e) = startup::run_server(&["--stay"])
+            && let Err(e) = system::run_server(system::STAY)
         {
             self.error = Some(format!("RustMouse's server does not start: {e}"));
         }
@@ -195,7 +189,6 @@ impl Window {
             had_focus: false,
             installed: system::installed(),
             told: Told::new(),
-            #[cfg(windows)]
             web: None,
             trial: None,
             part: Part::default(),
@@ -468,12 +461,10 @@ impl Window {
                 tidy_ui::segments(ui, &mut self.store.value.look, &looks);
             });
         });
-        #[cfg(windows)]
-        tidy_ui::card(ui, Some("Windows and browsers"), |ui| {
-            let hint = "Most applications only find the device while RustMouse runs";
-            tidy_ui::row(ui, "Start with Windows", hint, |ui| {
+        tidy_ui::card(ui, Some(system::DESKTOP), |ui| {
+            tidy_ui::row(ui, system::START, system::START_HINT, |ui| {
                 let mut on = !self.store.value.manual_start;
-                tidy_ui::switch(ui, "Start with Windows", &mut on);
+                tidy_ui::switch(ui, system::START, &mut on);
                 self.store.value.manual_start = !on;
             });
             self.web(ui);
@@ -510,7 +501,6 @@ impl Window {
     }
 
     /// The certificate for web pages such as Onshape.
-    #[cfg(windows)]
     fn web(&mut self, ui: &mut Ui) {
         if let Some(child) = &mut self.web {
             let failed = match child.try_wait() {
@@ -522,16 +512,15 @@ impl Window {
                 self.web = None;
                 self.installed = system::installed();
                 if failed {
-                    let error = "Web pages are not set up: Windows did not add the certificate";
-                    self.error = Some(error.into());
+                    self.error = Some(system::WEB_FAILED.into());
                 }
             }
             ui.ctx().request_repaint_after(Duration::from_millis(300));
         }
-        let ready = startup::web_is_set_up();
+        let ready = system::web_is_set_up();
         let hint = match ready {
             true => "Ready. Restart browsers that were open during the setup",
-            false => "Needs a certificate for this computer. Windows asks you to allow it",
+            false => system::WEB_HINT,
         };
         tidy_ui::row(ui, "Web pages such as Onshape", hint, |ui| {
             let (text, option) = match ready {
@@ -541,12 +530,23 @@ impl Window {
             let button = tidy_ui::button_enabled(ui, self.web.is_none(), text, Button::Normal);
             // Not from tests or pictures.
             if button.clicked() && self.live {
-                match startup::run_server(&[option]) {
+                match system::run_server(&[option]) {
                     Ok(child) => self.web = Some(child),
                     Err(e) => self.error = Some(format!("RustMouse's server does not start: {e}")),
                 }
             }
         });
+        if let Some((name, hint, page)) = system::SCRIPT.filter(|_| ready) {
+            tidy_ui::row(ui, name, hint, |ui| {
+                let button = tidy_ui::button(ui, "Open", Button::Normal);
+                if button.clicked()
+                    && self.live
+                    && let Err(e) = update::open_page(page)
+                {
+                    self.error = Some(format!("The browser does not open: {e}"));
+                }
+            });
+        }
     }
 
     fn general(&mut self, ui: &mut Ui) {
@@ -1154,6 +1154,7 @@ fn name_of(path: &Path) -> Option<String> {
     let name = system::app_name(exe);
     let ours = [
         "rustmouse-settings",
+        "rustmouse-session",
         "rustmouse-settings.exe",
         "rmservice.exe",
         "3dxservice.exe",
@@ -1331,7 +1332,6 @@ mod tests {
         folder: PathBuf,
     }
 
-    #[cfg_attr(not(windows), allow(dead_code))]
     impl Test {
         fn new(name: &str) -> Self {
             let name = format!("rustmouse-ui-{name}-{}", std::process::id());
@@ -1452,7 +1452,6 @@ mod tests {
         assert_eq!(four(&t), None);
     }
 
-    #[cfg(windows)]
     #[test]
     fn a_menu_changed_in_its_picture() {
         let mut t = Test::new("menu");
@@ -1631,7 +1630,7 @@ mod tests {
         t.click("Off");
         let s = Settings::load(&path).unwrap();
         assert_eq!((s.look, s.light), (Look::Light, Light::Off));
-        t.click("Start with Windows");
+        t.click(system::START);
         assert!(Settings::load(&path).unwrap().manual_start);
         t.click("Updates");
         t.click("Preview");
@@ -1646,7 +1645,13 @@ mod tests {
         let mut t = Test::new("speed");
         let path = t.folder.join("settings.json");
         t.click("KiCad");
-        assert!(t.window.query_by_label("Buttons and menus").is_none());
+        // A key, which the editor has a shortcut for.
+        t.click("Schematic");
+        t.click("4");
+        t.kind("Do nothing");
+        assert_eq!(t.saved("KiCad", "eeschema", "K4"), Some(Does::Nothing));
+        t.click("Reset");
+        t.click("Speed");
         t.click("Same as all applications");
         t.click("Reverse left / right");
         let s = Settings::load(&path).unwrap();

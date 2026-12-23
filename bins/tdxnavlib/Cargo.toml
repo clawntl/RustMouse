@@ -20,13 +20,13 @@ rustmouse-dllexports = { path = "../../crates/dllexports" }
 
 [dependencies]
 rustmouse-appext = { path = "../../crates/appext" }
-rustmouse-capi = { path = "../../crates/capi" }
 rustmouse-navlib = { path = "../../crates/navlib" }
 rustmouse-nl-proto = { path = "../../crates/nl-proto" }
 rustmouse-siapp = { path = "../../crates/siapp" }
 rustmouse-spw-proto = { path = "../../crates/spw-proto" }
 
 [target."cfg(windows)".dependencies]
+rustmouse-capi = { path = "../../crates/capi" }
 windows-sys = { version = "0.101.0", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",

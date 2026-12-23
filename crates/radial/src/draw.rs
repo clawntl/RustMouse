@@ -3,7 +3,7 @@
 //! This is a Windows-API boundary module, so `unsafe` is allowed here; every
 //! block states its invariant.
 
-use std::f32::consts::{FRAC_PI_2, TAU};
+use std::f32::consts::TAU;
 
 use windows::Win32::Foundation::RECT;
 use windows::Win32::Graphics::Direct2D::Common::{
@@ -21,48 +21,12 @@ use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegG
 use windows::core::{Result, w};
 use windows_numerics::{Matrix3x2, Vector2};
 
+use crate::look::{self, CORNER, GAP, Glow, ICON, Rgb, SPACE, Theme, item_width, luminance, mix};
 use crate::{INNER, MARGIN, Menu, OUTER, icon};
 
-/// Half the space between two items.
-const GAP: f32 = 2.5;
 /// Height of the boxes texts are laid out in.
 const HEIGHT: f32 = 100.0;
-/// Rounding of the items' corners.
-const CORNER: f32 = 7.0;
-/// Width and height of an icon.
-const ICON: f32 = 34.0;
-/// Between an icon and its label.
-const SPACE: f32 = 4.0;
-
-/// 0xRRGGBB.
-type Rgb = u32;
-
-/// Colours of the menu.
-#[derive(Debug, Clone, Copy)]
-pub struct Theme {
-    item: Rgb,
-    hub: Rgb,
-    text: Rgb,
-    faint: Rgb,
-    accent: Rgb,
-}
-
 impl Theme {
-    pub const DARK: Self = Self {
-        item: 0x2B2D31,
-        hub: 0x1E1F22,
-        text: 0xF2F3F5,
-        faint: 0xA3A7AE,
-        accent: 0x4C8DFF,
-    };
-    pub const LIGHT: Self = Self {
-        item: 0xFBFBFC,
-        hub: 0xEDEEF0,
-        text: 0x1B1C1E,
-        faint: 0x5E6269,
-        accent: 0x1F6FEB,
-    };
-
     /// Dark or light like the user's apps, with the user's accent colour.
     pub fn system() -> Self {
         let light = dword(
@@ -85,26 +49,6 @@ impl Theme {
         }
         theme
     }
-
-    fn is_dark(&self) -> bool {
-        luminance(self.item) < 0.5
-    }
-
-    /// The item under the pointer: a tint of the accent colour, so that text
-    /// and icons stay readable.
-    fn hover(&self) -> Rgb {
-        let (a, b) = (self.item.to_be_bytes(), self.accent.to_be_bytes());
-        u32::from_be_bytes([0, 1, 2, 3].map(|i| {
-            let (a, b) = (f32::from(a[i]), f32::from(b[i]));
-            (a + (b - a) * 0.24) as u8
-        }))
-    }
-}
-
-/// Perceived brightness, 0 to 1.
-fn luminance(c: Rgb) -> f32 {
-    let [_, r, g, b] = c.to_be_bytes().map(f32::from);
-    (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
 }
 
 fn dword(key: windows::core::PCWSTR, name: windows::core::PCWSTR) -> Option<u32> {
@@ -129,44 +73,12 @@ fn color(c: Rgb, a: f32) -> D2D1_COLOR_F {
     D2D1_COLOR_F { r, g, b, a }
 }
 
-/// A point at `radius` in the direction `angle` (0 up, clockwise).
-/// Between two colours.
-fn mix(from: Rgb, to: Rgb, part: f32) -> Rgb {
-    [16, 8, 0].into_iter().fold(0, |c, shift| {
-        let at = |c: Rgb| (c >> shift & 0xFF) as f32;
-        let v = at(from) + (at(to) - at(from)) * part;
-        c | (v.round() as Rgb) << shift
-    })
-}
-
+/// [`look::polar`] around `middle`.
 fn polar(middle: f32, radius: f32, angle: f32) -> Vector2 {
-    let (sin, cos) = (angle - FRAC_PI_2).sin_cos();
+    let (x, y) = look::polar(radius, angle);
     Vector2 {
-        x: middle + radius * cos,
-        y: middle + radius * sin,
-    }
-}
-
-/// How much each item is highlighted, from 0 to 1, on the way to its state.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Glow(Vec<f32>);
-
-impl Glow {
-    /// At its end, with one item lit.
-    pub fn of(count: usize, lit: Option<usize>) -> Self {
-        Self((0..count).map(|i| f32::from(lit == Some(i))).collect())
-    }
-
-    /// Goes on by a part of the whole way. False if there was nothing to do.
-    pub fn step(&mut self, lit: Option<usize>, part: f32) -> bool {
-        let mut moved = false;
-        for (i, glow) in self.0.iter_mut().enumerate() {
-            let to = f32::from(lit == Some(i));
-            let next = *glow + (to - *glow).clamp(-part, part);
-            moved |= next != *glow;
-            *glow = next;
-        }
-        moved
+        x: middle + x,
+        y: middle + y,
     }
 }
 
@@ -323,7 +235,7 @@ impl Canvas {
             let count = self.menu.items.len();
             for (i, content) in self.menu.items.iter().enumerate() {
                 let shape = self.sector(middle, i, count)?;
-                let lit = glow.0.get(i).copied().unwrap_or(0.0);
+                let lit = glow.at(i);
                 let fill = if lit > 0.0 {
                     // A rim: the same shape, a little larger.
                     let accent = color(self.theme.accent, lit);
@@ -572,12 +484,6 @@ impl Canvas {
             }
         }
     }
-}
-
-/// Width for the text of an item, in the middle of the ring.
-fn item_width(count: usize) -> f32 {
-    let chord = 2.0 * (INNER + OUTER) / 2.0 * (TAU / count.max(2) as f32 / 2.0).sin();
-    (chord - 8.0).clamp(40.0, 108.0)
 }
 
 impl Drop for Canvas {

@@ -15,6 +15,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::tables;
 
+pub mod linux;
+
+/// Whether the applications of Linux count, and not those of Windows.
+pub const LINUX: bool = cfg!(not(windows));
+
 /// A keyboard key by Windows virtual-key code, and whether it goes down.
 pub type KeyStroke = (u16, bool);
 
@@ -553,203 +558,215 @@ static SOLIDCRAFT_VIEW: Menu = Menu {
 use Action::Menu as Open;
 use VirtualKey::{Alt, Ctrl, Esc, Fit, Front, K1, K2, K3, K4, Menu as MenuKey, Right, Shift, Top};
 
-pub static PROFILES: [Profile; 6] = [
-    Profile {
-        title: "Onshape",
-        names: &["Onshape"],
-        banks: &[
-            (
-                "Part Studio",
-                &[
-                    (MenuKey, Open(&ONSHAPE_PART)),
-                    (K1, cmd("newSketch")),
-                    (K2, Open(&ONSHAPE_PART_CREATE)),
-                    (K3, Open(&ONSHAPE_PART_TOOLS)),
-                    (K4, cmd("cPlane")),
-                ],
-            ),
-            (
-                "Sketch",
-                &[
-                    (MenuKey, Open(&ONSHAPE_SKETCH)),
-                    (K1, cmd("DIMENSION")),
-                    (K2, Open(&ONSHAPE_SKETCH_CREATE)),
-                    (K3, Open(&ONSHAPE_SKETCH_TOOLS)),
-                    (K4, cmd("extrude")),
-                ],
-            ),
-            (
-                "Assembly",
-                &[
-                    (MenuKey, Open(&ONSHAPE_ASSEMBLY)),
-                    (K1, cmd("insertPartOrAssembly")),
-                    (K2, Open(&ONSHAPE_MATES)),
-                    (K3, Open(&ONSHAPE_ASSEMBLY_TOOLS)),
-                    (K4, cmd("mateConnector")),
-                ],
-            ),
-            (
-                "Render Studio",
-                &[
-                    (K1, cmd("ID_INSERT")),
-                    (K2, cmd("ID_RENDER_SCENE")),
-                    (K3, cmd("ID_TRANSFORM")),
-                    (K4, cmd("ID_PROJECTOR")),
-                ],
-            ),
-            ("", &[(MenuKey, Open(&VIEWS))]),
-        ],
-        reads_device: false,
-        handles: &[],
-    },
-    Profile {
-        title: "SolidWorks",
-        names: &["SLDWORKS.EXE"],
-        banks: &[
-            (
-                "swDocPART",
-                &[
-                    (MenuKey, Open(&SOLIDWORKS_PART)),
-                    (K1, cmd("APP_45")), // Sketch
-                    (K2, Open(&SOLIDWORKS_SKETCH)),
-                    (K3, Open(&SOLIDWORKS_FEATURES)),
-                    (K4, cmd("APP_61")), // Mirror Entities
-                ],
-            ),
-            (
-                "swDocASSEMBLY",
-                &[
-                    (MenuKey, Open(&SOLIDWORKS_ASSEMBLY)),
-                    (K2, cmd("APP_90")),      // Mate
-                    (K3, cmd("APP_119")),     // Edit Component
-                    (K4, cmd("APP_1037995")), // Shortcut Bar
-                ],
-            ),
-            (
-                "swDocDRAWING",
-                &[
-                    (MenuKey, Open(&SOLIDWORKS_DRAWING)),
-                    (K2, Open(&SOLIDWORKS_DRAWING)),
-                    (K3, Open(&SOLIDWORKS_ANNOTATE)),
-                    (K4, cmd("APP_36")), // Note
-                ],
-            ),
-            (
-                "",
-                &[
-                    (MenuKey, Open(&SOLIDWORKS_FILE)),
-                    (K1, cmd("APP_619")), // Full Screen View
-                    (K2, cmd("APP_1")),   // New
-                    (K3, cmd("APP_0")),   // Open
-                    (K4, cmd("APP_620")), // Save As
-                ],
-            ),
-        ],
-        reads_device: false,
-        handles: &[],
-    },
-    Profile {
-        title: "KiCad",
-        names: &["kicad.exe", "pcbnew.exe", "eeschema.exe"],
-        banks: &[
-            (
-                "PCB_DRAW_PANEL_GAL",
-                &[
-                    (MenuKey, Open(&KICAD_PCB)),
-                    (K1, cmd("pcbnew.InteractiveRouter.SingleTrack")),
-                    (K2, cmd("pcbnew.InteractiveDrawing.via")),
-                    (K3, cmd("common.Interactive.search")),
-                    (K4, cmd("common.Control.show3DViewer")),
-                ],
-            ),
-            (
-                "EDA_3D_CANVAS",
-                &[
-                    (MenuKey, Open(&KICAD_3D)),
-                    // Stock has showAxis, which KiCad 10 no longer has.
-                    (K1, cmd("3DViewer.Control.showNavigator")),
-                    (K2, cmd("common.Control.zoomRedraw")),
-                    (K3, cmd("3DViewer.Control.flipView")),
-                    (K4, cmd("3DViewer.Control.toggleOrtho")),
-                ],
-            ),
-            (
-                "SCHEMATIC_EDITOR",
-                &[
-                    (MenuKey, Open(&KICAD_SCHEMATIC)),
-                    (K1, cmd("common.Control.updateSchematicFromPCB")),
-                    (K2, Open(&KICAD_DRAW)),
-                    (K3, Open(&KICAD_SYMBOL)),
-                    (K4, cmd("eeschema.InteractiveDrawing.placeSymbol")),
-                ],
-            ),
-        ],
-        reads_device: false,
-        handles: &[],
-    },
-    Profile {
-        title: "Fusion",
-        names: &["Fusion360.exe", "Fusion.exe"],
-        banks: &[(
+const ONSHAPE: Profile = Profile {
+    title: "Onshape",
+    names: &["Onshape"],
+    banks: &[
+        (
+            "Part Studio",
+            &[
+                (MenuKey, Open(&ONSHAPE_PART)),
+                (K1, cmd("newSketch")),
+                (K2, Open(&ONSHAPE_PART_CREATE)),
+                (K3, Open(&ONSHAPE_PART_TOOLS)),
+                (K4, cmd("cPlane")),
+            ],
+        ),
+        (
+            "Sketch",
+            &[
+                (MenuKey, Open(&ONSHAPE_SKETCH)),
+                (K1, cmd("DIMENSION")),
+                (K2, Open(&ONSHAPE_SKETCH_CREATE)),
+                (K3, Open(&ONSHAPE_SKETCH_TOOLS)),
+                (K4, cmd("extrude")),
+            ],
+        ),
+        (
+            "Assembly",
+            &[
+                (MenuKey, Open(&ONSHAPE_ASSEMBLY)),
+                (K1, cmd("insertPartOrAssembly")),
+                (K2, Open(&ONSHAPE_MATES)),
+                (K3, Open(&ONSHAPE_ASSEMBLY_TOOLS)),
+                (K4, cmd("mateConnector")),
+            ],
+        ),
+        (
+            "Render Studio",
+            &[
+                (K1, cmd("ID_INSERT")),
+                (K2, cmd("ID_RENDER_SCENE")),
+                (K3, cmd("ID_TRANSFORM")),
+                (K4, cmd("ID_PROJECTOR")),
+            ],
+        ),
+        ("", &[(MenuKey, Open(&VIEWS))]),
+    ],
+    reads_device: false,
+    handles: &[],
+};
+
+const SOLIDWORKS: Profile = Profile {
+    title: "SolidWorks",
+    names: &["SLDWORKS.EXE"],
+    banks: &[
+        (
+            "swDocPART",
+            &[
+                (MenuKey, Open(&SOLIDWORKS_PART)),
+                (K1, cmd("APP_45")), // Sketch
+                (K2, Open(&SOLIDWORKS_SKETCH)),
+                (K3, Open(&SOLIDWORKS_FEATURES)),
+                (K4, cmd("APP_61")), // Mirror Entities
+            ],
+        ),
+        (
+            "swDocASSEMBLY",
+            &[
+                (MenuKey, Open(&SOLIDWORKS_ASSEMBLY)),
+                (K2, cmd("APP_90")),      // Mate
+                (K3, cmd("APP_119")),     // Edit Component
+                (K4, cmd("APP_1037995")), // Shortcut Bar
+            ],
+        ),
+        (
+            "swDocDRAWING",
+            &[
+                (MenuKey, Open(&SOLIDWORKS_DRAWING)),
+                (K2, Open(&SOLIDWORKS_DRAWING)),
+                (K3, Open(&SOLIDWORKS_ANNOTATE)),
+                (K4, cmd("APP_36")), // Note
+            ],
+        ),
+        (
             "",
             &[
-                (MenuKey, Open(&FUSION)),
-                (K1, cmd("Extrude")),
-                (K2, cmd("Revolve")),
-                (K3, cmd("FusionHoleCommand")),
-                (K4, cmd("PatternRectangular")),
+                (MenuKey, Open(&SOLIDWORKS_FILE)),
+                (K1, cmd("APP_619")), // Full Screen View
+                (K2, cmd("APP_1")),   // New
+                (K3, cmd("APP_0")),   // Open
+                (K4, cmd("APP_620")), // Save As
             ],
-        )],
-        reads_device: false,
-        handles: &[],
-    },
-    // Reads the device itself and knows nothing of its keys.
-    Profile {
-        title: "OrcaSlicer",
-        names: &["orca-slicer.exe"],
-        banks: &[(
-            "",
+        ),
+    ],
+    reads_device: false,
+    handles: &[],
+};
+
+const KICAD: Profile = Profile {
+    title: "KiCad",
+    names: &["kicad.exe", "pcbnew.exe", "eeschema.exe"],
+    banks: &[
+        (
+            "PCB_DRAW_PANEL_GAL",
             &[
-                (MenuKey, Open(&ORCA)),
-                (K1, cmd("orca.gizmo_move")),
-                (K2, cmd("orca.gizmo_scale")),
-                (K3, cmd("orca.gizmo_rotate")),
-                (K4, cmd("orca.gizmo_flatten")),
-                (Fit, cmd("orca.view_default")),
-                // The stock profile goes to the default view before others.
-                (Top, ctrl!('0', '1')),
-                (Front, ctrl!('0', '3')),
-                (Right, ctrl!('0', '6')),
+                (MenuKey, Open(&KICAD_PCB)),
+                (K1, cmd("pcbnew.InteractiveRouter.SingleTrack")),
+                (K2, cmd("pcbnew.InteractiveDrawing.via")),
+                (K3, cmd("common.Interactive.search")),
+                (K4, cmd("common.Control.show3DViewer")),
             ],
-        )],
-        reads_device: true,
-        handles: &[],
-    },
-    // Leaves the device to us once it is connected (`bridge.rs`). Until then it
-    // reads the device itself, and gives its keys jobs of its own: on a
-    // SpaceMouse Pro all but 1-4 (Menu opens its settings for the device).
-    // Source: MEASURED in crates/space-mouse/src/buttons.rs of 0.69.1. Other
-    // devices we know start without jobs there.
-    Profile {
-        title: "SolidCraft",
-        names: &["solidcraft.exe"],
-        banks: &[(
-            "",
+        ),
+        (
+            "EDA_3D_CANVAS",
             &[
-                (MenuKey, Open(&SOLIDCRAFT_VIEW)),
-                (K1, Open(&SOLIDCRAFT_MODEL)),
-                (K2, Open(&SOLIDCRAFT_SKETCH)),
-                (K3, Open(&SOLIDCRAFT_VIEW)),
-                (K4, cmd("solidcraft.search")),
+                (MenuKey, Open(&KICAD_3D)),
+                // Stock has showAxis, which KiCad 10 no longer has.
+                (K1, cmd("3DViewer.Control.showNavigator")),
+                (K2, cmd("common.Control.zoomRedraw")),
+                (K3, cmd("3DViewer.Control.flipView")),
+                (K4, cmd("3DViewer.Control.toggleOrtho")),
             ],
-        )],
-        reads_device: false,
-        handles: &[(
-            0xC62B,
-            &[MenuKey, Fit, Top, Right, Front, Esc, Alt, Shift, Ctrl],
-        )],
-    },
-];
+        ),
+        (
+            "SCHEMATIC_EDITOR",
+            &[
+                (MenuKey, Open(&KICAD_SCHEMATIC)),
+                (K1, cmd("common.Control.updateSchematicFromPCB")),
+                (K2, Open(&KICAD_DRAW)),
+                (K3, Open(&KICAD_SYMBOL)),
+                (K4, cmd("eeschema.InteractiveDrawing.placeSymbol")),
+            ],
+        ),
+    ],
+    reads_device: false,
+    handles: &[],
+};
+
+const FUSION360: Profile = Profile {
+    title: "Fusion",
+    names: &["Fusion360.exe", "Fusion.exe"],
+    banks: &[(
+        "",
+        &[
+            (MenuKey, Open(&FUSION)),
+            (K1, cmd("Extrude")),
+            (K2, cmd("Revolve")),
+            (K3, cmd("FusionHoleCommand")),
+            (K4, cmd("PatternRectangular")),
+        ],
+    )],
+    reads_device: false,
+    handles: &[],
+};
+
+/// Reads the device itself and knows nothing of its keys.
+const ORCASLICER: Profile = Profile {
+    title: "OrcaSlicer",
+    names: &["orca-slicer.exe", "orca-slicer", "orcaslicer"],
+    banks: &[(
+        "",
+        &[
+            (MenuKey, Open(&ORCA)),
+            (K1, cmd("orca.gizmo_move")),
+            (K2, cmd("orca.gizmo_scale")),
+            (K3, cmd("orca.gizmo_rotate")),
+            (K4, cmd("orca.gizmo_flatten")),
+            (Fit, cmd("orca.view_default")),
+            // The stock profile goes to the default view before others.
+            (Top, ctrl!('0', '1')),
+            (Front, ctrl!('0', '3')),
+            (Right, ctrl!('0', '6')),
+        ],
+    )],
+    reads_device: true,
+    handles: &[],
+};
+
+/// Leaves the device to us once it is connected (`bridge.rs`). Until then it
+/// reads the device itself, and gives its keys jobs of its own: on a
+/// SpaceMouse Pro all but 1-4 (Menu opens its settings for the device).
+/// Source: MEASURED in crates/space-mouse/src/buttons.rs of 0.69.1. Other
+/// devices we know start without jobs there.
+const SOLIDCRAFT: Profile = Profile {
+    title: "SolidCraft",
+    names: &["solidcraft.exe", "solidcraft"],
+    banks: &[(
+        "",
+        &[
+            (MenuKey, Open(&SOLIDCRAFT_VIEW)),
+            (K1, Open(&SOLIDCRAFT_MODEL)),
+            (K2, Open(&SOLIDCRAFT_SKETCH)),
+            (K3, Open(&SOLIDCRAFT_VIEW)),
+            (K4, cmd("solidcraft.search")),
+        ],
+    )],
+    reads_device: false,
+    handles: &[(
+        0xC62B,
+        &[MenuKey, Fit, Top, Right, Front, Esc, Alt, Shift, Ctrl],
+    )],
+};
+
+/// The applications of this system.
+pub static PROFILES: &[Profile] = if LINUX {
+    linux::PROFILES
+} else {
+    &[
+        ONSHAPE, SOLIDWORKS, KICAD, FUSION360, ORCASLICER, SOLIDCRAFT,
+    ]
+};
 
 /// The profile of an application, by executable or connection name.
 pub fn find(exe: &str, app: &str) -> Option<&'static Profile> {
@@ -814,6 +831,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[cfg(windows)]
     fn commands() {
         let p = find("3DxService.exe", "Onshape").unwrap();
         assert_eq!(p.action("Part Studio", K1), Some(cmd("newSketch")));
@@ -829,6 +847,19 @@ mod tests {
         assert_eq!(find("other.exe", ""), None);
         assert_eq!(general(K1), None);
         assert_eq!(general(MenuKey), Some(Open(&EDIT)));
+    }
+
+    #[test]
+    fn windows_of_kicad() {
+        let p = linux::PROFILES.iter().find(|p| p.title == "KiCad").unwrap();
+        let key = |title: &str, key| p.action(linux::bank(title), key);
+        let route = cmd("pcbnew.InteractiveRouter.SingleTrack");
+        assert_eq!(key("a [Read Only] \u{2014} PCB Editor", K1), Some(route));
+        assert!(matches!(
+            key("a \u{2014} Schematic Editor", MenuKey),
+            Some(Open(_))
+        ));
+        assert_eq!(key("a \u{2014} KiCad 10.0", K1), None);
     }
 
     /// Every action, those in menus included.

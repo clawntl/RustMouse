@@ -102,9 +102,9 @@ fn serve(folder: &Path) -> Result<(), Error> {
 }
 
 /// Makes the bridge's certificate and has the user's browsers trust it.
-/// Windows asks the user.
+/// Windows asks the user; elsewhere the user must have agreed before.
 pub fn set_up() -> Result<(), Error> {
-    let folder = cert::folder().ok_or("no LOCALAPPDATA")?;
+    let folder = cert::folder().ok_or("no folder for its files")?;
     // Leave no old authority behind.
     remove()?;
     let new = Identity::generate(stock_address())?;
@@ -119,7 +119,7 @@ pub fn set_up() -> Result<(), Error> {
 
 /// Undoes [`set_up`]. Windows asks the user, if there is something to undo.
 pub fn remove() -> Result<(), Error> {
-    let folder = cert::folder().ok_or("no LOCALAPPDATA")?;
+    let folder = cert::folder().ok_or("no folder for its files")?;
     if let Ok(old) = Identity::load(&folder) {
         trust::remove(&old.ca()?)?;
     }

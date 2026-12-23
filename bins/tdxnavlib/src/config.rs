@@ -3,7 +3,8 @@
 //! The files are the stock library's (writing `0x18002aee0`, reading
 //! `0x18002c6c0`, TDxNavLib x64 SHA-256 `5f8361f7…5c40`), in the same place,
 //! so what a user has set up for an app stays:
-//! `%APPDATA%\3Dconnexion\3DxWare\navlib\<app>.user.config`.
+//! `%APPDATA%\3Dconnexion\3DxWare\navlib\<app>.user.config`. Elsewhere they
+//! are with RustMouse's own, in `~/.config/RustMouse/navlib`.
 
 use std::path::PathBuf;
 
@@ -29,11 +30,17 @@ fn file(app: &str) -> Option<PathBuf> {
             c => c,
         })
         .collect();
-    let base = PathBuf::from(std::env::var_os("APPDATA")?);
-    Some(
-        base.join(r"3Dconnexion\3DxWare\navlib")
-            .join(format!("{name}.user.config")),
-    )
+    Some(folder()?.join(format!("{name}.user.config")))
+}
+
+fn folder() -> Option<PathBuf> {
+    let set = |name| std::env::var_os(name).map(PathBuf::from);
+    if cfg!(windows) {
+        return Some(set("APPDATA")?.join(r"3Dconnexion\3DxWare\navlib"));
+    }
+    let base = set("XDG_CONFIG_HOME").filter(|b| b.is_absolute());
+    let base = base.or_else(|| Some(set("HOME")?.join(".config")));
+    Some(base?.join("RustMouse/navlib"))
 }
 
 /// The settings `app` was last used with.
@@ -119,6 +126,6 @@ mod tests {
     #[test]
     fn names_stay_in_the_folder() {
         let f = file("..\\a/b:c").unwrap();
-        assert!(f.ends_with(r"3DxWare\navlib\.._a_b_c.user.config"));
+        assert!(f.ends_with("navlib/.._a_b_c.user.config"));
     }
 }

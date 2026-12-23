@@ -1,0 +1,59 @@
+# Blender's default shortcuts (scripts/presets/keyconfig/keymap_data/blender_default.py, GPL-2.0-or-later). The user can change them there.
+	blender.move	Move	own:move	G
+	blender.rotate	Rotate	own:circular-pattern	R
+	blender.scale	Scale	own:scale	S
+	blender.extrude	Extrude	own:extrude	E
+	blender.inset	Inset Faces	own:offset	I
+	blender.bevel	Bevel	own:chamfer	Ctrl+B
+	blender.loop_cut	Loop Cut	own:slice	Ctrl+R
+	blender.knife	Knife	own:cut	K
+	blender.merge	Merge	own:constraint	M
+	blender.split	Split	own:split	Y
+	blender.rip	Rip	own:split	V
+	blender.join	Join	own:combine	Ctrl+J
+	blender.separate	Separate	own:split	P
+	blender.make_edge_face	New Edge or Face	own:line	F
+	blender.duplicate	Duplicate	own:copy	Shift+D
+	blender.duplicate_linked	Duplicate Linked	own:linear-pattern	Alt+D
+	blender.delete	Delete	own:delete	X
+	blender.undo	Undo	own:undo	Ctrl+Z
+	blender.redo	Redo	own:redo	Ctrl+Shift+Z
+	blender.repeat	Repeat Last	own:refresh	Shift+R
+	blender.edit_mode	Edit Mode	own:sketch	Tab
+	blender.mode_pie	Mode	own:list	Ctrl+Tab
+	blender.vertices	Vertices	own:point	1
+	blender.edges	Edges	own:line	2
+	blender.faces	Faces	own:plane	3
+	blender.select_all	Select All	own:select-all	A
+	blender.deselect	Deselect	own:close	Alt+A
+	blender.invert_selection	Invert Selection	own:swap	Ctrl+I
+	blender.box_select	Box Select	own:rectangle	B
+	blender.circle_select	Circle Select	own:circle	C
+	blender.hide	Hide	own:eye	H
+	blender.show_hidden	Show Hidden	own:eye	Alt+H
+	blender.apply	Apply	own:check	Ctrl+A
+	blender.parent	Parent	own:joint	Ctrl+P
+	blender.clear_parent	Clear Parent	own:joint	Alt+P
+	blender.add	Add	own:plus	Shift+A
+	blender.keyframe	Insert Keyframe	own:flag	I
+	blender.shading	Shading	own:wireframe	Z
+	blender.xray	X-Ray	own:layers	Alt+Z
+	blender.snap	Snapping	own:magnet	Shift+Tab
+	blender.snap_menu	Snap	own:magnet	Shift+S
+	blender.pivot	Pivot Point	own:axes	.
+	blender.orientation	Orientation	own:axes	Comma
+	blender.sidebar	Sidebar	own:sidebar	N
+	blender.toolbar	Toolbar	own:settings	T
+	blender.search	Search	own:find	F3
+	blender.last_operation	Adjust Last Operation	own:gear	F9
+	blender.rename	Rename	own:text	F2
+	blender.view_menu	View	own:cube	`
+	blender.frame_all	Frame All	own:full-screen	Home
+	blender.camera	Camera View	own:picture	Num0
+	blender.perspective	Perspective / Orthographic	own:shell	Num5
+	blender.local_view	Local View	own:zoom-in	/
+	blender.render	Render	own:picture	F12
+	blender.play	Play	own:play	Space
+	blender.save	Save	own:save	Ctrl+S
+	blender.open	Open	own:open	Ctrl+O
+	blender.full_screen	Maximize Area	own:full-screen	Ctrl+Space

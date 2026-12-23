@@ -1,0 +1,156 @@
+# FreeCAD 1.1's default shortcuts, made by tools/commands/freecad.py from its source (LGPL-2.1-or-later). The user can change them there.
+	Assembly_CreateJointAngle	Angle Joint		X
+	Assembly_CreateJointBall	Ball Joint		B
+	Assembly_CreateJointBelt	Belt Joint		L
+	Assembly_CreateJointCylindrical	Cylindrical Joint		C
+	Assembly_CreateJointDistance	Distance Joint		D
+	Assembly_CreateJointFixed	Fixed Joint	own:joint	F
+	Assembly_CreateJointGears	Gears Joint		T
+	Assembly_CreateJointParallel	Parallel Joint		N
+	Assembly_CreateJointPerpendicular	Perpendicular Joint		M
+	Assembly_CreateJointRackPinion	Rack and Pinion Joint		Q
+	Assembly_CreateJointRevolute	Revolute Joint		R
+	Assembly_CreateJointScrew	Screw Joint		W
+	Assembly_CreateJointSlider	Slider Joint		S
+	Assembly_InsertLink	Component	own:insert	I
+	Assembly_ToggleGrounded	Toggle Grounded		G
+	Sketcher_CarbonCopy	Carbon Copy		G, W
+	Sketcher_Clone	Clone		Z, L
+	Sketcher_CompConstrainRadDia	Radius/Diameter Dimension		R
+	Sketcher_CompCreateArc	Arc		G, A
+	Sketcher_CompCreateBSpline	B-Spline		G, B, B
+	Sketcher_CompCreateConic	Conic		G, C
+	Sketcher_CompCreateFillets	Fillet/Chamfer		G, F, F
+	Sketcher_CompCreateRectangles	Rectangle		G, R
+	Sketcher_CompCreateRegularPolygon	Polygon		G, P, 3
+	Sketcher_CompCurveEdition	Edit Edges		G, T
+	Sketcher_CompExternal	External Geometry		G, X
+	Sketcher_CompLine	Polyline		G, M
+	Sketcher_CompSlot	Slot		G, S
+	Sketcher_ConstrainAngle	Angle Dimension		K, A
+	Sketcher_ConstrainBlock	Block Constraint		K, B
+	Sketcher_ConstrainDiameter	Diameter Dimension		K, O
+	Sketcher_ConstrainDistance	Distance Dimension		K, D
+	Sketcher_ConstrainDistanceX	Horizontal Dimension		L
+	Sketcher_ConstrainDistanceY	Vertical Dimension		I
+	Sketcher_ConstrainEqual	Equal Constraint	own:swap	E
+	Sketcher_ConstrainHorVer	Horizontal/Vertical Constraint	own:lock-turn	A
+	Sketcher_ConstrainHorizontal	Horizontal Constraint		H
+	Sketcher_ConstrainLock	Lock Position	own:lock	K, L
+	Sketcher_ConstrainParallel	Parallel Constraint	own:layers	P
+	Sketcher_ConstrainPerpendicular	Perpendicular Constraint	own:axes	N
+	Sketcher_ConstrainPointOnObject	Point-On-Object Constraint		O
+	Sketcher_ConstrainRadiam	Radius/Diameter Dimension		K, S
+	Sketcher_ConstrainRadius	Radius Dimension		K, R
+	Sketcher_ConstrainSnellsLaw	Refraction Constraint		K, W
+	Sketcher_ConstrainSymmetric	Symmetric Constraint	own:mirror	S
+	Sketcher_ConstrainTangent	Tangent/Collinear Constraint	own:arc	T
+	Sketcher_ConstrainVertical	Vertical Constraint		V
+	Sketcher_Copy	Copy		Z, C
+	Sketcher_Create3PointArc	Arc From 3 Points		G, 3, A
+	Sketcher_Create3PointCircle	Circle From 3 Points		G, 3, C
+	Sketcher_CreateArc	Arc From Center	own:arc	G, A
+	Sketcher_CreateArcOfEllipse	Elliptical Arc		G, E, A
+	Sketcher_CreateArcOfHyperbola	Hyperbolic Arc		G, H
+	Sketcher_CreateArcOfParabola	Parabolic Arc		G, J
+	Sketcher_CreateArcSlot	Arc Slot		G, S, 2
+	Sketcher_CreateBSpline	B-Spline	own:spline	G, B, B
+	Sketcher_CreateBSplineByInterpolation	B-Spline From Knots		G, B, I
+	Sketcher_CreateChamfer	Chamfer	own:chamfer	G, F, C
+	Sketcher_CreateCircle	Circle From Center	own:circle	G, C
+	Sketcher_CreateEllipseBy3Points	Ellipse From 3 Points		G, 3, E
+	Sketcher_CreateEllipseByCenter	Ellipse From Center	own:ellipse	G, E, E
+	Sketcher_CreateFillet	Fillet	own:fillet	G, F, F
+	Sketcher_CreateHeptagon	Heptagon		G, P, 7
+	Sketcher_CreateHexagon	Hexagon		G, P, 6
+	Sketcher_CreateLine	Line	own:line	G, L
+	Sketcher_CreateOblong	Rounded Rectangle		G, O
+	Sketcher_CreateOctagon	Octagon		G, P, 8
+	Sketcher_CreatePentagon	Pentagon		G, P, 5
+	Sketcher_CreatePeriodicBSpline	Periodic B-Spline		G, B, P
+	Sketcher_CreatePeriodicBSplineByInterpolation	Periodic B-Spline From Knots		G, B, O
+	Sketcher_CreatePoint	Point	own:point	G, Y
+	Sketcher_CreatePolyline	Polyline	own:sketch	G, M
+	Sketcher_CreateRectangle	Rectangle	own:rectangle	G, R
+	Sketcher_CreateRectangle_Center	Centered Rectangle		G, V
+	Sketcher_CreateRegularPolygon	Polygon	own:polygon	G, P, R
+	Sketcher_CreateSlot	Slot	own:slot	G, S
+	Sketcher_CreateSquare	Square		G, P, 4
+	Sketcher_CreateTriangle	Triangle		G, P, 3
+	Sketcher_Dimension	Dimension	own:dimension	D
+	Sketcher_Extend	Extend Edge	own:extend	G, Q
+	Sketcher_Intersection	External Intersection		G, I
+	Sketcher_Move	Move		Z, M
+	Sketcher_Offset	Offset	own:offset	Z, T
+	Sketcher_Projection	External Projection	own:project	G, X
+	Sketcher_RectangularArray	Rectangular Array		Z, A
+	Sketcher_RemoveAxesAlignment	Remove Axes Alignment		Z, R
+	Sketcher_RestoreInternalAlignmentGeometry	Toggle Internal Geometry		Z, I
+	Sketcher_Rotate	Rotate / Polar Transform	own:circular-pattern	Z, P
+	Sketcher_Scale	Scale	own:scale	Z, P, S
+	Sketcher_SelectConflictingConstraints	Select Conflicting Constraints		Z, P, C
+	Sketcher_SelectConstraints	Select Associated Constraints		Z, K
+	Sketcher_SelectElementsAssociatedWithConstraints	Select Associated Geometry		Z, E
+	Sketcher_SelectElementsWithDoFs	Select Under-Constrained Elements		Z, F
+	Sketcher_SelectHorizontalAxis	Select Horizontal Axis		Z, H
+	Sketcher_SelectOrigin	Select Origin		Z, O
+	Sketcher_SelectRedundantConstraints	Select Redundant Constraints		Z, P, R
+	Sketcher_SelectVerticalAxis	Select Vertical Axis		Z, V
+	Sketcher_Split	Split Edge	own:split	G, Z
+	Sketcher_Symmetry	Mirror	own:mirror	Z, S
+	Sketcher_ToggleActiveConstraint	Toggle Constraints		K, Z
+	Sketcher_ToggleDrivingConstraint	Toggle Driving/Reference Constraints		K, X
+	Sketcher_Translate	Move / Array Transform	own:move	W
+	Sketcher_Trimming	Trim Edge	own:trim	G, T
+	Sketcher_ViewSection	Toggle Section View		Q, S
+	Sketcher_ViewSketch	Align View to Sketch	own:sketch	Q, P
+	Std_AxisCross	Toggle Axis Cross		A, C
+	Std_BoxElementSelection	Box Element Selection		Shift+E
+	Std_BoxSelection	Box Selection	own:select-all	Shift+B
+	Std_ClarifySelection	Clarify Selection		G, G
+	Std_DlgPreferences	Preferences	own:settings	Ctrl+Comma
+	Std_DockOverlayMouseTransparent	Bypass Mouse Events in Overlay Panels		T, T
+	Std_DockOverlayToggleBottom	Toggle Bottom		Ctrl+Down
+	Std_DockOverlayToggleLeft	Toggle Left		Ctrl+Left
+	Std_DockOverlayToggleRight	Toggle Right		Ctrl+Right
+	Std_DockOverlayToggleTop	Toggle Top		Ctrl+Up
+	Std_Export	Export		Ctrl+E
+	Std_FreezeViews	Freeze Display		Shift+F
+	Std_Import	Import	own:insert	Ctrl+Shift+I
+	Std_LinkSelectLinked	Go to Linked Object		S, G
+	Std_LinkSelectLinkedFinal	Go to Deepest Linked Object		S, D
+	Std_MainFullscreen	Fullscreen		Alt+F11
+	Std_OrthographicCamera	Orthographic View		V, O
+	Std_PerspectiveCamera	Perspective View		V, P
+	Std_Properties	Properties		Alt+Enter
+	Std_RecallWorkingView	Recall Working View		End
+	Std_SelBack	Selection Back		S, B
+	Std_SelForward	Selection Forward		S, F
+	Std_SelectAll	Select All	own:select-all	Ctrl+A
+	Std_StoreWorkingView	Store Working View		Shift+End
+	Std_ToggleNavigation	Toggle Navigation/Edit Mode		Esc
+	Std_ToggleTransparency	Toggle Transparency		V, T
+	Std_ToggleVisibility	Toggle Visibility	own:eye	Space
+	Std_TreeDrag	Initiate Dragging		T, D
+	Std_TreePreSelection	Preselection		T, 4
+	Std_TreeRecordSelection	Record Selection		T, 5
+	Std_TreeSelection	Go to Selection		T, G
+	Std_TreeSyncPlacement	Sync Placement		T, 3
+	Std_TreeSyncSelection	Sync Selection		T, 2
+	Std_TreeSyncView	Sync View		T, 1
+	Std_ViewBottom	Bottom	own:bottom	5
+	Std_ViewBoxZoom	Box Zoom	own:find	Ctrl+B
+	Std_ViewDock	Docked		V, D
+	Std_ViewFitAll	Fit All	own:full-screen	V, F
+	Std_ViewFitSelection	Fit Selection	own:zoom-in	V, S
+	Std_ViewFront	Front	own:front	1
+	Std_ViewFullscreen	Fullscreen		F11
+	Std_ViewHome	Home	own:home	Home
+	Std_ViewIsometric	Isometric	own:iso	0
+	Std_ViewLeft	Left	own:left	6
+	Std_ViewRear	Rear	own:back	4
+	Std_ViewRight	Right	own:right	3
+	Std_ViewRotateLeft	Rotate Left	own:rotate-left	Shift+Left
+	Std_ViewRotateRight	Rotates Right	own:rotate-right	Shift+Right
+	Std_ViewTop	Top	own:top	2
+	Std_ViewUndock	Undocked		V, U

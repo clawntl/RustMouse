@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use rustmouse_appext::{DIRECTORY, Element};
 
-use crate::profile::{Action, PROFILES, Profile};
+use crate::profile::{Action, LINUX, PROFILES, Profile};
 use crate::tables;
 
 /// A command of an application.
@@ -94,6 +94,31 @@ fn sent(text: &str) -> Option<Vec<Command>> {
     Some(out)
 }
 
+/// The program that has the bridge for web pages.
+pub const SERVER: &str = if LINUX {
+    "rustmouse-session"
+} else {
+    "3DxService.exe"
+};
+
+/// The user's folder for what programs keep on this computer.
+pub fn data_folder() -> Option<PathBuf> {
+    let set = |name| {
+        let value = std::env::var_os(name).map(PathBuf::from);
+        value.filter(|v| v.is_absolute())
+    };
+    if cfg!(windows) {
+        return set("LOCALAPPDATA");
+    }
+    set("XDG_DATA_HOME").or_else(|| Some(set("HOME")?.join(".local/share")))
+}
+
+/// Where applications leave their files.
+pub fn files_folder() -> Option<PathBuf> {
+    let name = if LINUX { "RustMouse/ext" } else { DIRECTORY };
+    Some(data_folder()?.join(name))
+}
+
 /// The newest file of a kind (`commands`, `images`) that an application left
 /// (`docs/spec/spaceware-ipc.md` §8), or else what was kept of it.
 pub fn sent_file(profile: &Profile, kind: &str) -> Option<PathBuf> {
@@ -103,7 +128,7 @@ pub fn sent_file(profile: &Profile, kind: &str) -> Option<PathBuf> {
 
 /// The files are there only while the application is connected.
 fn left_file(profile: &Profile, kind: &str) -> Option<PathBuf> {
-    let folder = Path::new(&std::env::var_os("LOCALAPPDATA")?).join(DIRECTORY);
+    let folder = files_folder()?;
     let end = format!(".{kind}.xml");
     let mut files: Vec<_> = std::fs::read_dir(folder)
         .ok()?
@@ -115,11 +140,7 @@ fn left_file(profile: &Profile, kind: &str) -> Option<PathBuf> {
         let head = head(path).unwrap_or_default().to_ascii_lowercase();
         let exe = |name: &str| {
             // Pages connect through the bridge, in the installed server.
-            let name = if name == "Onshape" {
-                "3DxService.exe"
-            } else {
-                name
-            };
+            let name = if name == "Onshape" { SERVER } else { name };
             let name = name.to_ascii_lowercase();
             head.contains(&format!("<executablename>{name}<"))
         };
@@ -128,14 +149,14 @@ fn left_file(profile: &Profile, kind: &str) -> Option<PathBuf> {
 }
 
 fn kept_file(profile: &Profile, kind: &str) -> Option<PathBuf> {
-    let folder = Path::new(&std::env::var_os("LOCALAPPDATA")?).join(r"RustMouse\sent");
+    let folder = data_folder()?.join("RustMouse/sent");
     Some(folder.join(format!("{}.{kind}.xml", profile.title)))
 }
 
 /// Keeps copies of what applications left, so that their commands and icons
 /// can be chosen while they do not run.
 pub fn keep() {
-    for profile in &PROFILES {
+    for profile in PROFILES {
         for kind in ["commands", "images"] {
             let Some((from, to)) = left_file(profile, kind).zip(kept_file(profile, kind)) else {
                 continue;
@@ -197,7 +218,7 @@ mod tests {
     /// Whatever the keys and menus of a profile do can be chosen, too.
     #[test]
     fn profiles_use_known_commands() {
-        for profile in &PROFILES {
+        for profile in PROFILES {
             let known = known(profile);
             for (bank, keys) in profile.banks {
                 for (_, action) in *keys {

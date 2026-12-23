@@ -1,10 +1,11 @@
 //! Draws the radial menus of an application, with their icons, into pictures
 //! instead of on the screen:
-//! `menus <folder> <dark|light> <application name> <path of its exe> <pid>`
+//! `menus <folder> <dark|light> <application name> <path of its exe> <pid> [soft]`.
+//! The last draws them as on Linux.
 
 #[cfg(windows)]
 fn main() {
-    use rustmouse_radial::{Theme, render};
+    use rustmouse_radial::{Theme, render, soft};
 
     let args: Vec<String> = std::env::args().skip(1).collect();
     let theme = match args[1].as_str() {
@@ -17,7 +18,10 @@ fn main() {
         let start = std::time::Instant::now();
         let shown = rmservice::icons::menu(menu, args[3].as_ref(), pid);
         let read = start.elapsed();
-        let (pixels, size) = render(&shown, theme, 1.0, Some(1)).expect("render");
+        let (pixels, size) = match args.get(5) {
+            Some(_) => soft::render(&shown, theme, 1.0, Some(1)).expect("render"),
+            None => render(&shown, theme, 1.0, Some(1)).expect("render"),
+        };
         let without = shown.items.iter().filter(|i| i.icon.is_none());
         println!(
             "{}: read {read:?}, all {:?}, without icon: {:?}",

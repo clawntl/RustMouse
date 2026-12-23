@@ -1,0 +1,45 @@
+[package]
+name = "rustmouse-session"
+description = "RustMouse's program in the user's session on Linux: keys, menus, web pages and older programs"
+version.workspace = true
+edition.workspace = true
+rust-version = "1.95"
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+evdev = "0.13"
+ksni = { version = "0.3", default-features = false, features = ["async-io", "blocking"] }
+rmservice = { path = "../rmservice" }
+rustix = { version = "1", features = ["event", "fs", "process"] }
+rustmouse-appext = { path = "../../crates/appext" }
+rustmouse-hid = { path = "../../crates/hid" }
+rustmouse-nlserver = { path = "../nlserver" }
+rustmouse-options = { path = "../../crates/options" }
+rustmouse-radial = { path = "../../crates/radial" }
+rustmouse-siapp = { path = "../../crates/siapp" }
+rustmouse-spnavd = { path = "../spnavd" }
+rustmouse-spw-proto = { path = "../../crates/spw-proto" }
+rustmouse-tdxnavlib = { path = "../tdxnavlib" }
+serde = "1"
+signal-hook = "0.3"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
+wayland-client = "0.31"
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+x11rb = { version = "0.13", features = ["xkb", "xtest"] }
+xkeysym = "0.2"
+zbus = "5"
+
+# For tests/pages.rs, which has its page from nlserver's tests.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+rustmouse-nl-proto = { path = "../../crates/nl-proto" }
+serde_json = "1"
+tokio = { version = "1", default-features = false, features = ["rt", "net", "time", "macros", "io-util"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }

@@ -76,7 +76,7 @@ impl Window {
     }
 
     /// For siappdll to post to.
-    pub fn hwnd(&self) -> HWND {
+    pub fn target(&self) -> HWND {
         self.hwnd as HWND
     }
 
@@ -93,8 +93,8 @@ impl Drop for Window {
         // SAFETY: our window. DestroyWindow works only in its own thread;
         // elsewhere the window destroys itself on WM_CLOSE.
         unsafe {
-            if DestroyWindow(self.hwnd()) == 0 {
-                PostMessageW(self.hwnd(), WM_CLOSE, 0, 0);
+            if DestroyWindow(self.target()) == 0 {
+                PostMessageW(self.target(), WM_CLOSE, 0, 0);
             }
         }
     }

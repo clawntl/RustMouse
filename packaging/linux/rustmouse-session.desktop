@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=RustMouse
+Comment=Buttons, menus and web pages for the 3D mouse
+Exec=rustmouse-session --at-sign-in
+TryExec=rustmouse-session
+Icon=rustmouse-settings
+Terminal=false
+NoDisplay=true

@@ -39,10 +39,32 @@ pub(crate) const CA: &str = "ca.crt";
 const SERVER: &str = "server.crt";
 const KEY: &str = "server.key";
 
-/// `%LOCALAPPDATA%\RustMouse\web`, where only this user can read the key.
+/// `%LOCALAPPDATA%\RustMouse\web`, or `~/.local/share/RustMouse/web`, where
+/// only this user can read the key.
 pub fn folder() -> Option<PathBuf> {
-    let base = std::env::var_os("LOCALAPPDATA")?;
-    Some(PathBuf::from(base).join("RustMouse").join("web"))
+    let set = |name| std::env::var_os(name).map(PathBuf::from);
+    let base = if cfg!(windows) {
+        set("LOCALAPPDATA")
+    } else {
+        let base = set("XDG_DATA_HOME").filter(|b| b.is_absolute());
+        base.or_else(|| Some(set("HOME")?.join(".local/share")))
+    };
+    Some(base?.join("RustMouse").join("web"))
+}
+
+/// Writes a file that only this user can read. On Windows the folder sees to
+/// that.
+fn write_secret(path: &Path, text: &str) -> std::io::Result<()> {
+    use std::io::Write;
+
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options.open(path)?.write_all(text.as_bytes())
 }
 
 /// The certificates and the server's key, as PEM.
@@ -109,7 +131,7 @@ impl Identity {
     /// Keeps the certificates and the key.
     pub fn save(&self, folder: &Path) -> std::io::Result<()> {
         std::fs::create_dir_all(folder)?;
-        std::fs::write(folder.join(KEY), &self.key)?;
+        write_secret(&folder.join(KEY), &self.key)?;
         std::fs::write(folder.join(SERVER), &self.server)?;
         std::fs::write(folder.join(CA), &self.ca)
     }

@@ -12,8 +12,9 @@ use std::time::Duration;
 
 use rustmouse_hid::devices::ButtonMap;
 use rustmouse_hid::win::{Device as HidDevice, DeviceInfo, enumerate};
-use rustmouse_hid::{Axes, Decoder, Event, VirtualKey, button_to_vkey};
+use rustmouse_hid::{Decoder, Event, button_to_vkey};
 
+pub use crate::input::Input;
 use crate::server::Device;
 use crate::win::InputSender;
 
@@ -21,27 +22,6 @@ use crate::win::InputSender;
 const SCAN_INTERVAL: Duration = Duration::from_secs(2);
 /// How often a reader checks whether it should stop.
 const READ_TIMEOUT: Duration = Duration::from_millis(500);
-
-/// Input from the device layer to the server loop.
-#[derive(Debug, Clone)]
-pub enum Input {
-    /// A device arrived.
-    Added(Device),
-    /// The device with this path went away.
-    Removed(String),
-    /// New axis values, HID frame.
-    Motion(Axes),
-    /// A key changed.
-    Button(VirtualKey, bool),
-    /// The radial menu with this number closed, with the chosen item.
-    Menu(u32, Option<usize>),
-    /// SolidCraft connected or went away.
-    Bridge(crate::bridge::News),
-    /// An event for the client that has the device, made by an action.
-    Event(rustmouse_spw_proto::event::Event),
-    /// The user has chosen Quit.
-    Quit,
-}
 
 /// Running device threads; stops them on drop.
 pub struct Monitor {

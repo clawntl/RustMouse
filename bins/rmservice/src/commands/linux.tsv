@@ -1,0 +1,39 @@
+# Shortcuts that most applications have, and those of KDE Plasma's desktop. The names are those of windows.tsv.
+	windows.copy	Copy	own:copy	Ctrl+C
+	windows.cut	Cut	own:cut	Ctrl+X
+	windows.paste	Paste	own:paste	Ctrl+V
+	windows.undo	Undo	own:undo	Ctrl+Z
+	windows.redo	Redo	own:redo	Ctrl+Y
+	windows.select_all	Select All	own:select-all	Ctrl+A
+	windows.delete	Delete	own:delete	Delete
+	windows.find	Find	own:find	Ctrl+F
+	windows.new	New	own:new	Ctrl+N
+	windows.open	Open	own:open	Ctrl+O
+	windows.save	Save	own:save	Ctrl+S
+	windows.print	Print	own:print	Ctrl+P
+	windows.cancel	Esc	own:esc	Esc
+	windows.enter	Enter	own:enter	Enter
+	windows.close_tab	Close Tab	own:close	Ctrl+W
+	windows.next_tab	Next Tab	own:arrow-right	Ctrl+Tab
+	windows.previous_tab	Previous Tab	own:arrow-left	Ctrl+Shift+Tab
+	windows.zoom_in	Zoom In	own:zoom-in	Ctrl+=
+	windows.zoom_out	Zoom Out	own:zoom-out	Ctrl+-
+	windows.close_window	Close Window	own:close	Alt+F4
+	windows.switch_window	Last Window	own:swap	Alt+Tab
+	windows.task_view	Task View	own:windows	Win+W
+	windows.desktop	Show Desktop	own:desktop	Win+D
+	windows.maximize	Maximize Window	own:full-screen	Win+PageUp
+	windows.minimize	Minimize Window	own:minimize	Win+PageDown
+	windows.snap_left	Window to the Left	own:arrow-left	Win+Left
+	windows.snap_right	Window to the Right	own:arrow-right	Win+Right
+	windows.explorer	File Manager	own:folder	Win+E
+	windows.screenshot	Screenshot	own:screenshot	PrintScreen
+	windows.clipboard	Clipboard History	own:paste	Win+V
+	windows.play	Play / Pause	own:play	MediaPlay
+	windows.next	Next Track	own:next	MediaNext
+	windows.previous	Previous Track	own:previous	MediaPrevious
+	windows.volume_up	Volume Up	own:volume-up	VolumeUp
+	windows.volume_down	Volume Down	own:volume-down	VolumeDown
+	windows.mute	Mute	own:mute	VolumeMute
+	windows.browser_back	Browser Back	own:arrow-left	BrowserBack
+	windows.browser_forward	Browser Forward	own:arrow-right	BrowserForward

@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use crate::profile::KeyStroke;
+use crate::profile::{KeyStroke, LINUX};
 use crate::shortcut;
 
 /// A line of a list.
@@ -21,8 +21,19 @@ pub struct Entry {
     pub keys: &'static str,
 }
 
-/// Shortcuts of Windows, and those most applications have.
-pub const EVERYWHERE: &str = include_str!("commands/windows.tsv");
+/// Shortcuts of the desktop, and those most applications have.
+pub const EVERYWHERE: &str = if LINUX {
+    include_str!("commands/linux.tsv")
+} else {
+    include_str!("commands/windows.tsv")
+};
+const KICAD: &str = if LINUX {
+    include_str!("commands/kicad-linux.tsv")
+} else {
+    include_str!("commands/kicad.tsv")
+};
+const FREECAD: &str = include_str!("commands/freecad.tsv");
+const BLENDER: &str = include_str!("commands/blender.tsv");
 const ORCASLICER: &str = include_str!("commands/orcaslicer.tsv");
 const SOLIDCRAFT: &str = include_str!("commands/solidcraft.tsv");
 
@@ -31,7 +42,9 @@ pub fn of(title: &str) -> impl Iterator<Item = Entry> {
     entries(match title {
         "Onshape" => include_str!("commands/onshape.tsv"),
         "SolidWorks" => include_str!("commands/solidworks.tsv"),
-        "KiCad" => include_str!("commands/kicad.tsv"),
+        "KiCad" => KICAD,
+        "FreeCAD" => FREECAD,
+        "Blender" => BLENDER,
         "Fusion" => include_str!("commands/fusion.tsv"),
         "OrcaSlicer" => ORCASLICER,
         "SolidCraft" => SOLIDCRAFT,
@@ -58,8 +71,14 @@ pub fn entries(list: &'static str) -> impl Iterator<Item = Entry> {
 pub fn keys(id: &str) -> Option<&'static [KeyStroke]> {
     static ALL: OnceLock<HashMap<&str, Vec<KeyStroke>>> = OnceLock::new();
     let all = ALL.get_or_init(|| {
+        let more: &[&str] = if LINUX {
+            &[KICAD, FREECAD, BLENDER]
+        } else {
+            &[]
+        };
         let typed = [EVERYWHERE, ORCASLICER, SOLIDCRAFT]
             .into_iter()
+            .chain(more.iter().copied())
             .flat_map(entries);
         typed
             .filter_map(|e| Some((e.id, shortcut::parse(e.keys)?)))

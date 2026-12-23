@@ -17,12 +17,21 @@ use std::sync::atomic::{AtomicU8, Ordering};
 #[cfg(windows)]
 mod draw;
 pub mod icon;
+#[cfg(target_os = "linux")]
+mod linux;
+mod look;
+pub mod soft;
 #[cfg(windows)]
 mod win;
 
 #[cfg(windows)]
-pub use draw::{Canvas, Glow, Theme, render};
+pub use draw::{Canvas, render};
 pub use icon::draw as draw_icon;
+#[cfg(target_os = "linux")]
+pub use linux::{animations, open};
+pub use look::{Glow, Theme};
+#[cfg(not(windows))]
+pub use soft::{Canvas, render};
 #[cfg(windows)]
 pub use win::{animations, open};
 
@@ -90,7 +99,7 @@ impl Control {
         self.0.store(CLOSE, Ordering::Relaxed);
     }
 
-    #[cfg_attr(not(windows), allow(dead_code))]
+    #[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
     fn take(&self) -> u8 {
         self.0.swap(NOTHING, Ordering::Relaxed)
     }

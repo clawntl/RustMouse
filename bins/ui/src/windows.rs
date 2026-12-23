@@ -13,7 +13,6 @@ use eframe::egui::ColorImage;
 use rmservice::icons;
 use rmservice::profile::{PROFILES, Profile};
 use rmservice::settings::{self, Light, Program, Settings};
-use rmservice::startup;
 use rustmouse_hid::{Decoder, button_to_vkey};
 use rustmouse_siapp::{Connection, Event};
 use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM};
@@ -41,6 +40,19 @@ use crate::news::{News, Teller, title};
 pub const KEYS: bool = true;
 /// The window can look for new versions and install them.
 pub const UPDATES: bool = true;
+/// The card for what follows.
+pub const DESKTOP: &str = "Windows and browsers";
+/// The switch for starting when the user signs in, and why.
+pub const START: &str = "Start with Windows";
+pub const START_HINT: &str = "Most applications only find the device while RustMouse runs";
+/// What setting up web pages needs, and what to say if it fails.
+pub const WEB_HINT: &str = "Needs a certificate for this computer. Windows asks you to allow it";
+pub const WEB_FAILED: &str = "Web pages are not set up: Windows did not add the certificate";
+/// What the browser needs besides that: a name, a hint and a page.
+pub const SCRIPT: Option<(&str, &str, &str)> = None;
+/// The options for a server that stays.
+pub const STAY: &[&str] = &["--stay"];
+pub use rmservice::startup::{installed as installed_server, run_server, web_is_set_up};
 /// What the look "System" follows.
 pub const FOLLOWS: &str = "System follows the setting of Windows";
 /// What the light can be, for people.
@@ -64,7 +76,7 @@ pub fn known() -> Vec<&'static str> {
 /// Those of them that can be used here: Onshape once web pages are set up.
 pub fn installed() -> Vec<&'static str> {
     let is = |p: &&Profile| match p.title {
-        "Onshape" => startup::web_is_set_up(),
+        "Onshape" => web_is_set_up(),
         _ => icons::is_installed(p),
     };
     PROFILES.iter().filter(is).map(|p| p.title).collect()

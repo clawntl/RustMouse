@@ -23,9 +23,9 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use rustmouse_appext::{DIRECTORY, image_data};
+use rustmouse_appext::image_data;
 
-use crate::commands::sent_file;
+use crate::commands::{files_folder, sent_file};
 use crate::profile::{self, Action, Click, Menu, Motion, Profile};
 use crate::settings::Does;
 use crate::{drawings, tables};
@@ -84,6 +84,11 @@ pub fn is_installed(profile: &Profile) -> bool {
 }
 
 /// Where an application is installed, if it is one whose files have icons.
+#[cfg(not(windows))]
+use files::installed;
+
+/// Where an application is installed, if it is one whose files have icons.
+#[cfg(windows)]
 fn installed(title: &str) -> Option<PathBuf> {
     let folder = |name| std::env::var_os(name).map(PathBuf::from);
     let programs = folder("ProgramFiles")?;
@@ -184,8 +189,9 @@ impl Icons {
                 std::fs::read(folder.join(FUSION_FILE)).ok()
             }
             "OrcaSlicer" => {
-                let file = self.folder.join(ORCASLICER).join(format!("{name}.svg"));
-                std::fs::read(file).ok()
+                let name = format!("{name}.svg");
+                let read = |f: &&str| std::fs::read(self.folder.join(f).join(&name)).ok();
+                ORCASLICER.iter().find_map(read)
             }
             _ => None,
         }
@@ -222,7 +228,8 @@ impl Icons {
                 found.into_iter().map(app).collect()
             }
             Some("OrcaSlicer") => {
-                let files = std::fs::read_dir(self.folder.join(ORCASLICER));
+                let folders = ORCASLICER.iter().map(|f| self.folder.join(f));
+                let files = folders.filter_map(|f| std::fs::read_dir(f).ok()).next();
                 let names = files.into_iter().flatten().flatten().filter_map(|f| {
                     let name = f.file_name().into_string().ok()?;
                     let name = name.strip_suffix(".svg")?;
@@ -279,7 +286,13 @@ pub fn title(name: &str) -> String {
 /// Fusion's toolbar icons: a folder for each, with this file in it.
 const FUSION: &str = r"Fusion\UI\FusionUI\Resources";
 const FUSION_FILE: &str = "32x32@2x.png";
-const ORCASLICER: &str = r"resources\images";
+/// Next to the program, and as packages for Linux have it.
+const ORCASLICER: [&str; 4] = [
+    "resources/images",
+    "../resources/images",
+    "../share/OrcaSlicer/images",
+    "../share/orca-slicer/images",
+];
 
 /// The folders with an icon of Fusion, inside `folder`.
 fn folders(folder: &Path, name: &str, found: &mut Vec<String>) {
@@ -306,7 +319,7 @@ fn folders(folder: &Path, name: &str, found: &mut Vec<String>) {
 fn kicad(programs: &Path) -> &'static HashMap<String, Vec<u8>> {
     static ALL: OnceLock<HashMap<String, Vec<u8>>> = OnceLock::new();
     ALL.get_or_init(|| {
-        let archive = programs.join(r"..\share\kicad\resources\images.tar.gz");
+        let archive = programs.join("../share/kicad/resources/images.tar.gz");
         let mut tar = Vec::new();
         // KiCad 10.0's has 15 megabytes; what follows a limit is left out.
         let read = std::fs::File::open(archive).and_then(|f| {
@@ -348,7 +361,7 @@ fn unpack(mut tar: &[u8]) -> impl Iterator<Item = (&str, &[u8])> {
 /// The newest images file of a process. It has one for each connection, with
 /// the same commands.
 fn images_file(pid: u32) -> Option<PathBuf> {
-    let folder = Path::new(&std::env::var_os("LOCALAPPDATA")?).join(DIRECTORY);
+    let folder = files_folder()?;
     let start = format!("{pid}.");
     std::fs::read_dir(folder)
         .ok()?
@@ -438,7 +451,7 @@ mod tests {
     /// here, if any.
     #[test]
     fn icons_of_installed_applications() {
-        for app in &profile::PROFILES {
+        for app in profile::PROFILES {
             if installed(app.title).is_none() {
                 continue;
             }

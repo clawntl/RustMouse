@@ -129,6 +129,15 @@ pub trait Platform {
     fn menu(&mut self, control: MenuControl);
     /// Executable name of a process; empty if unknown.
     fn exe_name(&mut self, pid: u32) -> String;
+    /// The button bank that a process uses now, if it has no connection to say
+    /// so and that is known; else "".
+    fn bank(&mut self, _pid: u32) -> &'static str {
+        ""
+    }
+    /// Gives a key of the device to the application in front, which has no
+    /// connection here, because the user chose it in a menu, or gave another
+    /// key this meaning.
+    fn give_key(&mut self, _key: VirtualKey) {}
 }
 
 /// What happens to the radial menu.
@@ -263,8 +272,8 @@ struct Waiting {
 }
 
 /// What [`Motion`] actions changed.
-#[derive(Debug, Clone, Copy)]
-struct Changed {
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Changed {
     /// Turning and moving are off.
     turn: bool,
     moves: bool,
@@ -273,7 +282,8 @@ struct Changed {
 }
 
 impl Changed {
-    const NOTHING: Self = Self {
+    /// As the settings say.
+    pub const NOTHING: Self = Self {
         turn: false,
         moves: false,
         dominant: false,
@@ -292,7 +302,8 @@ impl Changed {
         }
     }
 
-    fn apply(&self, speed: &Speed) -> Speed {
+    /// A speed with the changes.
+    pub fn apply(&self, speed: &Speed) -> Speed {
         let mut speed = *speed;
         for (i, off) in speed.off.iter_mut().enumerate() {
             *off |= if i < 3 { self.moves } else { self.turn };
@@ -582,7 +593,8 @@ impl Server {
             Some(c) => self.settings.replaced(&c.settings, &c.bank, key),
             None => {
                 let exe = p.exe_name(self.foreground);
-                self.settings.unconnected(&exe, key).is_some()
+                let bank = p.bank(self.foreground);
+                self.settings.unconnected(&exe, bank, key).is_some()
             }
         }
     }
@@ -1290,6 +1302,11 @@ impl Server {
         }
     }
 
+    /// The process that owns it.
+    pub fn foreground(&self) -> u32 {
+        self.foreground
+    }
+
     /// Picks the connection that gets events: the one that grabbed the
     /// device (NavLib clients do, also when their UI is in another process,
     /// like the browser bridge), else the newest one of the foreground
@@ -1495,7 +1512,8 @@ impl Server {
             Some(c) => self.settings.extra(&c.settings, &c.bank, key, press),
             None => {
                 let exe = p.exe_name(self.foreground);
-                self.settings.extra_unconnected(&exe, key, press)
+                let bank = p.bank(self.foreground);
+                self.settings.extra_unconnected(&exe, bank, key, press)
             }
         }
     }
@@ -1602,7 +1620,8 @@ impl Server {
         let Some(handle) = self.focused else {
             if pressed {
                 let exe = p.exe_name(self.foreground);
-                if let Some(action) = self.settings.unconnected(&exe, key) {
+                let bank = p.bank(self.foreground);
+                if let Some(action) = self.settings.unconnected(&exe, bank, key) {
                     self.alone(key, action, p);
                 }
             }
@@ -1621,6 +1640,7 @@ impl Server {
     fn alone(&mut self, key: VirtualKey, action: Action, p: &mut impl Platform) {
         match action {
             Action::Menu(menu) => self.open_menu(menu, key, None, p),
+            Action::Key(key) => p.give_key(key),
             action => {
                 self.ours(action, p);
             }
@@ -1759,9 +1779,16 @@ impl Server {
         };
         tracing::debug!(menu = open.menu.title, label, "chosen");
         let action = action.typed();
-        if let (false, Some(h)) = (self.ours(action, p), open.handle) {
-            self.act(h, action, true, p);
-            self.act(h, action, false, p);
+        if self.ours(action, p) {
+            return;
+        }
+        match (open.handle, action) {
+            (Some(h), action) => {
+                self.act(h, action, true, p);
+                self.act(h, action, false, p);
+            }
+            (None, Action::Key(key)) => p.give_key(key),
+            _ => {}
         }
     }
 
@@ -1791,6 +1818,11 @@ impl Server {
             self.emit(handle, &event, p);
         }
         self.pump_motion(now, p);
+    }
+
+    /// How the motion differs from the settings now.
+    pub fn changed(&self) -> Changed {
+        self.changed
     }
 
     /// The name of the device, if one is connected.

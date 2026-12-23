@@ -29,6 +29,13 @@ use crate::session::Session;
 
 /// The stock bridge's version. Pages may compare it.
 const VERSION: &str = "1.5.0.21893";
+/// A script for the browser's script manager. Onshape uses a 3D mouse only
+/// where the browser says that it runs on Windows or a Mac.
+#[cfg(not(windows))]
+pub const SCRIPT_PATH: &str = "/rustmouse.user.js";
+/// Written after how the project spacenav-ws gets around it (MIT license).
+#[cfg(not(windows))]
+const SCRIPT: &str = include_str!("rustmouse.user.js");
 /// For a handshake, a request, and for a message to leave.
 const PATIENCE: Duration = Duration::from_secs(10);
 /// The largest request head.
@@ -227,6 +234,15 @@ fn respond(head: &str, port: u16) -> String {
         values.next().map(|(_, v)| v.trim())
     };
     let known = target.split('?').next() == Some(NLPROXY_PATH);
+    #[cfg(not(windows))]
+    if method == Some("GET") && target.split('?').next() == Some(SCRIPT_PATH) {
+        return format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/javascript; charset=utf-8\r\n\
+             Content-Length: {}\r\nX-Content-Type-Options: nosniff\r\n\
+             Cache-Control: no-cache\r\nConnection: close\r\n\r\n{SCRIPT}",
+            SCRIPT.len()
+        );
+    }
     let (status, body) = match method {
         Some("GET") if known => {
             let info = NlProxyInfo {
@@ -361,6 +377,11 @@ mod tests {
         assert!(reply.contains("\r\nAccess-Control-Allow-Private-Network: true\r\n"));
 
         assert!(respond("GET / HTTP/1.1\r\n\r\n", 1).starts_with("HTTP/1.1 404 "));
+        #[cfg(not(windows))]
+        {
+            let script = respond("GET /rustmouse.user.js HTTP/1.1\r\n\r\n", 1);
+            assert!(script.starts_with("HTTP/1.1 200 ") && script.ends_with(SCRIPT));
+        }
         assert!(respond("POST /3dconnexion/nlproxy HTTP/1.1\r\n\r\n", 1).contains(" 405 "));
         assert!(respond("\r\n\r\n", 1).contains(" 405 "));
     }

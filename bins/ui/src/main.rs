@@ -2,9 +2,8 @@
 //! menus do in each application.
 //!
 //! It writes the settings file ([`rmservice::settings`]) after each change;
-//! the server reads it again within a second. On Linux the window tells the
-//! driver instead, which may not read the user's files, and has no pages for
-//! keys and menus yet. Nothing stays running when the window is closed.
+//! the server reads it again within a second. On Linux the window also tells the
+//! driver, which may not read the user's files. Nothing stays running when the window is closed.
 //!
 //! Its look comes from the `tidy-ui` crate alone, so that updating that crate
 //! restyles it.
@@ -28,7 +27,6 @@ mod graphics;
 mod model;
 mod news;
 mod pictures;
-#[cfg_attr(not(windows), path = "no_preview.rs")]
 mod preview;
 /// What the window needs from the system.
 #[cfg_attr(windows, path = "windows.rs")]

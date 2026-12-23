@@ -26,7 +26,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::VK_ESCAPE;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{Result, w};
 
-use crate::draw::{Canvas, Glow, Theme};
+use crate::draw::Canvas;
+use crate::look::{Glow, Theme};
 use crate::{CLOSE, Control, MARGIN, Menu, OUTER, PRESSED, RELEASED, item_at};
 
 /// Holding the device key at least this long means "choose on release".

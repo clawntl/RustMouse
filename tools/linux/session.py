@@ -6,6 +6,14 @@
   session.py window <folder>
                        after "systemd": the settings window, which needs a
                        screen (xvfb-run); puts pictures of it into the folder
+  session.py x11 <folder>
+  session.py sway <folder>
+                       after "systemd": keys, menus and older programs with
+                       rustmouse-session, on a screen of X11 (xvfb-run), and
+                       keys and menus on Wayland, for which it starts sway
+  session.py kwin <folder>
+                       the same for KDE's window manager, which it starts, with
+                       a pipe as the device and without the driver. Not as root
   session.py alone     starts the server itself, with a pipe as the device
 
 Made for GitHub's computers and for containers. The virtual SpaceMouse Pro moves
@@ -13,6 +21,7 @@ the view of every program that has a 3D mouse open.
 """
 
 import ctypes
+import glob
 import json
 import os
 import select
@@ -21,6 +30,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zlib
 
 PROGRAM = "/usr/lib/rustmouse/rustmouse-spnavd"
 SERVICE = "rustmouse-spnavd.service"
@@ -95,7 +105,7 @@ class Event(ctypes.Structure):
     _fields_ = [("type", ctypes.c_int), ("v", ctypes.c_int * 15)]
 
 
-spnav = ctypes.CDLL("libspnav.so.0")
+spnav = ctypes.CDLL("libspnav.so.0") if sys.argv[1] != "kwin" else None
 
 
 def events(count):
@@ -227,7 +237,9 @@ def with_window():
         device.report(bytes([1]) + struct.pack("<3h", 100, -200, 300))
         check("the speed of this program", events(1), [(1, 200, -600, 400, 0, 0, 0)])
         check("light off", device.light()[-1:], [b"\x04\x00"])
-        for name, page in [("general", ["general"]), ("kicad", ["KiCad"]), ("add", ["add"]),
+        for name, page in [("general", ["general"]), ("kicad", ["KiCad", "speed"]),
+                           ("keys", ["KiCad", "SCHEMATIC_EDITOR", "K1"]),
+                           ("menu", ["KiCad", "SCHEMATIC_EDITOR", "Menu", "1"]), ("add", ["add"]),
                            ("test", ["test", "sample"]), ("settings", ["settings"])]:
             for look in ["dark", "light"]:
                 file = f"{pictures}/{name}-{look}.png"
@@ -238,6 +250,342 @@ def with_window():
         window.terminate()
         window.wait(5)
     device.close()
+
+
+# The bits of the device's keys in its reports.
+MENU, K1, K2, K3, ESC = 0, 12, 13, 14, 22
+# What they do in the tests, for a program and for the older one.
+KEYS = {
+    "K1": {"keys": "Ctrl+S"},
+    "K2": {"text": "Hi, RustMouse!"},
+    "Menu": {"menu": {"title": "Test", "items": [
+        {"label": n, "does": {"text": n}, "icon": f"own:{i}"}
+        for n, i in [("Top", "star"), ("Right", "gear"), ("Bottom", "home"), ("Left", "check")]
+    ]}},
+}
+
+
+def press(device, bit):
+    device.report(bytes([3]) + (1 << bit).to_bytes(4, "little"))
+    time.sleep(0.05)
+    device.report(bytes([3]) + bytes(4))
+
+
+class Session:
+    """rustmouse-session, with settings of its own."""
+
+    def __init__(self, folder, apps, *args):
+        os.environ["XDG_CONFIG_HOME"] = f"{folder}/config"
+        os.environ["XDG_DATA_HOME"] = f"{folder}/data"
+        os.environ["RUSTMOUSE_LOG"] = "debug"
+        os.makedirs(f"{folder}/config/RustMouse")
+        with open(f"{folder}/config/RustMouse/settings.json", "w") as f:
+            json.dump({"apps": {a: {"buttons": {"": KEYS}} for a in apps}}, f)
+        self.log = f"{folder}/session.log"
+        with open(self.log, "w") as f:
+            self.process = subprocess.Popen(["rustmouse-session", *args], stderr=f)
+        time.sleep(3)
+        self.has("running")
+
+    def has(self, text, seconds=10):
+        """Waits until it has said something."""
+        end = time.time() + seconds
+        while time.time() < end:
+            with open(self.log) as f:
+                if text in f.read():
+                    print(f"ok: it said {text!r}")
+                    return
+            time.sleep(0.1)
+        sys.exit(f"FAILED: it did not say {text!r}")
+
+    def quit(self):
+        check("another one asks it to end", subprocess.run(["rustmouse-session", "--quit"]).returncode, 0)
+        check("it ended", self.process.wait(5), 0)
+
+    def show(self):
+        with open(self.log) as f:
+            print("--- rustmouse-session said:", f.read(), "---", sep="\n")
+
+
+class XWindow:
+    """A window of X11 with the keyboard, in front as window managers say it."""
+
+    def __init__(self, name):
+        self.x = ctypes.CDLL("libX11.so.6")
+        self.test = ctypes.CDLL("libXtst.so.6")
+        for f in ["XOpenDisplay", "XKeysymToString"]:
+            getattr(self.x, f).restype = ctypes.c_void_p
+        for f in ["XDefaultRootWindow", "XCreateSimpleWindow", "XInternAtom", "XLookupKeysym"]:
+            getattr(self.x, f).restype = ctypes.c_ulong
+        self.x.XKeysymToString.argtypes = [ctypes.c_ulong]
+        self.d = d = ctypes.c_void_p(self.x.XOpenDisplay(None))
+        root = ctypes.c_ulong(self.x.XDefaultRootWindow(d))
+        self.w = ctypes.c_ulong(self.x.XCreateSimpleWindow(d, root, 0, 0, 1280, 1024, 0, 0, 0x406080))
+        self.x.XSelectInput(d, self.w, ctypes.c_long(3))
+        self.put(self.w, "WM_CLASS", 31, 8, f"{name}\0{name}\0".encode())
+        self.x.XMapWindow(d, self.w)
+        self.x.XSync(d, 0)
+        self.x.XSetInputFocus(d, self.w, 0, ctypes.c_ulong(0))
+        self.put(root, "_NET_ACTIVE_WINDOW", 33, 32, struct.pack("<Q", self.w.value))
+
+    def put(self, window, name, kind, size, data):
+        atom = ctypes.c_ulong(self.x.XInternAtom(self.d, name.encode(), 0))
+        count = len(data) if size == 8 else len(data) // 8
+        self.x.XChangeProperty(self.d, window, atom, ctypes.c_ulong(kind), size, 0, data, count)
+        self.x.XSync(self.d, 0)
+
+    def events(self, seconds):
+        end = time.time() + seconds
+        while time.time() < end:
+            if self.x.XPending(self.d):
+                e = ctypes.create_string_buffer(192)
+                self.x.XNextEvent(self.d, e)
+                yield e
+            else:
+                time.sleep(0.005)
+
+    def keys(self):
+        """The keys that arrived, and the text that they make."""
+        keys, text = [], ""
+        for e in self.events(1.5):
+            kind = struct.unpack_from("<i", e)[0]
+            if kind in (2, 3):
+                sym = self.x.XLookupKeysym(e, 0)
+                keys.append((ctypes.string_at(self.x.XKeysymToString(sym)).decode(), kind == 2))
+                out = ctypes.create_string_buffer(8)
+                if kind == 2:
+                    text += out.raw[: self.x.XLookupString(e, out, 8, None, None)].decode()
+        return keys, text
+
+    def pointer(self, x, y):
+        self.test.XTestFakeMotionEvent(self.d, -1, x, y, ctypes.c_ulong(0))
+        self.x.XSync(self.d, 0)
+        time.sleep(0.4)
+
+    def click(self):
+        for down in [1, 0]:
+            self.test.XTestFakeButtonEvent(self.d, 1, down, ctypes.c_ulong(0))
+            self.x.XSync(self.d, 0)
+            time.sleep(0.1)
+
+
+def on_x11():
+    pictures = os.path.abspath(sys.argv[2])
+    os.makedirs(pictures, exist_ok=True)
+    device = Uhid()
+    with open("/proc/self/comm") as f:
+        own = f.read().strip()
+    window = XWindow("testwindow")
+    with tempfile.TemporaryDirectory() as folder:
+        os.environ["XDG_RUNTIME_DIR"] = folder
+        session = Session(folder, ["testwindow", own])
+        try:
+            session.has('class: "testwindow"')
+            check("libspnav connects", spnav.spnav_open(), 0)
+            time.sleep(1)
+            window.keys()
+            press(device, K1)
+            keys = [("Control_L", True), ("s", True), ("s", False), ("Control_L", False)]
+            check("a shortcut", window.keys()[0], keys)
+            press(device, K2)
+            check("a text", window.keys()[1], "Hi, RustMouse!")
+            press(device, K3)
+            check("only the key that is not ours", events(2), [(2, 1, 2), (2, 0, 2)])
+
+            window.pointer(640, 500)
+            press(device, MENU)
+            time.sleep(1)
+            window.pointer(640, 400)
+            subprocess.run(["import", "-window", "root", f"{pictures}/menu-x11.png"], check=True)
+            window.click()
+            check("the item at the top", window.keys()[1], "Top")
+            press(device, MENU)
+            time.sleep(1)
+            press(device, ESC)
+            check("Esc of the device only closes it", window.keys()[1], "")
+            window.click()
+            check("it is closed", window.keys()[1], "")
+            spnav.spnav_close()
+
+            # The older protocol, with messages between windows.
+            spnav.spnav_x11_open.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+            check("an older program", spnav.spnav_x11_open(window.d, window.w), 0)
+            session.has("older program")
+            time.sleep(1)
+            device.report(bytes([1]) + struct.pack("<3h", 100, -200, 300))
+            device.report(bytes([1]) + bytes(6))
+            press(device, K3)
+            got = []
+            for e in window.events(2):
+                event = Event()
+                if spnav.spnav_x11_event(e, ctypes.byref(event)):
+                    got.append((event.type, *event.v[: 6 if event.type == 1 else 2]))
+            expect = [(1, 100, -300, 200, 0, 0, 0), (1, 0, 0, 0, 0, 0, 0), (2, 1, 2), (2, 0, 2)]
+            check("its movements and buttons", got, expect)
+            spnav.spnav_close()
+
+            session.quit()
+            check("libspnav connects", spnav.spnav_open(), 0)
+            time.sleep(1)
+            press(device, K1)
+            check("programs have every key again", events(2), [(2, 1, 0), (2, 0, 0)])
+            spnav.spnav_close()
+        finally:
+            session.show()
+            session.process.kill()
+    device.close()
+
+
+class Typed:
+    """What the virtual keyboard sends."""
+
+    def __init__(self):
+        for path in glob.glob("/sys/class/input/event*/device/name"):
+            with open(path) as f:
+                if f.read().strip() == "RustMouse keyboard":
+                    self.fd = os.open(f"/dev/input/{path.split('/')[4]}", os.O_RDONLY | os.O_NONBLOCK)
+
+    def keys(self):
+        time.sleep(1)
+        out = []
+        while select.select([self.fd], [], [], 0)[0]:
+            _, _, kind, code, value = struct.unpack("<qqHHi", os.read(self.fd, 24))
+            if kind == 1:
+                out.append((code, value))
+        return out
+
+
+def with_window_open(folder, session, use):
+    """Uses a window of Wayland: our own settings."""
+    args = ["rustmouse-settings", "--settings", f"{folder}/other.json", "--page", "test"]
+    window = subprocess.Popen(args)
+    try:
+        session.has('class: "rustmouse-settings"', 20)
+        time.sleep(1)
+        check("the window is open", window.poll(), None)
+        use()
+    finally:
+        window.terminate()
+        window.wait(5)
+
+
+def start_desktop(folder, name, args, **env):
+    os.environ["XDG_RUNTIME_DIR"] = folder
+    os.environ["XDG_SESSION_TYPE"] = "wayland"
+    os.environ.pop("DISPLAY", None)
+    desktop = subprocess.Popen(args, env={**os.environ, **env})
+    end = time.time() + 20
+    while time.time() < end:
+        there = [f for f in glob.glob(f"{folder}/wayland-*") if not f.endswith(".lock")]
+        if there:
+            os.environ["WAYLAND_DISPLAY"] = os.path.basename(there[0])
+            time.sleep(2)
+            check(f"{name} runs", desktop.poll(), None)
+            return desktop
+        time.sleep(0.1)
+    sys.exit(f"FAILED: {name} does not start")
+
+
+def on_sway():
+    pictures = os.path.abspath(sys.argv[2])
+    os.makedirs(pictures, exist_ok=True)
+    device = Uhid()
+    with tempfile.TemporaryDirectory() as folder:
+        with open(f"{folder}/config", "w") as f:
+            f.write("output HEADLESS-1 resolution 1280x900\nxwayland disable\n")
+        desktop = start_desktop(folder, "sway", ["sway", "-c", f"{folder}/config"],
+                                WLR_BACKENDS="headless", WLR_LIBINPUT_NO_DEVICES="1",
+                                WLR_RENDERER="pixman")
+        session = Session(folder, ["rustmouse-settings"])
+        typed = Typed()
+
+        def use():
+            press(device, K1)
+            check("a shortcut", typed.keys(), [(29, 1), (31, 1), (31, 0), (29, 0)])
+            press(device, K2)
+            check("a text", typed.keys()[:6], [(42, 1), (35, 1), (35, 0), (42, 0), (23, 1), (23, 0)])
+            press(device, MENU)
+            time.sleep(1)
+            subprocess.run(["grim", f"{pictures}/menu-sway.png"], check=True)
+            press(device, ESC)
+            check("Esc of the device only closes it", [k for k in typed.keys() if k[1]], [])
+            press(device, ESC)
+            check("then it is a key", typed.keys(), [(1, 1), (1, 0)])
+
+        try:
+            with_window_open(folder, session, use)
+            session.quit()
+        finally:
+            session.show()
+            session.process.kill()
+            desktop.terminate()
+            desktop.wait(10)
+    device.close()
+
+
+def png(file, width, height, stride, bgra):
+    """Writes a picture of KWin's."""
+    rows = []
+    for y in range(height):
+        row = bytearray(bgra[y * stride : y * stride + width * 4])
+        row[0::4], row[2::4] = row[2::4], row[0::4]
+        rows.append(b"\0" + bytes(row))
+    def part(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    head = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    with open(file, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + part(b"IHDR", head)
+                + part(b"IDAT", zlib.compress(b"".join(rows))) + part(b"IEND", b""))
+
+
+def kwin_picture(file):
+    import dbus
+
+    screen = dbus.SessionBus().get_object("org.kde.KWin", "/org/kde/KWin/ScreenShot2")
+    read, write = os.pipe()
+    about = screen.CaptureWorkspace(dbus.Dictionary({}, signature="sv"), dbus.types.UnixFd(write),
+                                    dbus_interface="org.kde.KWin.ScreenShot2")
+    os.close(write)
+    with os.fdopen(read, "rb") as f:
+        data = f.read()
+    png(file, int(about["width"]), int(about["height"]), int(about["stride"]), data)
+
+
+def on_kwin():
+    # KWin looks for programs on the bus of the session.
+    if "DBUS_SESSION_BUS_ADDRESS" not in os.environ:
+        os.execvp("dbus-run-session", ["dbus-run-session", sys.executable, *sys.argv])
+    pictures = os.path.abspath(sys.argv[2])
+    os.makedirs(pictures, exist_ok=True)
+    with tempfile.TemporaryDirectory() as folder:
+        os.chmod(folder, 0o700)
+        device = Pipe(folder)
+        args = ["kwin_wayland", "--virtual", "--width", "1280", "--height", "900", "--no-lockscreen"]
+        desktop = start_desktop(folder, "KWin", args, KWIN_COMPOSE="Q",
+                                KWIN_SCREENSHOT_NO_PERMISSION_CHECKS="1")
+        session = Session(folder, ["rustmouse-settings"], "--sys", f"{folder}/sys",
+                          "--dev", f"{folder}/dev")
+
+        def use():
+            press(device, MENU)
+            time.sleep(1.5)
+            kwin_picture(f"{pictures}/menu-kwin.png")
+            press(device, ESC)
+            time.sleep(1)
+            kwin_picture(f"{pictures}/closed-kwin.png")
+
+        try:
+            session.has("KDE tells which window is in front")
+            with_window_open(folder, session, use)
+            session.quit()
+            with open(session.log) as f:
+                check("the menu had no problem", "radial menu failed" in f.read(), False)
+        finally:
+            session.show()
+            session.process.kill()
+            desktop.terminate()
+            desktop.wait(10)
+        device.close()
 
 
 def alone():
@@ -260,5 +608,7 @@ def alone():
         check("it ends when asked", server.wait(5), 0)
 
 
-{"systemd": with_systemd, "window": with_window, "alone": alone}[sys.argv[1]]()
+MODES = {"systemd": with_systemd, "window": with_window, "x11": on_x11, "sway": on_sway,
+         "kwin": on_kwin, "alone": alone}
+MODES[sys.argv[1]]()
 print("all is well")

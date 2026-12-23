@@ -30,6 +30,25 @@ impl Driver {
     }
 }
 
+/// The keys of the device that RustMouse's program in the user's session acts
+/// on, so that the driver does not give them to the applications as well: by
+/// their numbers (`rustmouse_hid::VirtualKey`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Keys {
+    /// By [`app_name`].
+    pub apps: BTreeMap<String, Vec<u32>>,
+    /// For the other applications.
+    pub others: Vec<u32>,
+}
+
+impl Keys {
+    /// Whether an application does not get a key.
+    pub fn has(&self, app: &str, key: u32) -> bool {
+        self.apps.get(app).unwrap_or(&self.others).contains(&key)
+    }
+}
+
 /// Applications for Linux that use the driver, and the programs they consist
 /// of, the main one first. From their packages in Debian and Arch, 2026-12-23;
 /// not tried.

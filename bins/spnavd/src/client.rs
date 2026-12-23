@@ -4,7 +4,7 @@ use std::io::{self, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::time::{Duration, Instant};
 
-use rustmouse_options::driver::Driver;
+use rustmouse_options::driver::{Driver, Keys};
 
 use crate::proto::{self, CHANGE_PROTO, Message, SIZE, TAG, Text, request};
 
@@ -25,6 +25,12 @@ fn late() -> io::Error {
 
 fn refused() -> io::Error {
     io::Error::other("the driver that runs is not RustMouse's, or an older one")
+}
+
+impl std::os::fd::AsFd for Client {
+    fn as_fd(&self) -> std::os::fd::BorrowedFd<'_> {
+        self.stream.as_fd()
+    }
 }
 
 impl Client {
@@ -113,6 +119,32 @@ impl Client {
         }
         self.say(request::USER_SETTINGS, &text)?;
         self.answer(request::USER_SETTINGS).map(drop)
+    }
+
+    /// Says which keys this program, the one in the session, acts on itself.
+    pub fn keys(&mut self, keys: &Keys) -> io::Result<()> {
+        self.say(request::KEYS, &serde_json::to_string(keys)?)?;
+        self.answer(request::KEYS).map(drop)
+    }
+
+    /// One of these keys goes down or up for the applications after all.
+    pub fn press(&mut self, key: u32, down: bool) -> io::Result<()> {
+        let m = [TAG | request::PRESS, key as i32, down.into(), 0, 0, 0, 0, 0];
+        self.stream.write_all(&proto::bytes(&m))?;
+        self.answer(request::PRESS).map(drop)
+    }
+
+    /// Wants no events: only that somebody uses the device.
+    pub fn quiet(&mut self) -> io::Result<()> {
+        let m = [TAG | request::SET_MASK, 0, 0, 0, 0, 0, 0, 0];
+        self.stream.write_all(&proto::bytes(&m))?;
+        self.answer(request::SET_MASK).map(drop)
+    }
+
+    /// Speaks for this program from now on, and gets what it should.
+    pub fn speak_for(&mut self, program: &str) -> io::Result<()> {
+        self.say(request::PROGRAM, program)?;
+        self.answer(request::PROGRAM).map(drop)
     }
 
     /// This user's programs that are connected, ours included.

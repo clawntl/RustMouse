@@ -1,0 +1,223 @@
+# KiCad 10.0's actions with a default shortcut, made by tools/commands/kicad.py from its source (GPL-3.0-or-later). The user can change them there.
+	common.Control.cursorClick	Click		Enter
+	common.Control.cursorDblClick	Double-click		End
+	common.Control.cursorDown	Cursor Down		Down
+	common.Control.cursorDownFast	Cursor Down Fast		Ctrl+Down
+	common.Control.cursorLeft	Cursor Left		Left
+	common.Control.cursorLeftFast	Cursor Left Fast		Ctrl+Left
+	common.Control.cursorRight	Cursor Right		Right
+	common.Control.cursorRightFast	Cursor Right Fast		Ctrl+Right
+	common.Control.cursorUp	Cursor Up		Up
+	common.Control.cursorUpFast	Cursor Up Fast		Ctrl+Up
+	common.Control.gridFast1	Switch to Fast Grid 1		Alt+1
+	common.Control.gridFast2	Switch to Fast Grid 2		Alt+2
+	common.Control.gridFastCycle	Cycle Fast Grid		Alt+4
+	common.Control.gridNext	Switch to Next Grid		N
+	common.Control.gridPrev	Switch to Previous Grid		Shift+N
+	common.Control.highContrastModeCycle	Inactive Layer View Mode (3-state)	app:contrast_mode	H
+	common.Control.libraryTreeSearch	Focus Library Tree Search Field		Ctrl+L
+	common.Control.magneticSnapToggle	Toggle Snapping Between Active and All Layers		Shift+S
+	common.Control.new	New	app:new_generic	Ctrl+N
+	common.Control.open	Open	app:directory_open	Ctrl+O
+	common.Control.panDown	Pan Down		Shift+Down
+	common.Control.panLeft	Pan Left		Shift+Left
+	common.Control.panRight	Pan Right		Shift+Right
+	common.Control.panUp	Pan Up		Shift+Up
+	common.Control.print	Print	app:print_button	Ctrl+P
+	common.Control.resetLocalCoords	Reset Local Coordinates		Space
+	common.Control.save	Save	app:save	Ctrl+S
+	common.Control.saveAs	Save As	app:save_as	Ctrl+Shift+S
+	common.Control.show3DViewer	3D Viewer	app:three_d	Alt+3
+	common.Control.showDatasheet	Show Datasheet	app:datasheet	D
+	common.Control.toggleGridOverrides	Grid Overrides	app:grid_override	Ctrl+Shift+G
+	common.Control.toggleUnits	Switch units	app:unit_mm	Ctrl+U
+	common.Control.updatePcbFromSchematic	Update PCB from Schematic	app:update_pcb_from_sch	F8
+	common.Control.zoomCenter	Center on Cursor	app:zoom_center_on_screen	F4
+	common.Control.zoomFitObjects	Zoom to All Objects	app:zoom_fit_to_objects	Ctrl+Home
+	common.Control.zoomFitScreen	Zoom to Fit	app:zoom_fit_in_page	Home
+	common.Control.zoomIn	Zoom In at Cursor	app:zoom_in	F1
+	common.Control.zoomOut	Zoom Out at Cursor	app:zoom_out	F2
+	common.Control.zoomRedraw	Refresh	app:refresh	F5
+	common.Control.zoomTool	Zoom to Selection Area	app:zoom_area	Ctrl+F5
+	common.Interactive.copy	Copy	app:copy	Ctrl+C
+	common.Interactive.copyAsText	Copy as Text	app:copy	Ctrl+Shift+C
+	common.Interactive.cut	Cut	app:cut	Ctrl+X
+	common.Interactive.cycleArcEditMode	Cycle Arc Editing Mode		Ctrl+Space
+	common.Interactive.delete	Delete	app:trash	Delete
+	common.Interactive.duplicate	Duplicate	app:duplicate	Ctrl+D
+	common.Interactive.find	Find	app:find	Ctrl+F
+	common.Interactive.findAndReplace	Find and Replace	app:find_replace	Ctrl+Alt+F
+	common.Interactive.findNext	Find Next	app:find	F3
+	common.Interactive.findNextMarker	Find Next Marker	app:find	Ctrl+Shift+F3
+	common.Interactive.findPrevious	Find Previous	app:find	Shift+F3
+	common.Interactive.finish	Finish	app:checked_ok	End
+	common.Interactive.measureTool	Measure Tool	app:measurement	Ctrl+Shift+M
+	common.Interactive.paste	Paste	app:paste	Ctrl+V
+	common.Interactive.pasteSpecial	Paste Special	app:paste_special	Ctrl+Shift+V
+	common.Interactive.redo	Redo	app:redo	Ctrl+Y
+	common.Interactive.search	Search	app:find	Ctrl+G
+	common.Interactive.selectAll	Select All		Ctrl+A
+	common.Interactive.undo	Undo	app:undo	Ctrl+Z
+	common.Interactive.unselectAll	Unselect All		Ctrl+Shift+A
+	common.SuiteControl.listHotKeys	List Hotkeys	app:hotkeys	Ctrl+F1
+	common.SuiteControl.openPreferences	Preferences	app:preference	Ctrl+Comma
+EDA_3D_CANVAS	3DViewer.Control.attribute_dnp	Show 3D Models marked DNP	app:show_dnp	D
+EDA_3D_CANVAS	3DViewer.Control.attribute_not_in_posfile	Show 3D Models not in POS File	app:show_not_in_posfile	P
+EDA_3D_CANVAS	3DViewer.Control.attributesOther	Show Unspecified 3D Models	app:show_other	V
+EDA_3D_CANVAS	3DViewer.Control.attributesSMD	Show SMD 3D Models	app:show_smt	S
+EDA_3D_CANVAS	3DViewer.Control.attributesTHT	Show Through Hole 3D Models	app:show_tht	T
+EDA_3D_CANVAS	3DViewer.Control.flipView	Flip Board	app:flip_board	F
+EDA_3D_CANVAS	3DViewer.Control.moveDown	Move Board Down	app:down	Down
+EDA_3D_CANVAS	3DViewer.Control.moveLeft	Move Board Left	app:left	Left
+EDA_3D_CANVAS	3DViewer.Control.moveRight	Move Board Right	app:right	Right
+EDA_3D_CANVAS	3DViewer.Control.moveUp	Move Board Up	app:up	Up
+EDA_3D_CANVAS	3DViewer.Control.pivotCenter	Set Pivot		Space
+EDA_3D_CANVAS	3DViewer.Control.rotateZclockwise	Rotate Z Clockwise	app:rotate_cw_z	Shift+R
+EDA_3D_CANVAS	3DViewer.Control.rotateZcounterclockwise	Rotate Z Counterclockwise	app:rotate_ccw_z	R
+EDA_3D_CANVAS	3DViewer.Control.viewBack	View Back	app:axis3d_back	Shift+Y
+EDA_3D_CANVAS	3DViewer.Control.viewBottom	View Bottom	app:axis3d_bottom	Shift+Z
+EDA_3D_CANVAS	3DViewer.Control.viewFront	View Front	app:axis3d_front	Y
+EDA_3D_CANVAS	3DViewer.Control.viewLeft	View Left	app:axis3d_left	Shift+X
+EDA_3D_CANVAS	3DViewer.Control.viewRight	View Right	app:axis3d_right	X
+EDA_3D_CANVAS	3DViewer.Control.viewTop	View Top	app:axis3d_top	Z
+PCB_DRAW_PANEL_GAL	pcbnew.Array.createArray	Create Array	app:array	Ctrl+T
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerAlphaDec	Decrease Layer Opacity	app:contrast_mode	Shift+[
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerAlphaInc	Increase Layer Opacity	app:contrast_mode	Shift+]
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerBottom	Switch to Copper (B.Cu) Layer		PageDown
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerNext	Switch to Next Layer		Shift+=
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerPairPresetCycle	Cycle Layer Pair Presets		Shift+V
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerPrev	Switch to Previous Layer		-
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerToggle	Toggle Layer		V
+PCB_DRAW_PANEL_GAL	pcbnew.Control.layerTop	Switch to Component (F.Cu) layer		PageUp
+PCB_DRAW_PANEL_GAL	pcbnew.Control.trackDisplayMode	Sketch Tracks	app:showtrack	K
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.EditFpInFpEditor	Open in Footprint Editor	app:module_editor	Ctrl+E
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.EditLibFpInFpEditor	Edit Library Footprint	app:module_editor	Ctrl+Shift+E
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.clearHighlight	Clear Net Highlighting		Shift+`
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.highlightNet	Highlight Net	app:net_highlight	`
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.lineModeNext	Line Modes		Shift+Space
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.placeFootprint	Place Footprints	app:module	A
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.toggleLock	Toggle Lock	app:lock_unlock	L
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.toggleNetHighlight	Toggle Net Highlight	app:net_highlight	Alt+`
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.trackWidthDec	Switch Track Width to Previous		Shift+W
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.trackWidthInc	Switch Track Width to Next		W
+PCB_DRAW_PANEL_GAL	pcbnew.EditorControl.viaSizeDec	Decrease Via Size		\
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.arc	Draw Arcs	app:add_arc	Ctrl+Shift+A
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.arcPosture	Switch Arc Posture		/
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.bezier	Draw Bezier Curve	app:add_bezier	Ctrl+Shift+B
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.circle	Draw Circles	app:add_circle	Ctrl+Shift+C
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.decWidth	Decrease Line Width		Ctrl+-
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.deleteLastPoint	Delete Last Point	app:undo	Backspace
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.graphicPolygon	Draw Polygons	app:add_graphical_polygon	Ctrl+Shift+P
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.incWidth	Increase Line Width		Ctrl+Shift+=
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.line	Draw Lines	app:add_graphical_segments	Ctrl+Shift+L
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.orthogonalDimension	Draw Orthogonal Dimensions	app:add_orthogonal_dimension	Ctrl+Shift+H
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.placeDesignBlock	Place Design Block	app:add_component	Shift+B
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.placeImportedGraphics	Import Graphics	app:import_vector	Ctrl+Shift+F
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.ruleArea	Draw Rule Areas	app:add_keepout_area	Ctrl+Shift+K
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.setAnchor	Place the Footprint Anchor	app:anchor	Ctrl+Shift+N
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.similarZone	Add a Similar Zone	app:add_zone	Ctrl+Shift+.
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.text	Draw Text	app:text	Ctrl+Shift+T
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.via	Place Vias	app:add_via	Ctrl+Shift+X
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.zone	Draw Filled Zones	app:add_zone	Alt+Z
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveDrawing.zoneCutout	Add a Zone Cutout	app:add_zone_cutout	Shift+C
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.FindMove	Get and Move Footprint	app:move	T
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.deleteFull	Delete Full Track	app:delete_cursor	Shift+Delete
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.duplicateIncrementPads	Duplicate and Increment	app:duplicate	Ctrl+Shift+D
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.flip	Change Side / Flip	app:swap_layer	F
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.moveExact	Move Exactly	app:move_exactly	Shift+M
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.packAndMoveFootprints	Pack and Move Footprints	app:pack_footprints	P
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.properties	Properties	app:edit	E
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.rotateCcw	Rotate Counterclockwise	app:rotate_ccw	R
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.rotateCw	Rotate Clockwise	app:rotate_cw	Shift+R
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.skip	Skip	app:right	Tab
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveEdit.swap	Swap	app:swap	Alt+S
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveMove.move	Move	app:move	M
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveMove.moveIndividually	Move Individually	app:move	Ctrl+M
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.AttemptFinish	Attempt Finish		F
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.Autoroute	Attempt Finish Selected (Autoroute)		Shift+F
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.ContinueFromEnd	Route From Other End		Ctrl+E
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.DiffPair	Route Differential Pair	app:ps_diff_pair	6
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.Drag45Degree	Drag 45 Degree Mode	app:drag_segment_withslope	D
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.DragFreeAngle	Drag Free Angle	app:drag_segment	G
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.RouteSelected	Route Selected		Shift+X
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.RouteSelectedFromEnd	Route Selected From Other End		Shift+E
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.SettingsDialog	Interactive Router Settings	app:tools	Ctrl+Shift+Comma
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.SingleTrack	Route Single Track	app:add_tracks	X
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveRouter.UndoLastSegment	Undo Last Segment		Backspace
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveSelection.GrabUnconnected	Grab Nearest Unconnected Footprints		Shift+O
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveSelection.SelectConnection	Select/Expand Connection	app:add_tracks	U
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveSelection.SelectUnconnected	Select All Unconnected Footprints		O
+PCB_DRAW_PANEL_GAL	pcbnew.InteractiveSelection.unrouteSegment	Unroute Segment	app:general_deletions	Backspace
+PCB_DRAW_PANEL_GAL	pcbnew.LengthTuner.Settings	Length Tuning Settings	app:router_len_tuner_setup	Ctrl+L
+PCB_DRAW_PANEL_GAL	pcbnew.LengthTuner.TuneDiffPair	Tune Length of a Differential Pair	app:ps_diff_pair_tune_length	8
+PCB_DRAW_PANEL_GAL	pcbnew.LengthTuner.TuneDiffPairSkew	Tune Skew of a Differential Pair	app:ps_diff_pair_tune_phase	9
+PCB_DRAW_PANEL_GAL	pcbnew.LengthTuner.TuneSingleTrack	Tune Length of a Single Track	app:ps_tune_length	7
+PCB_DRAW_PANEL_GAL	pcbnew.ModuleEditor.newFootprint	New Footprint	app:new_footprint	Ctrl+N
+PCB_DRAW_PANEL_GAL	pcbnew.PadTool.explodePad	Edit Pad as Graphic Shapes	app:custom_pad_to_primitives	Ctrl+E
+PCB_DRAW_PANEL_GAL	pcbnew.PadTool.recombinePad	Finish Pad Edit	app:custom_pad_to_primitives	Ctrl+E
+PCB_DRAW_PANEL_GAL	pcbnew.PointEditor.addCorner	Create Corner	app:add_corner	F1
+PCB_DRAW_PANEL_GAL	pcbnew.PositionRelative.positionRelative	Position Relative To	app:move_relative	Shift+P
+PCB_DRAW_PANEL_GAL	pcbnew.TableEditor.editTable	Edit Table	app:table_edit	Ctrl+E
+PCB_DRAW_PANEL_GAL	pcbnew.ZoneFiller.zoneFillAll	Fill All Zones	app:fill_zone	B
+PCB_DRAW_PANEL_GAL	pcbnew.ZoneFiller.zoneUnfillAll	Unfill All Zones	app:zone_unfill	Ctrl+B
+PCB_DRAW_PANEL_GAL	pcbnew.lengthTuner.AmplDecrease	Decrease Amplitude	app:router_len_tuner_amplitude_decr	4
+PCB_DRAW_PANEL_GAL	pcbnew.lengthTuner.AmplIncrease	Increase Amplitude	app:router_len_tuner_amplitude_incr	3
+PCB_DRAW_PANEL_GAL	pcbnew.lengthTuner.SpacingDecrease	Decrease Spacing	app:router_len_tuner_dist_decr	2
+PCB_DRAW_PANEL_GAL	pcbnew.lengthTuner.SpacingIncrease	Increase Spacing	app:router_len_tuner_dist_incr	1
+SCHEMATIC_EDITOR	eeschema.EditorControl.clearHighlight	Clear Net Highlighting		Shift+`
+SCHEMATIC_EDITOR	eeschema.EditorControl.editLibSymbolWithSymbolEditor	Edit Library Symbol	app:libedit	Ctrl+Shift+E
+SCHEMATIC_EDITOR	eeschema.EditorControl.editWithSymbolEditor	Edit with Symbol Editor	app:libedit	Ctrl+E
+SCHEMATIC_EDITOR	eeschema.EditorControl.highlightNet	Highlight Net	app:net_highlight_schematic	`
+SCHEMATIC_EDITOR	eeschema.EditorControl.importGraphics	Import Graphics	app:import_vector	Ctrl+Shift+F
+SCHEMATIC_EDITOR	eeschema.EditorControl.lineModeNext	Line Mode for Wires and Buses		Shift+Space
+SCHEMATIC_EDITOR	eeschema.EditorControl.nextNetItem	Next Net Item		Tab
+SCHEMATIC_EDITOR	eeschema.EditorControl.previousNetItem	Previous Net Item		Shift+Tab
+SCHEMATIC_EDITOR	eeschema.EditorTool.showHierarchy	Hierarchy Navigator	app:hierarchy_nav	Ctrl+H
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.drawSheet	Draw Hierarchical Sheets	app:add_hierarchical_subsheet	S
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.placeBusWireEntry	Place Wire to Bus Entries	app:add_line2bus	Z
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.placeDesignBlock	Place Design Block	app:add_component	Shift+B
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.placeGlobalLabel	Place Global Labels	app:add_glabel	Ctrl+L
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.placeHierarchicalLabel	Place Hierarchical Labels	app:add_hierarchical_label	H
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.placeJunction	Place Junctions	app:add_junction	J
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.placeLabel	Place Net Labels	app:add_label	L
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.placeNoConnect	Place No Connect Flags	app:noconn	Q
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.placePowerSymbol	Place Power Symbols	app:add_power	P
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.placeSchematicText	Draw Text	app:text	T
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawing.placeSymbol	Place Symbols	app:add_component	A
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawingLineWireBus.drawBuses	Draw Buses	app:add_bus	B
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawingLineWireBus.drawLines	Draw Lines	app:add_graphical_segments	I
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawingLineWireBus.drawWires	Draw Wires	app:add_line	W
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawingLineWireBus.switchPosture	Switch Segment Posture	app:change_entry_orient	/
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawingLineWireBus.undoLastSegment	Undo Last Segment	app:undo	Backspace
+SCHEMATIC_EDITOR	eeschema.InteractiveDrawingLineWireBus.unfoldBus	Unfold from Bus		C
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.autoplaceFields	Autoplace Fields	app:autoplace_fields	O
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.editFootprint	Edit Footprint	app:edit_comp_footprint	F
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.editReference	Edit Reference Designator	app:edit_comp_ref	U
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.editValue	Edit Value	app:edit_comp_value	V
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.mirrorH	Mirror Horizontally	app:mirror_h	X
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.mirrorV	Mirror Vertically	app:mirror_v	Y
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.properties	Properties	app:edit	E
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.repeatDrawItem	Repeat Last Item		F1
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.rotateCCW	Rotate Counterclockwise	app:rotate_ccw	R
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.rotateCW	Rotate Clockwise	app:rotate_cw	Shift+R
+SCHEMATIC_EDITOR	eeschema.InteractiveEdit.swap	Swap	app:swap	Alt+S
+SCHEMATIC_EDITOR	eeschema.InteractiveMove.drag	Drag	app:drag	G
+SCHEMATIC_EDITOR	eeschema.InteractiveMove.move	Move	app:move	M
+SCHEMATIC_EDITOR	eeschema.InteractiveSelection.SelectConnection	Select/Expand Connection	app:net_highlight_schematic	Ctrl+4
+SCHEMATIC_EDITOR	eeschema.InteractiveSelection.SelectNode	Select Node		Alt+3
+SCHEMATIC_EDITOR	eeschema.NavigateTool.back	Navigate Back	app:left	Alt+Left
+SCHEMATIC_EDITOR	eeschema.NavigateTool.forward	Navigate Forward	app:right	Alt+Right
+SCHEMATIC_EDITOR	eeschema.NavigateTool.leaveSheet	Leave Sheet	app:leave_sheet	Alt+Backspace
+SCHEMATIC_EDITOR	eeschema.NavigateTool.next	Next Sheet	app:right	PageDown
+SCHEMATIC_EDITOR	eeschema.NavigateTool.previous	Previous Sheet	app:left	PageUp
+SCHEMATIC_EDITOR	eeschema.NavigateTool.up	Navigate Up	app:up	Alt+Up
+SCHEMATIC_EDITOR	eeschema.Simulation.newAnalysisTab	New Analysis Tab	app:sim_add_plot	Ctrl+N
+SCHEMATIC_EDITOR	eeschema.Simulation.openWorkbook	Open Workbook	app:directory_open	Ctrl+O
+SCHEMATIC_EDITOR	eeschema.Simulation.probe	Probe Schematic	app:sim_probe	Shift+P
+SCHEMATIC_EDITOR	eeschema.Simulation.runSimulation	Run Simulation	app:sim_run	R
+SCHEMATIC_EDITOR	eeschema.Simulation.saveWorkbook	Save Workbook	app:save	Ctrl+S
+SCHEMATIC_EDITOR	eeschema.Simulation.saveWorkbookAs	Save Workbook As	app:sim_add_signal	Ctrl+Shift+S
+SCHEMATIC_EDITOR	eeschema.Simulation.tune	Add Tuned Value	app:sim_tune	Shift+T
+SCHEMATIC_EDITOR	eeschema.SymbolDrawing.placeSymbolPin	Draw Pins	app:pin	P
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.newSymbol	New Symbol	app:new_component	Ctrl+N
+SCHEMATIC_EDITOR	eeschema.SymbolLibraryControl.saveLibraryAs	Save Library As		Ctrl+Shift+S
