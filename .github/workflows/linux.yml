@@ -137,13 +137,15 @@ jobs:
           name: linux-packages
           path: dist
       - run: |
-          pacman -Syu --noconfirm python python-dbus kwin mesa ttf-dejavu
+          pacman -Syu --noconfirm python kwin mesa ttf-dejavu \
+            xorg-server-xvfb xorg-xauth imagemagick libxtst
           pacman -U --noconfirm dist/rustmouse-*.pkg.tar.zst
           # A container does not have the right to a higher priority that its file asks for.
           setcap -r /usr/bin/kwin_wayland
           useradd -m tester
           install -d -o tester /tmp/pictures
-      - run: runuser -u tester -- env -u DBUS_SESSION_BUS_ADDRESS python3 tools/linux/session.py kwin /tmp/pictures
+      - run: runuser -u tester -- env -u DBUS_SESSION_BUS_ADDRESS
+          xvfb-run -a -s "-screen 0 1280x1024x24" python3 tools/linux/session.py kwin /tmp/pictures
       - uses: actions/upload-artifact@v4
         if: always()
         with:

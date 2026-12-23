@@ -12,8 +12,9 @@
                        rustmouse-session, on a screen of X11 (xvfb-run), and
                        keys and menus on Wayland, for which it starts sway
   session.py kwin <folder>
-                       the same for KDE's window manager, which it starts, with
-                       a pipe as the device and without the driver. Not as root
+                       menus with KDE's window manager, which it starts inside
+                       a screen of X11 (xvfb-run), with a pipe as the device and
+                       without the driver. Not as root
   session.py alone     starts the server itself, with a pipe as the device
 
 Made for GitHub's computers and for containers. The virtual SpaceMouse Pro moves
@@ -30,7 +31,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import zlib
 
 PROGRAM = "/usr/lib/rustmouse/rustmouse-spnavd"
 SERVICE = "rustmouse-spnavd.service"
@@ -314,10 +314,10 @@ def listen():
     sys.exit()
 
 
-class XWindow:
-    """A window of X11 with the keyboard, in front as window managers say it."""
+class Screen:
+    """A screen of X11, and the mouse on it."""
 
-    def __init__(self, name):
+    def __init__(self):
         self.x = ctypes.CDLL("libX11.so.6")
         self.test = ctypes.CDLL("libXtst.so.6")
         for f in ["XOpenDisplay", "XKeysymToString"]:
@@ -325,7 +325,26 @@ class XWindow:
         for f in ["XDefaultRootWindow", "XCreateSimpleWindow", "XInternAtom", "XLookupKeysym"]:
             getattr(self.x, f).restype = ctypes.c_ulong
         self.x.XKeysymToString.argtypes = [ctypes.c_ulong]
-        self.d = d = ctypes.c_void_p(self.x.XOpenDisplay(None))
+        self.d = ctypes.c_void_p(self.x.XOpenDisplay(None))
+
+    def pointer(self, x, y):
+        self.test.XTestFakeMotionEvent(self.d, -1, x, y, ctypes.c_ulong(0))
+        self.x.XSync(self.d, 0)
+        time.sleep(0.4)
+
+    def click(self):
+        for down in [1, 0]:
+            self.test.XTestFakeButtonEvent(self.d, 1, down, ctypes.c_ulong(0))
+            self.x.XSync(self.d, 0)
+            time.sleep(0.1)
+
+
+class XWindow(Screen):
+    """A window of X11 with the keyboard, in front as window managers say it."""
+
+    def __init__(self, name):
+        super().__init__()
+        d = self.d
         root = ctypes.c_ulong(self.x.XDefaultRootWindow(d))
         self.w = ctypes.c_ulong(self.x.XCreateSimpleWindow(d, root, 0, 0, 1280, 1024, 0, 0, 0x406080))
         self.x.XSelectInput(d, self.w, ctypes.c_long(3))
@@ -364,17 +383,6 @@ class XWindow:
                     size = self.x.XLookupString(e, out, 8, None, None)
                     text += out.raw[:size].decode()
         return keys, text
-
-    def pointer(self, x, y):
-        self.test.XTestFakeMotionEvent(self.d, -1, x, y, ctypes.c_ulong(0))
-        self.x.XSync(self.d, 0)
-        time.sleep(0.4)
-
-    def click(self):
-        for down in [1, 0]:
-            self.test.XTestFakeButtonEvent(self.d, 1, down, ctypes.c_ulong(0))
-            self.x.XSync(self.d, 0)
-            time.sleep(0.1)
 
 
 def on_x11():
@@ -481,8 +489,8 @@ def with_window_open(folder, session, use):
 def start_desktop(folder, name, args, **env):
     os.environ["XDG_RUNTIME_DIR"] = folder
     os.environ["XDG_SESSION_TYPE"] = "wayland"
-    os.environ.pop("DISPLAY", None)
     desktop = subprocess.Popen(args, env={**os.environ, **env})
+    os.environ.pop("DISPLAY", None)
     end = time.time() + 20
     while time.time() < end:
         there = [f for f in glob.glob(f"{folder}/wayland-*") if not f.endswith(".lock")]
@@ -500,9 +508,9 @@ def on_sway():
     os.makedirs(pictures, exist_ok=True)
     device = Uhid()
     with tempfile.TemporaryDirectory() as folder:
-        with open(f"{folder}/config", "w") as f:
+        with open(f"{folder}/sway.conf", "w") as f:
             f.write("output HEADLESS-1 resolution 1280x900\nxwayland disable\n")
-        desktop = start_desktop(folder, "sway", ["sway", "-c", f"{folder}/config"],
+        desktop = start_desktop(folder, "sway", ["sway", "-c", f"{folder}/sway.conf"],
                                 WLR_BACKENDS="headless", WLR_LIBINPUT_NO_DEVICES="1",
                                 WLR_RENDERER="pixman")
         session = Session(folder, ["rustmouse-settings"])
@@ -532,34 +540,6 @@ def on_sway():
     device.close()
 
 
-def png(file, width, height, stride, bgra):
-    """Writes a picture of KWin's."""
-    rows = []
-    for y in range(height):
-        row = bytearray(bgra[y * stride : y * stride + width * 4])
-        row[0::4], row[2::4] = row[2::4], row[0::4]
-        rows.append(b"\0" + bytes(row))
-    def part(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    head = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
-    with open(file, "wb") as f:
-        f.write(b"\x89PNG\r\n\x1a\n" + part(b"IHDR", head)
-                + part(b"IDAT", zlib.compress(b"".join(rows))) + part(b"IEND", b""))
-
-
-def kwin_picture(file):
-    import dbus
-
-    screen = dbus.SessionBus().get_object("org.kde.KWin", "/org/kde/KWin/ScreenShot2")
-    read, write = os.pipe()
-    about = screen.CaptureWorkspace(dbus.Dictionary({}, signature="sv"), dbus.types.UnixFd(write),
-                                    dbus_interface="org.kde.KWin.ScreenShot2")
-    os.close(write)
-    with os.fdopen(read, "rb") as f:
-        data = f.read()
-    png(file, int(about["width"]), int(about["height"]), int(about["stride"]), data)
-
-
 def on_kwin():
     # KWin looks for programs on the bus of the session.
     if "DBUS_SESSION_BUS_ADDRESS" not in os.environ:
@@ -569,8 +549,15 @@ def on_kwin():
     with tempfile.TemporaryDirectory() as folder:
         os.chmod(folder, 0o700)
         device = Pipe(folder)
-        args = ["kwin_wayland", "--virtual", "--width", "1280", "--height", "900", "--no-lockscreen"]
-        desktop = start_desktop(folder, "KWin", args, KWIN_SCREENSHOT_NO_PERMISSION_CHECKS="1")
+        screen, display = Screen(), os.environ["DISPLAY"]
+        args = ["kwin_wayland", "--x11-display", display, "--width", "1280", "--height", "900",
+                "--no-lockscreen"]
+        desktop = start_desktop(folder, "KWin", args)
+
+        def picture(name):
+            subprocess.run(["import", "-display", display, "-window", "root",
+                            f"{pictures}/{name}-kwin.png"], check=True)
+
         session = Session(folder, ["rustmouse-settings"], "--sys", f"{folder}/sys",
                           "--dev", f"{folder}/dev")
 
@@ -582,14 +569,17 @@ def on_kwin():
                 press(device, ESC)
                 time.sleep(1)
                 check("and after it", desktop.poll(), None)
-            with open(session.log) as f:
-                check("the menu had no problem", "radial menu failed" in f.read(), False)
-            kwin_picture(f"{pictures}/closed-kwin.png")
+            screen.pointer(500, 400)
             press(device, MENU)
             time.sleep(1.5)
-            kwin_picture(f"{pictures}/menu-kwin.png")
-            press(device, ESC)
+            screen.pointer(500, 300)
+            picture("menu")
+            screen.click()
+            session.has('label="Top"')
             time.sleep(1)
+            picture("closed")
+            with open(session.log) as f:
+                check("the menu had no problem", "radial menu failed" in f.read(), False)
 
         try:
             session.has("KDE tells which window is in front")

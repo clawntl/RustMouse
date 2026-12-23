@@ -1677,6 +1677,7 @@ mod tests {
             assert!(t.window.query_by_label(ours).is_none(), "{ours}");
         }
         t.click("A Tool");
+        t.click("Speed");
         t.click("Same as all applications");
         t.click("One direction at a time");
         let s = Settings::load(&path).unwrap();
