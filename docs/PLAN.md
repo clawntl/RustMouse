@@ -85,7 +85,7 @@ Use Frida via REA to log IPC requests and replies, posted events, COM calls, WAM
 - SolidWorks, Fusion, KiCad, Onshape in a browser, the Cube3D Magellan sample
 - our own TDxInput test client (no TDxInput app is available)
 - SolidCraft and Blender, which must stay unaffected (SolidCraft checked, FINDINGS §4.1; Blender is not installed here, so it is unchecked)
-- OrcaSlicer, which must keep working (raw input; captured, FINDINGS §4.2). Retest it with RustMouse once 3DxWare is removed
+- OrcaSlicer, which must keep working (raw input; captured, FINDINGS §4.2). Works without 3DxWare, with its own speeds raised (owner, 2026-12-23)
 
 ### 3.3 Differential testing
 | Clients | Server | Proves |
@@ -112,7 +112,7 @@ Recorded traces become golden tests in `rustmouse-spw-proto`.
 | 9 | Magellan window messages + RPC endpoint in `rmservice` (no broker service) | yes | its callers work; nothing resident | done |
 | 10 | UI apps, actions, legacy-app helpers, our own profiles | yes | settings parity | settings window, actions, menus and profiles done; the 3D test works with the device (owner, 2026-12-23); legacy-app helpers open |
 | 11 | **Rust SolidWorks add-in** | yes | feature parity with the stock add-in with no 3DxWare installed | ours is written (`addins/solidworks`): views, drawings, moving parts, view keys and commands. Its arithmetic matches the recording, and it runs in a stand-in for SolidWorks (`tests/session.rs`). The view, the view keys and moving a part work in SolidWorks (owner-tested live, 2026-12-22); collisions and Smart Mates are not yet tried there. What it leaves out: [spec](spec/solidworks.md) §10 |
-| 12 | Installer, made with our kit (`tidy-setup`; `tidy.toml`, `tools/package.sh`): System32/SysWOW64 DLLs, COM registration, registry values, clean uninstall; removes 3DxWare completely after the user agrees (`bins/remove3dx`). Done in code. The server starts with Windows (`bins/rmservice/src/startup.rs`), which serves the apps and browsers that never launch it; web pages are set up in the settings window. Open: add-in registration (Phase 11) | – | `tools/test-setup.ps1` in CI (`installer.yml`): installs over something like 3DxWare, updates, uninstalls; then once on a computer with the real 3DxWare | built and tried in CI; the first try with the real 3DxWare (2026-12-23) removed its eleven hidden products, then stopped at the bundle, because another program was being installed; it waits for that now. The second try removed the rest and installed RustMouse. Not yet checked: the applications, and a restart |
+| 12 | Installer, made with our kit (`tidy-setup`; `tidy.toml`, `tools/package.sh`): System32/SysWOW64 DLLs, COM registration, registry values, clean uninstall; removes 3DxWare completely after the user agrees (`bins/remove3dx`). Done in code. The server starts with Windows (`bins/rmservice/src/startup.rs`), which serves the apps and browsers that never launch it; web pages are set up in the settings window. Open: add-in registration (Phase 11) | – | `tools/test-setup.ps1` in CI (`installer.yml`): installs over something like 3DxWare, updates, uninstalls; then once on a computer with the real 3DxWare | built and tried in CI; the first try with the real 3DxWare (2026-12-23) removed its eleven hidden products, then stopped at the bundle, because another program was being installed; it waits for that now. The second try removed the rest and installed RustMouse, and the applications work with it after a restart (owner, 2026-12-23) |
 | 13 | Pairing, DFU (optional, low priority) | yes | per item; not needed for a complete RustMouse | not started |
 
 CLAUDE.md (Status) has the details of each phase.
@@ -124,7 +124,7 @@ In this order (owner, 2026-12-22). 3DxWare was removed from the dev machine with
 1. **SolidWorks add-in** (Phase 11): ours is written ([spec](spec/solidworks.md) §10). The view, the view keys and moving a part work in SolidWorks, well enough to move on (owner, 2026-12-22). Not tried there: collisions, Smart Mates and drawings; how the stock one moves parts is not recorded.
 2. **3D test in the settings window** (Phase 10): a page with a 3D model that the device moves, and which shows the six axes and the pressed keys, so that users can check their device without another application. Done (`bins/ui/src/trial.rs`, `model.rs`, `graphics.rs`): the part follows the device (owner-tested live, 2026-12-23). It was slow, because the processor drew it; the graphics card does now, which the owner has tried too. It replaces `3DxTest.exe` and the trainer's demo.
 3. **Settings comparison with the stock driver** (Phase 6): only when the owner asks for it. It needs 3DxWare installed again, here or in a virtual machine.
-4. **Replace 3DxWare on the dev machine** (Phase 12): the copies in `oracle/` are complete (2026-12-23): programs, libraries, drivers, settings, registry keys, shortcuts, and 3DxWare's own packages from Windows' package cache (`oracle/installer`), which are signed and whole but have not been tried as an installer. 3DxWare was removed and RustMouse installed on 2026-12-23. Next, try every application of §3.2 with the installed RustMouse.
+4. **Replace 3DxWare on the dev machine** (Phase 12): the copies in `oracle/` are complete (2026-12-23): programs, libraries, drivers, settings, registry keys, shortcuts, and 3DxWare's own packages from Windows' package cache (`oracle/installer`), which are signed and whole but have not been tried as an installer. 3DxWare was removed and RustMouse installed on 2026-12-23. The applications work with it (owner, the same day); OrcaSlicer needed higher speeds in its own settings (FINDINGS §4.2).
 5. **First release**: set a version (the repository is public since 2026-12-22). Updates work from then on.
 
 Any time:
@@ -135,6 +135,32 @@ Any time:
 - An add-in that uses `IAppext`.
 
 Needs devices we do not have: the keys of other models, LCD images, and Phase 13.
+
+### 5.1 Linux and macOS
+
+The owner wants Linux (Arch and CachyOS, Debian and Ubuntu), and maybe macOS (2026-12-23). What applications use there is in FINDINGS §11. Not started. The requirements of §1 hold there too.
+
+**What carries over:** the reports and devices (`crates/hid` without its reader), navigation (`crates/navlib`), the bridge's protocol (`crates/nl-proto`), profiles, options, and the settings window's pages. The kit already makes packages for Arch and Debian and a macOS app. **What does not:** reading the device, serving applications, pressing keys, finding the application in front, the radial menus' window, the tray icon, and starting and installing.
+
+| # | Linux | Tested with |
+|---|---|---|
+| L1 | The workspace builds and its tests run on Linux; `rustmouse-hid` reads `/dev/hidraw*`; udev rule | CI, then a device |
+| L2 | A server for libspnav's socket (versions 0 and 1), in place of spacenavd. systemd opens `/run/spnav.sock` and starts it when an application connects, so that nothing is resident | libspnav itself in CI, then KiCad, FreeCAD or Blender, and SolidCraft |
+| L3 | The old X11 messages, for older applications | libspnav's `simple_x11` |
+| L4 | Settings window and tray icon; speeds for each application | by hand |
+| L5 | Keys and radial menus. X11 first; Wayland does not tell which application is in front, so each desktop needs its own way (KDE first, CachyOS' default) | by hand |
+| L6 | The browser bridge. Onshape's page does not look for it on Linux without help [read, not tried] | Onshape |
+| L7 | Packages for Arch and Debian that replace spacenavd | CI, in containers |
+
+L1, L2 and L7 make a first useful version.
+
+| # | macOS (only if there is a Mac to test on) |
+|---|---|
+| M1 | Read the device through IOKit; the workspace builds in CI |
+| M2 | Our `3DconnexionClient.framework`, and whether applications load it, signed by us. This decides about the rest |
+| M3 | Our `3DconnexionNavlib.framework`, on `crates/navlib` |
+| M4 | Settings, menu bar icon, keys (needs the user's permission in macOS), bridge |
+| M5 | Installer. Without Apple's paid developer programme, macOS warns about it |
 
 ## 6. Risks
 

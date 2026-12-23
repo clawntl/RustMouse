@@ -586,7 +586,10 @@ impl Window {
             "" => {
                 "For every application that is not in the list and does not support the device itself."
             }
-            "OrcaSlicer" => "OrcaSlicer has its own speed settings.",
+            "OrcaSlicer" => {
+                "Its speeds are in OrcaSlicer: View, Show 3Dconnexion Settings. If it is slow, try \
+                 Translate 25, Zoom 3 and Rotation 3."
+            }
             "SolidCraft" => {
                 "In SolidCraft, turn on \"Navigate with a device app on this computer\" under \
                  Preferences, Input, 3D mouse. Until then only buttons 1 to 4 work from here."

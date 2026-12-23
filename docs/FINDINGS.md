@@ -121,7 +121,7 @@ OrcaSlicer (`C:\Program Files\OrcaSlicer`; `OrcaSlicer.dll` 155,810,112 bytes, n
   - `hidmon` saw the true, unscaled reports. So the rewrite is applied only to the raw-input path.
 - **Where.** The collection's function driver is `3dxhid` (`\Driver\3dxhid` over `\Driver\HidUsb`, `oem59.inf`). `3dxhid.sys` 1.6.7.695 lives in `DriverStore\FileRepository\3dxhid.inf_amd64_0987c9a3a40724b7\`, SHA-256 `a2683f6e196df49c32265084e1751c05b73962dd1cf1e3e09d68e8e636504755`. User32's raw-input entry points in OrcaSlicer are unpatched. So the driver rewrites the reports win32k reads for raw input, using the focused app's profile [inferred: the control path from 3DxService to the driver is not decoded].
 - **Consequence for RustMouse.** RustMouse ships no kernel driver (PLAN §2), so without 3DxWare raw-input apps get the device's true reports.
-  - OrcaSlicer's own code expects exactly those: PrusaSlicer's `Mouse3DController` divides by 350. It applies its own speed and deadzone settings, so motion will feel different from stock.
+  - OrcaSlicer's own code expects exactly those: PrusaSlicer's `Mouse3DController` divides by 350. It applies its own speed and deadzone settings, so motion feels different from stock: at the default speeds of 1 it is much slower (owner, 2026-12-23, without 3DxWare). Its dialog (View, Show 3Dconnexion Settings, in the Prepare tab) allows Translate up to 30, Zoom and Rotation up to 10 (`Mouse3DController.hpp`/`.cpp` of OrcaSlicer's repository); the owner uses 25, 3 and 3.
   - The keystroke macros 3DxWare ran for its buttons must come from RustMouse's per-app button actions (`SendInput`).
   - OrcaSlicer will now also see the button bits that 3DxWare used to zero. What it does with them is [unknown]. Check that the two don't double up.
 
@@ -385,3 +385,40 @@ KiCad details, from statics and a capture on 2026-12-09 (spec/navlib.md):
 - The stock bridge calls into the page before the page has subscribed; that first call is lost.
 - On the SpaceWare side the bridge is an ordinary x86 siappdll client named after the controller. Its handles are 8 bytes, which confirms spec/spaceware-ipc.md §3 for WOW64. Keys bound to Onshape commands arrive as type-10 app events, which the bridge forwards as `commands.activeCommand`.
 - The recorder slowed the bridge enough that Onshape lagged, so trace timings are not representative.
+
+## 11. Linux and macOS [read from packages and sources, nothing run]
+
+Read on 2026-12-23. The packages are in `oracle/linux-1.8.0` and `oracle/macos-10.8.14` (never committed).
+
+### 11.1 Linux
+
+3Dconnexion's driver is 3DxWare 1.8.0 of 2014 (`3dxware-linux-v1-8-0.x86_64.tar.gz`, SHA-256 `dd84a6e2c08181fe529ed88173b59507b10ec1ecd8470e90ba3fe319d790eba4`): one daemon, `3dxsrv` (SHA-256 `2f9cd5016ac301cb7a4c4c8f96eff5be32c98551f0508435ed000e3877c1646b`), with a Motif control panel, demos (`xcube`, `xvalue`) and application configurations. It has no NavLib and no browser bridge. Applications receive X11 client messages (`MotionEvent`, `ButtonPressEvent`, `ButtonReleaseEvent`, `CommandEvent`; the window of the driver is "Magellan Window").
+
+What applications use today is spacenavd (https://github.com/FreeSpacenav/spacenavd, GPL-3.0), which speaks those X11 messages too, and its own protocol on a Unix socket:
+
+- **Socket.** `/var/run/spnav.sock`. The client library, libspnav, tries `SPNAV_SOCKET`, then `socket =` in `/etc/spnavrc`, then that path. `$XDG_RUNTIME_DIR/spnav.sock` is tried as well since 2026-09-25, which is in no release: Debian 13 and Arch have 1.2 without it, Debian 12 has 1.0. So the socket has to be at the system's path.
+- **Events** are eight `int32`: the type (0 motion, 1 press, 2 release, and more in version 1), then the six axes and the period, or the button. Version 1 has requests of the same size (`libspnav/src/proto.h`); a client asks for it with `0x7faa5500 | version`, and takes no answer within 300 ms for version 0.
+- **X11.** Format 16 client messages, with the axes from `data.s[2]`, the period in `data.s[8]` and the button in `data.s[2]` (`spacenavd/src/proto_x11.c`).
+
+| Application | On Linux |
+|---|---|
+| KiCad | libspnav (`common/spacenav`). It gets movements and moves the view itself; there is no NavLib |
+| FreeCAD, Blender | libspnav; Blender looks only at `SPNAV_SOCKET` and `/var/run/spnav.sock` |
+| OrcaSlicer | the device itself (hidapi), or libspnav if it was built with it |
+| SolidCraft | spacenavd's socket if there is one, else `/dev/hidraw*` (its `docs/3d-mouse.md`) |
+| Onshape | nothing official. `RmStorm/spacenav-ws` imitates the browser bridge, and needs a user script in the page as well |
+| Fusion, SolidWorks | not on Linux |
+
+Reading `/dev/hidraw*` as a user needs a udev rule with `TAG+="uaccess"`. spacenavd is a package in Debian and Ubuntu, and in the AUR for Arch.
+
+### 11.2 macOS
+
+3DxWare 10.8.14 (r3928) (`3DxWareMac_v10-8-14_r3928.dmg`, SHA-256 `2da6881cecc7248b155073381f7580bb605d6107c9e98b47da239144f1358f6b`). It is for Intel and Apple processors, and has no kernel extension any more: its scripts delete an old `3Dconnexion.kext`.
+
+- **`/Library/Frameworks/3DconnexionClient.framework`** 1.4.5 (binary SHA-256 `7df78c54c7d40943e2103b6a84dd9f810ae8375e82cb31fb2180e8f7855566ee`, macOS 14.6 or newer): the C API of most applications (`SetConnexionHandlers`, `RegisterConnexionClient`, `ConnexionClientControl`, …), with its headers inside.
+- **`/Library/Frameworks/3DconnexionNavlib.framework`** 0.9.2 (`648ba4ead865707dfd9002261c4fcbbe06d60543c599c5961c9dc15a9b31712b`, macOS 10.15 or newer): `NlCreate`, `NlReadValue` and so on, as on Windows, with the same headers. KiCad wants `CFBundleShortVersionString` of this framework to be at least 10.8.0 according to its source (`libs/kiplatform/os/apple/drivers.mm`), which this one does not say: to be checked.
+- **`3DconnexionHelper.app`**, the driver, started for each user by a launch agent (`com.3dconnexion.helper`).
+- **`3DxNLServer.app`**, the browser bridge. A launch daemon gives the loopback device the address 127.51.68.120, which macOS does not answer on by itself (Linux does).
+- Add-ins for Cinema 4D, Maya, Photoshop, SketchUp and Unreal.
+
+How the frameworks talk to the helper is not decoded, and need not be if RustMouse replaces both. Whether applications load frameworks that are signed by someone else than 3Dconnexion is [unknown]; those that load 3Dconnexion's already accept another maker's signature than their own.

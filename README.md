@@ -2,11 +2,11 @@
 
 An open-source replacement, written in Rust, for the 3Dconnexion 3DxWare driver on Windows. It runs SpaceMouse devices without any of 3Dconnexion's software.
 
-> **Status: works, but not released yet.** There is no download. Our SolidWorks add-in works, and the installer has replaced the real 3DxWare on one computer, on the second try; the applications have not been tried with the installed version yet. See [what is left](docs/PLAN.md#5-what-is-left).
+> **Status: works, but not released yet.** There is no download. Our SolidWorks add-in works, and the installer has replaced the real 3DxWare on one computer, on the second try. The applications below work with the installed version. See [what is left](docs/PLAN.md#5-what-is-left).
 
 ## What works
 
-Tested by hand with a SpaceMouse Pro, before RustMouse became one background program with a tray icon:
+Tested by hand with a SpaceMouse Pro, on Windows, also with RustMouse installed in place of 3DxWare (2026-12-23):
 
 | Application | Works through |
 |---|---|
@@ -14,7 +14,7 @@ Tested by hand with a SpaceMouse Pro, before RustMouse became one background pro
 | Fusion | `siappdll.dll` |
 | KiCad | `TDxNavLib.dll` |
 | Onshape, in a browser | the browser bridge, once it is set up in the settings window |
-| OrcaSlicer | the device itself; RustMouse adds the buttons and menus |
+| OrcaSlicer | the device itself; RustMouse adds the buttons and menus. It is slower than with 3DxWare, whose Windows driver enlarged the movements. Set the speeds in OrcaSlicer, in the Prepare tab under View, Show 3Dconnexion Settings: Translate 25, Zoom 3 and Rotation 3 worked well |
 
 There is also:
 
@@ -27,6 +27,10 @@ There is also:
 ### Devices
 
 Only the SpaceMouse Pro has been tested. The other 3Dconnexion devices are recognised and drawn in the settings window, but their keys can't be set up yet, because the signals of their buttons are not known. The colour screens of the larger devices, wireless pairing and firmware updates are not supported.
+
+### Linux and macOS
+
+Not supported yet. Linux is planned, macOS perhaps: see [the plan](docs/PLAN.md#51-linux-and-macos).
 
 ### Not planned
 
