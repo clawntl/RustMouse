@@ -9,19 +9,28 @@ on:
 permissions:
   contents: read
 jobs:
-  build:
+  check:
     runs-on: ubuntu-latest
+    env:
+      PACKAGES: -p rustmouse-options -p rustmouse-hid -p rustmouse-spnavd -p rustmouse-ui
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal -c clippy
+      - run: cargo clippy --locked $PACKAGES --all-targets -- -D warnings
+      - run: cargo test --locked $PACKAGES
+  build:
+    # The window works with this one's C library and newer ones.
+    runs-on: ubuntu-22.04
     env:
       TARGET: x86_64-unknown-linux-musl
     steps:
       - uses: actions/checkout@v4
-      - run: rustup toolchain install stable --profile minimal -c clippy -t $TARGET
-      - run: cargo clippy --locked -p rustmouse-hid -p rustmouse-spnavd --all-targets -- -D warnings
-      - run: cargo test --locked -p rustmouse-hid -p rustmouse-spnavd
+      - run: rustup toolchain install stable --profile minimal -t $TARGET
       - run: cargo build --release --locked --target $TARGET -p rustmouse-spnavd
+      - run: cargo build --release --locked -p rustmouse-ui
       - run: sudo apt-get update && sudo apt-get install -y libarchive-tools zstd
-      - run: LICENSES_TARGET=$TARGET python tools/licenses.py licenses.txt Cargo.toml rustmouse-spnavd
-      - run: tools/linux/package.sh target/$TARGET/release/rustmouse-spnavd licenses.txt dist
+      - run: LICENSES_TARGET=x86_64-unknown-linux-gnu python3 tools/licenses.py licenses.txt Cargo.toml rustmouse-spnavd,rustmouse-ui
+      - run: tools/linux/package.sh target/$TARGET/release/rustmouse-spnavd target/release/rustmouse-settings licenses.txt dist
       - uses: actions/upload-artifact@v4
         with:
           name: linux-packages
@@ -40,7 +49,7 @@ jobs:
       - name: Get the kernel's uhid, libspnav, and spacenavd to be replaced
         run: |
           sudo apt-get update
-          sudo apt-get install -y libspnav0 spacenavd
+          sudo apt-get install -y libspnav0 spacenavd xvfb libgl1-mesa-dri
           sudo modprobe uhid || {
             sudo apt-get install -y "linux-modules-extra-$(uname -r)"
             sudo modprobe uhid
@@ -52,6 +61,13 @@ jobs:
           systemd-analyze verify rustmouse-spnavd.socket rustmouse-spnavd.service
       - name: Use it
         run: sudo python3 tools/linux/session.py systemd
+      - name: Use its window
+        run: sudo xvfb-run -a -s "-screen 0 1280x1024x24" python3 tools/linux/session.py window pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: pictures/*
       - name: What it said
         if: always()
         run: sudo journalctl --no-pager -u rustmouse-spnavd.service -u rustmouse-spnavd.socket
@@ -59,7 +75,8 @@ jobs:
         run: |
           sudo apt-get remove -y rustmouse
           for f in /usr/lib/rustmouse /var/lib/rustmouse /var/lib/private/rustmouse \
-            /usr/lib/udev/rules.d/60-rustmouse.rules /run/spnav.sock \
+            /usr/lib/udev/rules.d/60-rustmouse.rules /run/spnav.sock /usr/bin/rustmouse-settings \
+            /usr/share/applications/rustmouse-settings.desktop \
             /usr/lib/systemd/system/sockets.target.wants/rustmouse-spnavd.socket; do
             if sudo test -e "$f" -o -L "$f"; then echo "$f is still there"; exit 1; fi
           done
@@ -72,13 +89,13 @@ jobs:
       matrix:
         include:
           - image: debian:12
-            install: apt-get update && apt-get install -y python3 libspnav0 ./dist/rustmouse_*.deb
+            install: apt-get update && apt-get install -y python3 libspnav0 xvfb xauth libgl1-mesa-dri ./dist/rustmouse_*.deb
             remove: apt-get remove -y rustmouse
           - image: debian:13
-            install: apt-get update && apt-get install -y python3 libspnav0 ./dist/rustmouse_*.deb
+            install: apt-get update && apt-get install -y python3 libspnav0 xvfb xauth libgl1-mesa-dri ./dist/rustmouse_*.deb
             remove: apt-get remove -y rustmouse
           - image: archlinux:latest
-            install: pacman -Syu --noconfirm python libspnav && pacman -U --noconfirm dist/rustmouse-*.pkg.tar.zst && pacman -Qkk rustmouse
+            install: pacman -Syu --noconfirm python libspnav xorg-server-xvfb xorg-xauth mesa && pacman -U --noconfirm dist/rustmouse-*.pkg.tar.zst && pacman -Qkk rustmouse
             remove: pacman -R --noconfirm rustmouse
     container: ${{ matrix.image }}
     steps:
@@ -89,5 +106,9 @@ jobs:
           path: dist
       - run: ${{ matrix.install }}
       - run: python3 tools/linux/session.py alone
+      # Opens with the libraries that the package asks for.
+      - run: |
+          xvfb-run -a -s "-screen 0 1280x1024x24" rustmouse-settings --settings /tmp/none.json --screenshot /tmp/window.png
+          test -s /tmp/window.png
       - run: ${{ matrix.remove }}
       - run: test ! -e /usr/lib/rustmouse

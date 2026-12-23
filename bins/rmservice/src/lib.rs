@@ -19,12 +19,10 @@
 //! `docs/spec/magellan.md`.
 
 pub mod bridge;
-#[cfg(windows)]
 pub mod commands;
 #[cfg(windows)]
 pub mod device;
 pub mod drawings;
-#[cfg(windows)]
 pub mod icons;
 #[cfg(windows)]
 pub mod magellan;

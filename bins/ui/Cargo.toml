@@ -15,12 +15,11 @@ path = "src/main.rs"
 [lints]
 workspace = true
 
-[target."cfg(windows)".dependencies]
+[dependencies]
 eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "default_fonts", "glow"] }
 rmservice = { path = "../rmservice" }
 rustmouse-hid = { path = "../../crates/hid" }
 rustmouse-radial = { path = "../../crates/radial" }
-rustmouse-siapp = { path = "../../crates/siapp" }
 # Draws the pictures of the devices.
 resvg = { version = "0.50.0", default-features = false }
 serde = { version = "1", features = ["derive"] }
@@ -29,6 +28,17 @@ tidy-app = { git = "https://github.com/clawntl/tidy-kit" }
 tidy-store = { git = "https://github.com/clawntl/tidy-kit" }
 tidy-ui = { git = "https://github.com/clawntl/tidy-kit" }
 tidy-update-ui = { git = "https://github.com/clawntl/tidy-kit" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# For both kinds of desktops.
+eframe = { version = "0.38.1", default-features = false, features = ["wayland", "x11"] }
+rustmouse-options = { path = "../../crates/options" }
+rustmouse-spnavd = { path = "../spnavd" }
+# The frame around the window, where the desktop does not draw one (GNOME).
+winit = { version = "0.30", default-features = false, features = ["wayland-csd-adwaita"] }
+
+[target."cfg(windows)".dependencies]
+rustmouse-siapp = { path = "../../crates/siapp" }
 windows-sys = { version = "0.101.0", features = [
     "Win32_Foundation",
     "Win32_Graphics_Dwm",
@@ -42,5 +52,5 @@ windows-sys = { version = "0.101.0", features = [
 [build-dependencies]
 winresource = "0.1"
 
-[target."cfg(windows)".dev-dependencies]
+[dev-dependencies]
 egui_kittest = "0.38.1"

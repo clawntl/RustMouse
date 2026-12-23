@@ -3,6 +3,9 @@
 
   session.py systemd   as root, on a computer with systemd: the device is made
                        with the kernel's uhid, and the socket starts the server
+  session.py window <folder>
+                       after "systemd": the settings window, which needs a
+                       screen (xvfb-run); puts pictures of it into the folder
   session.py alone     starts the server itself, with a pipe as the device
 
 Made for GitHub's computers and for containers. The virtual SpaceMouse Pro moves
@@ -10,6 +13,7 @@ the view of every program that has a 3D mouse open.
 """
 
 import ctypes
+import json
 import os
 import select
 import struct
@@ -198,6 +202,39 @@ def with_systemd():
     device.close()
 
 
+def with_window():
+    pictures = os.path.abspath(sys.argv[2])
+    os.makedirs(pictures, exist_ok=True)
+    device = Uhid()
+    with open("/proc/self/comm") as f:
+        own = f.read().strip()
+    with tempfile.TemporaryDirectory() as folder:
+        path = f"{folder}/settings.json"
+        with open(path, "w") as f:
+            json.dump({"speed": {"overall": 3.0}, "light": "off",
+                       "apps": {own: {"speed": {"overall": 2.0}}}}, f)
+        args = ["rustmouse-settings", "--settings", path]
+        window = subprocess.Popen(args)
+        time.sleep(8)
+        check("the window is open", window.poll(), None)
+        check("libspnav connects", spnav.spnav_open(), 0)
+        time.sleep(1)
+        device.report(bytes([1]) + struct.pack("<3h", 100, -200, 300))
+        check("the speed of this program", events(1), [(1, 200, -600, 400, 0, 0, 0)])
+        check("light off", device.light()[-1:], [b"\x04\x00"])
+        for name, page in [("general", ["general"]), ("kicad", ["KiCad"]), ("add", ["add"]),
+                           ("test", ["test", "sample"]), ("settings", ["settings"])]:
+            for look in ["dark", "light"]:
+                file = f"{pictures}/{name}-{look}.png"
+                subprocess.run([*args, "--look", look, "--screenshot", file, "--page", *page],
+                               check=True, timeout=60)
+                check(f"picture {name}, {look}", os.path.getsize(file) > 10000, True)
+        spnav.spnav_close()
+        window.terminate()
+        window.wait(5)
+    device.close()
+
+
 def alone():
     with tempfile.TemporaryDirectory() as folder:
         device = Pipe(folder)
@@ -218,5 +255,5 @@ def alone():
         check("it ends when asked", server.wait(5), 0)
 
 
-{"systemd": with_systemd, "alone": alone}[sys.argv[1]]()
+{"systemd": with_systemd, "window": with_window, "alone": alone}[sys.argv[1]]()
 print("all is well")

@@ -80,8 +80,18 @@ pub mod request {
     pub const SAVE: i32 = 0x3FFE;
     pub const RESTORE: i32 = 0x3FFF;
     pub const RESET: i32 = 0x4000;
+
+    // RustMouse's own, which spacenavd refuses.
+    /// The settings of the user whose program asks (`rustmouse_options`'
+    /// `Driver`), as a text in JSON. Unlike other texts it is answered once it
+    /// is complete.
+    pub const USER_SETTINGS: i32 = 0x5200;
+    /// The names of that user's programs that are connected, one in a line.
+    pub const PROGRAMS: i32 = 0x5201;
 }
 
+/// The most bytes a text can have.
+pub const LONGEST: usize = 0xFFFF;
 /// Bytes of a text in one message.
 const CHUNK: usize = 24;
 /// Marks the messages after the first one of a text.
@@ -103,7 +113,7 @@ pub fn message(bytes: &[u8; SIZE]) -> Message {
 
 /// The messages of a text, as answer to (or in) the request `kind`.
 pub fn text(kind: i32, text: &str) -> Vec<Message> {
-    let text = &text.as_bytes()[..text.len().min(0xFFFF)];
+    let text = &text.as_bytes()[..text.len().min(LONGEST)];
     let mut chunks: Vec<_> = text.chunks(CHUNK).collect();
     if chunks.is_empty() {
         chunks.push(&[]);

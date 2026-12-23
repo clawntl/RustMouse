@@ -16,6 +16,8 @@ use rmservice::profile::Profile;
 use rmservice::settings::Does;
 use tidy_ui::{Glyph, Icon, Theme};
 
+use crate::system;
+
 /// Icons that were read, and where there are none.
 #[derive(Default)]
 pub struct Pictures {
@@ -50,20 +52,15 @@ impl Pictures {
         };
         let found = self.apps.entry(id).or_insert_with(|| {
             let size = pixels(ctx);
-            let square = [size as usize; 2];
             let image = if name == "Onshape" {
                 let file = include_bytes!("onshape.svg");
                 let mut bgra = rustmouse_radial::draw_icon(file, size, dark)?;
                 for p in bgra.as_chunks_mut::<4>().0 {
                     p.swap(0, 2);
                 }
-                ColorImage::from_rgba_premultiplied(square, &bgra)
+                ColorImage::from_rgba_premultiplied([size as usize; 2], &bgra)
             } else {
-                let of_file = |p| icons::of_file(p, 0, size);
-                let rgba = path
-                    .and_then(of_file)
-                    .or_else(|| icons::application(name, size))?;
-                ColorImage::from_rgba_unmultiplied(square, &rgba)
+                system::app_icon(name, path, size)?
             };
             Some(ctx.load_texture(name, image, egui::TextureOptions::LINEAR))
         });
@@ -299,9 +296,4 @@ pub fn overall(ui: &Ui, rect: Rect) {
         ui.painter()
             .add(Shape::convex_polygon(head, ink, Stroke::NONE));
     }
-}
-
-/// The whole of a texture.
-pub fn whole() -> Rect {
-    Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0))
 }

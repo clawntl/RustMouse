@@ -2,8 +2,9 @@
 //! menus do in each application.
 //!
 //! It writes the settings file ([`rmservice::settings`]) after each change;
-//! the server reads it again within a second. Nothing stays running when the
-//! window is closed.
+//! the server reads it again within a second. On Linux the window tells the
+//! driver instead, which may not read the user's files, and has no pages for
+//! keys and menus yet. Nothing stays running when the window is closed.
 //!
 //! Its look comes from the `tidy-ui` crate alone, so that updating that crate
 //! restyles it.
@@ -20,26 +21,21 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-#[cfg(windows)]
 mod app;
-#[cfg(windows)]
 mod device;
-#[cfg(windows)]
 mod editor;
-#[cfg(windows)]
 mod graphics;
-#[cfg(windows)]
 mod model;
-#[cfg(windows)]
+mod news;
 mod pictures;
-#[cfg(windows)]
+#[cfg_attr(not(windows), path = "no_preview.rs")]
 mod preview;
-#[cfg(windows)]
+/// What the window needs from the system.
+#[cfg_attr(windows, path = "windows.rs")]
+#[cfg_attr(not(windows), path = "linux.rs")]
+mod system;
 mod trial;
-#[cfg(windows)]
-mod windows;
 
-#[cfg(windows)]
 fn main() -> eframe::Result {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let shot = tidy_app::Shot::from_args(&mut args);
@@ -78,7 +74,7 @@ fn main() -> eframe::Result {
             let window = app::Window::new(&cc.egui_ctx, path, page);
             let window = match device {
                 Some(d) => window.with_devices(vec![&d.name]),
-                None => window.with_devices(windows::devices()),
+                None => window.with_devices(system::devices()),
             };
             let window = window.with_look(look);
             let window = window.with_releases_at(&cc.egui_ctx, releases);
@@ -96,12 +92,7 @@ fn main() -> eframe::Result {
     result
 }
 
-#[cfg(not(windows))]
-fn main() {
-    eprintln!("rustmouse-settings runs on Windows only");
-}
-
-#[cfg(all(test, windows))]
+#[cfg(test)]
 mod tests {
     /// Colours, fonts and shapes belong into `tidy-ui`. Only pictures
     /// are painted here, with colours of its theme: devices (`device.rs`),

@@ -6,13 +6,14 @@
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use rmservice::settings::Program;
-use rustmouse_hid::{Decoder, VirtualKey, button_to_vkey};
+use eframe::egui::ColorImage;
+use rmservice::icons;
+use rmservice::profile::PROFILES;
+use rmservice::settings::{self, Light, Program, Settings};
+use rustmouse_hid::{Decoder, button_to_vkey};
 use rustmouse_siapp::{Connection, Event};
 use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM};
 use windows_sys::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
@@ -32,6 +33,67 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     MSG, SetTimer, WM_TIMER, WS_EX_TOOLWINDOW,
 };
 use windows_sys::core::BOOL;
+
+use crate::news::{News, Teller, title};
+
+/// What device keys do can be set up here.
+pub const KEYS: bool = true;
+/// The window can look for new versions and install them.
+pub const UPDATES: bool = true;
+/// What the look "System" follows.
+pub const FOLLOWS: &str = "System follows the setting of Windows";
+/// What the light can be, for people.
+pub const LIGHTS: [(Light, &str); 3] = [
+    (Light::Applications, "Automatic"),
+    (Light::On, "On"),
+    (Light::Off, "Off"),
+];
+/// What the first of them does.
+pub const LIGHT: &str = "Automatic keeps it on, unless an application turns it off";
+/// How to choose another application.
+pub const CHOOSE: &str = "Choose a running program, or browse for one.";
+/// If there is none.
+pub const NONE: &str = "No other programs with a window";
+
+/// The applications that are always in the list.
+pub fn known() -> Vec<&'static str> {
+    PROFILES.iter().map(|p| p.title).collect()
+}
+
+/// The name that a program has in the settings.
+pub fn app_name(program: &str) -> String {
+    settings::app_name(program, "")
+}
+
+/// The icon of an application, whose program may be known.
+pub fn app_icon(name: &str, path: Option<&Path>, size: u32) -> Option<ColorImage> {
+    let of_file = |p| icons::of_file(p, 0, size);
+    let rgba = path
+        .and_then(of_file)
+        .or_else(|| icons::application(name, size))?;
+    Some(ColorImage::from_rgba_unmultiplied(
+        [size as usize; 2],
+        &rgba,
+    ))
+}
+
+/// Tells the server about changed settings. It reads the file itself here.
+pub struct Told;
+
+impl Told {
+    pub fn new() -> Self {
+        Self
+    }
+
+    pub fn tell(&mut self, _: &Settings) {}
+
+    pub fn error(&self) -> Option<String> {
+        None
+    }
+}
+
+/// What to do once when the window opens.
+pub fn opened(_: &eframe::egui::Context) {}
 
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
@@ -109,13 +171,6 @@ pub fn program(path: PathBuf) -> Program {
     Program { name, path }
 }
 
-/// The name of a file as a title: `blender` becomes `Blender`.
-pub fn title(stem: &str) -> String {
-    let mut letters = stem.chars();
-    let first = letters.next().into_iter().flat_map(char::to_uppercase);
-    first.chain(letters).collect()
-}
-
 /// The file description in a program's version information.
 fn description(path: &Path) -> Option<String> {
     let file = wide(path.to_str()?);
@@ -185,29 +240,6 @@ pub fn devices() -> Vec<&'static str> {
     models.into_iter().map(|m| m.name).collect()
 }
 
-/// Tells about [`devices`] when they change, until nobody listens. `known` are
-/// those from before.
-pub fn watch_devices(
-    ctx: eframe::egui::Context,
-    mut known: Vec<&'static str>,
-) -> Receiver<Vec<&'static str>> {
-    let (tell, hear) = channel();
-    std::thread::spawn(move || {
-        loop {
-            std::thread::sleep(Duration::from_secs(1));
-            let now = devices();
-            if now != known {
-                known = now.clone();
-                if tell.send(now).is_err() {
-                    return;
-                }
-                ctx.request_repaint();
-            }
-        }
-    });
-    hear
-}
-
 /// Switches the light of the connected devices, for when the server does not
 /// run. Does not wait for them.
 pub fn light(on: bool) {
@@ -223,76 +255,8 @@ pub fn light(on: bool) {
     });
 }
 
-/// What the device does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum News {
-    /// Whether the server answers.
-    Server(bool),
-    /// The cap: three ways of moving, three of turning.
-    Motion([i32; 6]),
-    /// It is back in the middle.
-    Rest,
-    /// A key goes down or up.
-    Key(VirtualKey, bool),
-}
-
-/// Listens to the device until it is dropped.
-pub struct Listening {
-    hear: Receiver<News>,
-    stop: Arc<AtomicBool>,
-}
-
-impl Listening {
-    /// What has happened since the last time.
-    pub fn news(&self) -> impl Iterator<Item = News> + '_ {
-        self.hear.try_iter()
-    }
-}
-
-impl Drop for Listening {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
-    }
-}
-
-/// Passes on news to the window.
-#[derive(Clone)]
-struct Teller {
-    tell: Sender<News>,
-    stop: Arc<AtomicBool>,
-    ctx: eframe::egui::Context,
-}
-
-impl Teller {
-    fn say(&self, news: News) {
-        if self.tell.send(news).is_ok() {
-            self.ctx.request_repaint();
-        }
-    }
-
-    fn stopped(&self) -> bool {
-        self.stop.load(Ordering::Relaxed)
-    }
-}
-
-/// Listens to the movements that the server sends us, and to the keys of the
-/// connected devices.
-pub fn listen(ctx: eframe::egui::Context) -> Listening {
-    let (tell, hear) = channel();
-    let stop = Arc::new(AtomicBool::new(false));
-    let teller = Teller {
-        tell,
-        stop: stop.clone(),
-        ctx,
-    };
-    let keys = teller.clone();
-    std::thread::spawn(move || movements(&teller));
-    std::thread::spawn(move || devices_with_keys(&keys));
-    Listening { hear, stop }
-}
-
 /// As an application of the server, which is started if it does not run.
-fn movements(teller: &Teller) {
+pub fn movements(teller: &Teller) {
     /// How often it looks whether to stop, in milliseconds.
     const LOOK: u32 = 100;
     let class = wide("STATIC");
@@ -351,7 +315,7 @@ fn movements(teller: &Teller) {
 }
 
 /// Reads the keys of every device, also of those that are connected later.
-fn devices_with_keys(teller: &Teller) {
+pub fn devices_with_keys(teller: &Teller) {
     let read = Arc::new(Mutex::new(HashSet::new()));
     while !teller.stopped() {
         for info in rustmouse_hid::win::enumerate().unwrap_or_default() {

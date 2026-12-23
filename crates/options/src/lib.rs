@@ -1,4 +1,5 @@
-//! What the user's settings file says for RustMouse's own add-ins.
+//! What the user's settings file says for others than the server: for
+//! RustMouse's own add-ins, and for the driver for Linux ([`driver`]).
 //!
 //! The settings window writes `settings.json` (`rmservice::settings`, of which
 //! this is a part); an add-in, which runs inside another program, reads only
@@ -6,10 +7,14 @@
 
 #![forbid(unsafe_code)]
 
+pub mod driver;
+mod speed;
+
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
+pub use speed::{SPEED, Speed};
 
 /// The options of the SolidWorks add-in. The defaults are the stock add-in's
 /// (docs/spec/solidworks.md §3).

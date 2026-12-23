@@ -156,8 +156,8 @@ impl Preview {
         }
         if let Some(Picture { texture, .. }) = &self.picture {
             let white = egui::Color32::WHITE;
-            ui.painter()
-                .image(texture.id(), rect, crate::pictures::whole(), white);
+            let whole = Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
+            ui.painter().image(texture.id(), rect, whole, white);
         }
     }
 }

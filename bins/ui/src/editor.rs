@@ -12,7 +12,7 @@ use tidy_ui::{Button, Choice, Glyph, Icon, Row, size};
 use crate::app::view_title;
 use crate::pictures::Pictures;
 use crate::preview::Preview;
-use crate::windows;
+use crate::system;
 
 /// Where the key is.
 pub struct Context<'a> {
@@ -350,7 +350,7 @@ impl Editor {
                 tidy_ui::field(ui, "Open", |ui| {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if tidy_ui::button(ui, "Browse", Button::Normal).clicked()
-                            && let Some(path) = windows::browse(false)
+                            && let Some(path) = system::browse(false)
                         {
                             *target = path.to_string_lossy().into_owned();
                         }

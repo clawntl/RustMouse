@@ -4,7 +4,7 @@ use std::collections::{HashSet, VecDeque};
 use std::io::{self, Read, Write};
 use std::os::fd::AsFd;
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
@@ -14,7 +14,7 @@ use rustmouse_hid::{Decoder, Event};
 
 use crate::config::Files;
 use crate::proto::event::MOTION;
-use crate::server::{ClientId, Device, Server, is_answer};
+use crate::server::{ClientId, Device, Server, Who, is_answer};
 
 /// How often to look for new devices, in milliseconds.
 const SCAN: u64 = 2000;
@@ -77,6 +77,37 @@ impl Client {
         }
         Ok(())
     }
+}
+
+/// Whose program is at the other end, as the kernel says.
+fn who(stream: &UnixStream) -> Who {
+    let Ok(peer) = rustix::net::sockopt::socket_peercred(stream) else {
+        return Who::default();
+    };
+    let folder = format!("/proc/{}", peer.pid.as_raw_nonzero());
+    Who {
+        user: peer.uid.as_raw(),
+        program: program(Path::new(&folder)).unwrap_or_default(),
+    }
+}
+
+/// The name of a program by its folder in `/proc`. Its file (`exe`) is only for
+/// the user itself to know.
+fn program(folder: &Path) -> Option<String> {
+    /// The kernel keeps no more of a name.
+    const KEPT: usize = 15;
+    let read = |name| std::fs::read(folder.join(name)).ok();
+    let name = String::from_utf8_lossy(&read("comm")?)
+        .trim_end()
+        .to_owned();
+    if name.len() < KEPT {
+        return Some(name);
+    }
+    let line = read("cmdline").unwrap_or_default();
+    let first = line.split(|b| *b == 0).next().unwrap_or_default();
+    let first = String::from_utf8_lossy(first);
+    let long = first.rsplit('/').next().filter(|f| f.starts_with(&name));
+    Some(long.map_or(name.clone(), Into::into))
 }
 
 struct Open {
@@ -251,8 +282,13 @@ pub fn run(listener: UnixListener, options: Options) -> io::Result<()> {
                 Ok((stream, _)) => {
                     stream.set_nonblocking(true)?;
                     next_client += 1;
-                    tracing::info!(client = next_client, "client connected");
-                    server.connect(next_client);
+                    let who = who(&stream);
+                    tracing::info!(
+                        client = next_client,
+                        program = who.program,
+                        "client connected"
+                    );
+                    server.connect(next_client, who);
                     clients.push(Client {
                         id: next_client,
                         stream,
@@ -320,6 +356,28 @@ fn scan(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_of_programs() {
+        let folder = std::env::temp_dir().join(format!("rustmouse-proc-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let name = |comm: &str, line: &str| {
+            std::fs::write(folder.join("comm"), comm).unwrap();
+            std::fs::write(folder.join("cmdline"), line).unwrap();
+            program(&folder)
+        };
+        assert_eq!(name("kicad\n", "/usr/bin/x\0").as_deref(), Some("kicad"));
+        let long = "/usr/bin/rustmouse-settings\0--page\0";
+        let got = name("rustmouse-setti\n", long);
+        assert_eq!(got.as_deref(), Some("rustmouse-settings"));
+        let got = name("freecad-python3\n", "python3\0/usr/bin/freecad\0");
+        assert_eq!(got.as_deref(), Some("freecad-python3"));
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(program(&folder), None);
+        // This one.
+        let (one, _other) = UnixStream::pair().unwrap();
+        assert!(!who(&one).program.is_empty());
+    }
 
     #[test]
     fn a_client_that_does_not_read() {

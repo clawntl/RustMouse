@@ -4,9 +4,12 @@
 //! `src/proto_unix.c` of spacenavd 476a17b (GPL-3.0). Deliberate differences
 //! are listed in `docs/spec/spnav.md`.
 
+use std::collections::BTreeMap;
+
 use rustmouse_hid::Axes;
 use rustmouse_hid::descriptor::Layout;
 use rustmouse_hid::devices::{VID_3DCONNEXION, VID_LOGITECH};
+use rustmouse_options::driver::{Driver, app_name};
 
 use crate::config::{Action, BUTTONS, Config, Files};
 use crate::proto::{self, CHANGE_PROTO, Message, TAG, Text, event, mask, request};
@@ -21,6 +24,15 @@ pub struct Send {
     pub to: ClientId,
     /// What, in one piece.
     pub bytes: Vec<u8>,
+}
+
+/// Whose program a client is.
+#[derive(Debug, Clone, Default)]
+pub struct Who {
+    /// The number of the user.
+    pub user: u32,
+    /// The program's name; "" if it is not known.
+    pub program: String,
 }
 
 /// A device that came.
@@ -131,6 +143,9 @@ impl Connected {
 #[derive(Debug)]
 struct Client {
     id: ClientId,
+    who: Who,
+    /// The program's name in the settings.
+    app: String,
     version: i32,
     sensitivity: f32,
     mask: i32,
@@ -145,6 +160,10 @@ struct Client {
 pub struct Server {
     files: Files,
     config: Config,
+    /// What users set in the settings window, once they had a client.
+    users: BTreeMap<u32, Driver>,
+    /// The user of the newest client wants no light.
+    dark: bool,
     clients: Vec<Client>,
     /// The one used last is the last one.
     devices: Vec<Connected>,
@@ -170,6 +189,8 @@ impl Server {
         Self {
             config: files.load(),
             files,
+            users: BTreeMap::new(),
+            dark: false,
             clients: Vec::new(),
             devices: Vec::new(),
             next_device: 0,
@@ -187,7 +208,8 @@ impl Server {
 
     /// Whether the light of the devices is to be on.
     pub fn light(&self) -> bool {
-        self.config.led == 1 || self.config.led == 2 && !self.clients.is_empty()
+        let on = self.config.led == 1 || self.config.led == 2 && !self.clients.is_empty();
+        on && !self.dark
     }
 
     /// Whether there are clients.
@@ -196,9 +218,14 @@ impl Server {
     }
 
     /// A client connected.
-    pub fn connect(&mut self, id: ClientId) {
+    pub fn connect(&mut self, id: ClientId, who: Who) {
+        let files = &self.files;
+        let load = || files.load_user(who.user);
+        self.dark = self.users.entry(who.user).or_insert_with(load).dark;
         self.clients.push(Client {
             id,
+            app: app_name(&who.program),
+            who,
             version: 0,
             sensitivity: 1.0,
             mask: mask::MOTION | mask::BUTTON,
@@ -352,10 +379,43 @@ impl Server {
                 self.config = Config::default();
                 true
             }
+            request::USER_SETTINGS => {
+                let Some(text) = client.text.add(&m) else {
+                    return;
+                };
+                let user = client.who.user;
+                m = [m[0], 0, 0, 0, 0, 0, 0, 0];
+                self.user_settings(user, &text)
+            }
+            request::PROGRAMS => {
+                let user = client.who.user;
+                let of_user = self.clients.iter().filter(|c| c.who.user == user);
+                let mut names: Vec<_> = of_user.map(|c| &*c.who.program).collect();
+                names.sort_unstable();
+                names.dedup();
+                names.retain(|n| !n.is_empty());
+                let names = names.join("\n");
+                return self.answer_text(to, m[0], &names);
+            }
             0x3000..=0x3FFD => self.setting(kind & !1, kind & 1 == 1, &mut m).is_some(),
             _ => false,
         };
         self.answer(to, m, ok);
+    }
+
+    /// Takes over what a user set. `false` if it makes no sense or cannot be
+    /// kept.
+    fn user_settings(&mut self, user: u32, text: &str) -> bool {
+        let Ok(settings) = serde_json::from_str::<Driver>(text) else {
+            return false;
+        };
+        let saved = self.files.save_user(user, &settings);
+        if let Err(e) = &saved {
+            tracing::warn!(user, %e, "settings are not saved");
+        }
+        self.dark = settings.dark;
+        self.users.insert(user, settings);
+        saved.is_ok()
     }
 
     /// Sets a setting from the request, or puts it into it (`get`). `None` if
@@ -423,6 +483,10 @@ impl Server {
         for c in self.clients.iter().filter(|c| c.mask & wanted != 0) {
             let mut m = m;
             if m[0] == event::MOTION {
+                if let Some(user) = self.users.get(&c.who.user) {
+                    let axes = std::array::from_fn(|i| m[1 + i]);
+                    m[1..7].copy_from_slice(&user.speed(&c.app).apply(axes));
+                }
                 for v in &mut m[1..7] {
                     *v = (*v as f32 * c.sensitivity) as i32;
                 }
@@ -712,7 +776,7 @@ mod tests {
     fn server(name: &str, version: i32) -> Server {
         let mut s = Server::new(files(name));
         s.add(pro(None), 0);
-        s.connect(1);
+        s.connect(1, Who::default());
         if version > 0 {
             s.receive(1, &NEW.to_ne_bytes());
             assert_eq!(s.take()[0].bytes, NEW.to_ne_bytes());
@@ -984,9 +1048,78 @@ mod tests {
         assert!(s.light());
         s.config.led = 2;
         assert!(!s.light());
-        s.connect(1);
+        s.connect(1, Who::default());
         assert!(s.light() && s.is_used());
         s.disconnect(1);
         assert!(!s.light() && !s.is_used());
+    }
+
+    /// A client of version 1 that belongs to a user's program.
+    fn join(s: &mut Server, id: ClientId, user: u32, program: &str) {
+        let program = program.into();
+        s.connect(id, Who { user, program });
+        s.receive(id, &NEW.to_ne_bytes());
+    }
+
+    fn send_settings(s: &mut Server, id: ClientId, text: &str) -> Vec<Message> {
+        s.take();
+        for m in proto::text(TAG | request::USER_SETTINGS, text) {
+            s.receive(id, &proto::bytes(&m));
+        }
+        sent(s)
+    }
+
+    #[test]
+    fn each_user_and_application_has_its_speed() {
+        let folder = std::env::temp_dir().join(format!("rustmouse-{}-users", std::process::id()));
+        let own = folder.join("spnavrc");
+        let files = Files { own, ..files("") };
+        let mut s = Server::new(files.clone());
+        s.add(pro(None), 0);
+        join(&mut s, 1, 1000, "rustmouse-settings");
+        join(&mut s, 2, 1000, "pcbnew");
+        join(&mut s, 3, 1001, "pcbnew");
+        let text = r#"{"speed": {"overall": 0.5}, "dark": true,
+            "apps": {"KiCad": {"overall": 2, "reversed": [true, false, false, false, false, false]}}}"#;
+        let answer = send_settings(&mut s, 1, text);
+        assert_eq!(
+            answer,
+            [[TAG | request::USER_SETTINGS, 0, 0, 0, 0, 0, 0, 0]]
+        );
+        assert!(!s.light());
+        s.axes(0, [100, 0, 0, 0, 0, 0], 0);
+        let got: Vec<_> = sent(&mut s).iter().map(|m| m[1]).collect();
+        assert_eq!(got, [50, -200, 100]);
+        // Nonsense changes nothing.
+        assert_eq!(send_settings(&mut s, 1, "{")[0][7], -1);
+
+        // It is still there after a start, and each user has their own.
+        let mut s = Server::new(files);
+        s.add(pro(None), 0);
+        join(&mut s, 1, 1000, "KiCad");
+        assert!(!s.light());
+        join(&mut s, 2, 1001, "KiCad");
+        assert!(s.light());
+        s.take();
+        s.axes(0, [100, 0, 0, 0, 0, 0], 0);
+        let got: Vec<_> = sent(&mut s).iter().map(|m| m[1]).collect();
+        assert_eq!(got, [-200, 100]);
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn programs_of_the_same_user() {
+        let mut s = server("programs", 1);
+        for (id, user, program) in [(2, 0, "pcbnew"), (3, 0, "blender"), (4, 7, "other")] {
+            join(&mut s, id, user, program);
+        }
+        join(&mut s, 5, 0, "blender");
+        s.take();
+        let mut m = [0; 8];
+        m[0] = TAG | request::PROGRAMS;
+        s.receive(1, &proto::bytes(&m));
+        let mut names = Text::default();
+        let got: Vec<_> = sent(&mut s).iter().filter_map(|m| names.add(m)).collect();
+        assert_eq!(got, ["blender\npcbnew"]);
     }
 }

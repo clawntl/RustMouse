@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- A first driver for Linux, in place of spacenavd, with packages for Debian, Ubuntu, Arch and CachyOS. Not yet tried with a real device.
+- A first driver for Linux, in place of spacenavd, with packages for Debian, Ubuntu, Arch and CachyOS. The settings window is there too, with speeds for each application. Not yet tried with a real device.
 
 ## v0.1.0 (2026-12-23)
 

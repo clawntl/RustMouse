@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # Makes the packages for Debian and Ubuntu, and for Arch Linux and CachyOS:
-#   tools/linux/package.sh <rustmouse-spnavd> <licenses.txt> <folder for them>
-# The program is built for x86_64-unknown-linux-musl, so it needs no library.
+#   tools/linux/package.sh <rustmouse-spnavd> <rustmouse-settings> <licenses.txt>
+#     <folder for them>
+# The driver is built for x86_64-unknown-linux-musl, so it needs no library. The
+# window needs those of the desktop, and a C library that is not older than that
+# of the computer it was built on (Ubuntu 22.04).
 # Needs dpkg-deb, bsdtar and zstd.
 set -euo pipefail
 program=${1:?the program}
-licenses=${2:?licences of the libraries}
-to=${3:?folder for the packages}
+window=${2:?the settings window}
+licenses=${3:?licences of the libraries}
+to=${4:?folder for the packages}
 here=$(cd "$(dirname "$0")/../.." && pwd)
 from=$here/packaging/linux
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$here/Cargo.toml" | head -1)
@@ -19,6 +23,10 @@ to=$(cd "$to" && pwd)
 
 files() {
     install -Dm755 "$program" "$1/usr/lib/rustmouse/rustmouse-spnavd"
+    install -Dm755 "$window" "$1/usr/bin/rustmouse-settings"
+    install -Dm644 -t "$1/usr/share/applications" "$from/rustmouse-settings.desktop"
+    install -Dm644 "$here/packaging/rustmouse.svg" \
+        "$1/usr/share/icons/hicolor/scalable/apps/rustmouse-settings.svg"
     install -Dm644 -t "$1/usr/lib/systemd/system" "$from"/rustmouse-spnavd.{socket,service}
     # The socket is on without anybody having to enable it.
     mkdir -p "$1/usr/lib/systemd/system/sockets.target.wants"
@@ -38,6 +46,7 @@ Version: $version
 Architecture: amd64
 Maintainer: clawntl <63613756+clawntl@users.noreply.github.com>
 Installed-Size: $(du -sk "$deb/usr" | cut -f1)
+Depends: libc6 (>= 2.35), libgcc-s1, libegl1, libgl1, libwayland-client0, libwayland-egl1, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0, libxrandr2
 Conflicts: spacenavd
 Replaces: spacenavd
 Provides: spacenavd
@@ -46,7 +55,8 @@ Priority: optional
 Homepage: $url
 Description: $what
  Works with every program that uses spacenavd, such as KiCad, FreeCAD and
- Blender. It only runs while one of them does.
+ Blender. It only runs while one of them does. RustMouse Settings has the speeds
+ of the device for each application.
 END
 script() {
     { echo "#!/bin/sh"; echo "set -e"; cat "$from/scripts.sh"; echo "$2"; } > "$deb/DEBIAN/$1"
@@ -74,6 +84,10 @@ license = AGPL-3.0-only
 conflict = spacenavd
 provides = spacenavd
 END
+for name in gcc-libs glibc hicolor-icon-theme libglvnd libx11 libxcursor libxi libxkbcommon \
+    libxkbcommon-x11 libxrandr wayland; do
+    echo "depend = $name" >> "$arch/.PKGINFO"
+done
 {
     cat "$from/scripts.sh"
     echo 'post_install() { rustmouse_start; }'

@@ -2,8 +2,10 @@
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+#[cfg(windows)]
 use std::process::Child;
 use std::rc::Rc;
+#[cfg(windows)]
 use std::time::Duration;
 
 use eframe::egui::{self, Rect, Ui};
@@ -12,6 +14,7 @@ use rmservice::profile::{self, PROFILES, Profile};
 use rmservice::settings::{
     self, Does, Light, Look, Press, Program, SPEED, Settings, Speed, key_name,
 };
+#[cfg(windows)]
 use rmservice::startup;
 use rustmouse_hid::VirtualKey;
 use tidy_store::Store;
@@ -21,9 +24,10 @@ use tidy_update_ui::{Asked, Options, Updates, update};
 use crate::device::{self, Device, Picture};
 use crate::editor::{self, Editor};
 use crate::graphics::Part;
+use crate::news;
 use crate::pictures::{self, Pictures};
+use crate::system::{self, KEYS, Told, UPDATES};
 use crate::trial::Trial;
-use crate::windows;
 
 /// Which page is open.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -93,7 +97,10 @@ pub struct Window {
     connected: Vec<&'static str>,
     watched: Option<std::sync::mpsc::Receiver<Vec<&'static str>>>,
     had_focus: bool,
+    /// The driver, if it does not read the settings file itself.
+    told: Told,
     /// Sets up web pages, or undoes it.
+    #[cfg(windows)]
     web: Option<Child>,
     /// The test page, while it is open.
     trial: Option<Trial>,
@@ -107,6 +114,8 @@ impl Window {
     /// With `watch`, it follows which devices are connected.
     pub fn live(mut self, ctx: &egui::Context, restart: Restart, watch: bool) -> Self {
         self.live = true;
+        system::opened(ctx);
+        #[cfg(windows)]
         // After the installation, an update, or Quit.
         if startup::installed()
             && !self.store.value.manual_start
@@ -114,7 +123,7 @@ impl Window {
         {
             self.error = Some(format!("RustMouse's server does not start: {e}"));
         }
-        let watched = || windows::watch_devices(ctx.clone(), self.connected.clone());
+        let watched = || news::watch_devices(ctx.clone(), self.connected.clone());
         self.watched = watch.then(watched);
         self.restart = Some(restart);
         self
@@ -182,6 +191,8 @@ impl Window {
             connected: Vec::new(),
             watched: None,
             had_focus: false,
+            told: Told::new(),
+            #[cfg(windows)]
             web: None,
             trial: None,
             part: Part::default(),
@@ -229,7 +240,7 @@ impl Window {
         self.commands = Vec::new();
         self.key = VirtualKey::Menu;
         self.press = Press::Short;
-        self.tab = Tab::Buttons;
+        self.tab = if KEYS { Tab::Buttons } else { Tab::Speed };
         if let Some(p) = profile_of(&page) {
             self.bank = p.banks[0].0.into();
             self.commands = commands::known(p);
@@ -242,9 +253,10 @@ impl Window {
 
     fn sidebar(&mut self, ui: &mut Ui) {
         let mut open = None;
-        let mut names: Vec<&str> = PROFILES.iter().map(|p| p.title).collect();
+        let mut names = system::known();
+        let known = names.clone();
         let added = self.store.value.apps.keys().map(String::as_str);
-        names.extend(added.filter(|n| !n.is_empty() && profile_named(n).is_none()));
+        names.extend(added.filter(|n| !n.is_empty() && !known.contains(n)));
         // What is below the list stays in sight.
         let height = ui.available_height() - 134.0;
         egui::ScrollArea::vertical()
@@ -273,8 +285,11 @@ impl Window {
                         let title = title_of(&self.store.value, name);
                         entry(ui, Page::App(name.into()), &title, icon);
                     }
-                    let icon = self.pictures.app(ui.ctx(), "", None);
-                    entry(ui, Page::App(String::new()), OTHERS, icon);
+                    // Their speed is that of all.
+                    if KEYS {
+                        let icon = self.pictures.app(ui.ctx(), "", None);
+                        entry(ui, Page::App(String::new()), OTHERS, icon);
+                    }
                 });
             });
         ui.add_space(2.0);
@@ -324,8 +339,9 @@ impl Window {
                 }
             },
             |ui| {
-                match self.error.as_deref().or(self.store.error()) {
-                    Some(e) => tidy_ui::status(ui, Status::Error, e),
+                let error = self.error.as_deref().or(self.store.error());
+                match error.map(Into::into).or_else(|| self.told.error()) {
+                    Some(e) => tidy_ui::status(ui, Status::Error, &e),
                     None => tidy_ui::status(ui, Status::Plain, "Changes are saved automatically"),
                 };
             },
@@ -334,7 +350,7 @@ impl Window {
 
     fn start_adding(&mut self) {
         self.adding = Some(Adding {
-            programs: windows::programs(),
+            programs: system::programs(),
             search: String::new(),
         });
     }
@@ -348,7 +364,7 @@ impl Window {
         let mut open = true;
         let mut cancel = false;
         let chosen = tidy_ui::dialog(ui, "Add application", 420.0, &mut open, |ui| {
-            tidy_ui::note(ui, "Choose a running program, or browse for one.");
+            tidy_ui::note(ui, system::CHOOSE);
             ui.add_space(6.0);
             let width = ui.available_width();
             tidy_ui::search(ui, &mut adding.search, "Search", width);
@@ -377,14 +393,15 @@ impl Window {
                     }
                 }
                 if none {
-                    tidy_ui::group(ui, "No other programs with a window");
+                    tidy_ui::group(ui, system::NONE);
                 }
             });
             ui.add_space(6.0);
             ui.horizontal(|ui| {
                 let browse = "Browse\u{2026}";
-                if tidy_ui::icon_button(ui, Glyph::Folder, browse, Button::Normal).clicked() {
-                    chosen = windows::browse(true).map(windows::program);
+                if KEYS && tidy_ui::icon_button(ui, Glyph::Folder, browse, Button::Normal).clicked()
+                {
+                    chosen = system::browse(true).map(system::program);
                 }
                 let right = egui::Layout::right_to_left(egui::Align::Center);
                 ui.with_layout(right, |ui| {
@@ -400,8 +417,8 @@ impl Window {
         if let Some(program) = chosen
             && let Some(name) = name_of(&program.path)
         {
-            // One with a profile has a page already.
-            if profile_named(&name).is_none() {
+            // The known ones have a page already.
+            if !system::known().contains(&&*name) {
                 self.store
                     .value
                     .apps
@@ -416,9 +433,11 @@ impl Window {
     /// The page for RustMouse itself.
     fn own_settings(&mut self, ui: &mut Ui) {
         tidy_ui::heading(ui, "Settings", "");
-        let sections = [(Section::General, "General"), (Section::Updates, "Updates")];
-        tidy_ui::tabs(ui, &mut self.section, &sections);
-        if self.section == Section::Updates {
+        if UPDATES {
+            let sections = [(Section::General, "General"), (Section::Updates, "Updates")];
+            tidy_ui::tabs(ui, &mut self.section, &sections);
+        }
+        if UPDATES && self.section == Section::Updates {
             let mut options = options(&self.store.value);
             let asked = self.updates.page(ui, &mut options);
             self.store.value.updates = settings::Updates {
@@ -439,7 +458,7 @@ impl Window {
             return;
         }
         tidy_ui::card(ui, Some("Appearance"), |ui| {
-            tidy_ui::row(ui, "Theme", "System follows the setting of Windows", |ui| {
+            tidy_ui::row(ui, "Theme", system::FOLLOWS, |ui| {
                 let looks = [
                     (Look::System, "System"),
                     (Look::Light, "Light"),
@@ -448,6 +467,7 @@ impl Window {
                 tidy_ui::segments(ui, &mut self.store.value.look, &looks);
             });
         });
+        #[cfg(windows)]
         tidy_ui::card(ui, Some("Windows and browsers"), |ui| {
             let hint = "Most applications only find the device while RustMouse runs";
             tidy_ui::row(ui, "Start with Windows", hint, |ui| {
@@ -458,17 +478,12 @@ impl Window {
             self.web(ui);
         });
         tidy_ui::card(ui, Some("Device"), |ui| {
-            let hint = "Automatic keeps it on, unless an application turns it off";
+            let hint = system::LIGHT;
             tidy_ui::row(ui, "Status light", hint, |ui| {
-                let lights = [
-                    (Light::Applications, "Automatic"),
-                    (Light::On, "On"),
-                    (Light::Off, "Off"),
-                ];
                 let light = &mut self.store.value.light;
                 // The server does the same if it runs.
-                if tidy_ui::segments(ui, light, &lights) && self.live {
-                    windows::light(*light != Light::Off);
+                if tidy_ui::segments(ui, light, &system::LIGHTS) && self.live {
+                    system::light(*light != Light::Off);
                 }
             });
         });
@@ -494,6 +509,7 @@ impl Window {
     }
 
     /// The certificate for web pages such as Onshape.
+    #[cfg(windows)]
     fn web(&mut self, ui: &mut Ui) {
         if let Some(child) = &mut self.web {
             let failed = match child.try_wait() {
@@ -580,7 +596,7 @@ impl Window {
             .get(app)
             .is_some_and(|a| *a != Default::default())
             || app == SOLIDWORKS && self.store.value.solidworks != Default::default();
-        let own = profile.is_none() && !app.is_empty();
+        let own = !app.is_empty() && !system::known().contains(&app);
         let title = title_of(&self.store.value, app);
         let hint = match app {
             "" => {
@@ -590,7 +606,7 @@ impl Window {
                 "Its speeds are in OrcaSlicer: View, Show 3Dconnexion Settings. If it is slow, try \
                  Translate 25, Zoom 3 and Rotation 3."
             }
-            "SolidCraft" => {
+            "SolidCraft" if KEYS => {
                 "In SolidCraft, turn on \"Navigate with a device app on this computer\" under \
                  Preferences, Input, 3D mouse. Until then only buttons 1 to 4 work from here."
             }
@@ -616,7 +632,7 @@ impl Window {
             }
         }
         ui.horizontal(|ui| {
-            if !app.is_empty() && !profile.is_some_and(|p| p.reads_device) {
+            if KEYS && !app.is_empty() && !profile.is_some_and(|p| p.reads_device) {
                 let mut tabs = vec![(Tab::Buttons, "Buttons and menus"), (Tab::Speed, "Speed")];
                 if app == SOLIDWORKS {
                     tabs.push((Tab::Options, "Options"));
@@ -918,7 +934,7 @@ impl eframe::App for Window {
     }
 
     fn on_exit(&mut self, _: Option<&eframe::glow::Context>) {
-        self.store.save_changes();
+        self.save();
     }
 }
 
@@ -942,7 +958,7 @@ impl Window {
         }
         self.had_focus = focus;
         let mut options = options(&self.store.value);
-        options.automatic &= self.live;
+        options.automatic &= self.live && UPDATES;
         self.updates.poll(ctx, &options);
         let news = self.watched.as_ref().and_then(|w| w.try_iter().last());
         if let Some(names) = news {
@@ -963,7 +979,15 @@ impl Window {
         self.add_dialog(ui);
         // Not for every step of a slider.
         if !ctx.input(|i| i.pointer.any_down()) {
-            self.store.save_changes();
+            self.save();
+        }
+    }
+
+    /// Keeps what was changed, and tells the driver.
+    fn save(&mut self) {
+        self.store.save_changes();
+        if self.live {
+            self.told.tell(&self.store.value);
         }
     }
 }
@@ -1038,7 +1062,7 @@ fn speeds(ui: &mut Ui, speed: &mut Speed, same: Option<&mut bool>) {
 }
 
 fn profile_named(app: &str) -> Option<&'static Profile> {
-    PROFILES.iter().find(|p| p.title == app)
+    PROFILES.iter().find(|p| KEYS && p.title == app)
 }
 
 fn profile_of(page: &Page) -> Option<&'static Profile> {
@@ -1117,15 +1141,20 @@ const OTHERS: &str = "Other applications";
 /// application of their own.
 fn name_of(path: &Path) -> Option<String> {
     let exe = path.file_name()?.to_str()?;
-    let name = settings::app_name(exe, "");
-    let ours = ["rustmouse-settings.exe", "rmservice.exe", "3dxservice.exe"];
+    let name = system::app_name(exe);
+    let ours = [
+        "rustmouse-settings",
+        "rustmouse-settings.exe",
+        "rmservice.exe",
+        "3dxservice.exe",
+    ];
     // The desktop, and the frame around apps from the Store.
     let system = ["explorer.exe", "applicationframehost.exe"];
     (!ours.contains(&&*name) && !system.contains(&&*name)).then_some(name)
 }
 
 fn has_page(settings: &Settings, name: &str) -> bool {
-    settings.apps.contains_key(name) || profile_named(name).is_some()
+    settings.apps.contains_key(name) || system::known().contains(&name)
 }
 
 /// The name of an application for people.
@@ -1135,7 +1164,7 @@ fn title_of(settings: &Settings, name: &str) -> String {
         ("", _) => OTHERS.into(),
         (_, Some(p)) => p.name.clone(),
         _ => match name.strip_suffix(".exe") {
-            Some(stem) => windows::title(stem),
+            Some(stem) => news::title(stem),
             None => name.into(),
         },
     }
@@ -1261,6 +1290,7 @@ mod tests {
 
     use super::*;
 
+    #[cfg(windows)]
     #[test]
     fn names_of_programs() {
         let name = |s: &str| name_of(Path::new(s));
@@ -1280,6 +1310,7 @@ mod tests {
         folder: PathBuf,
     }
 
+    #[cfg_attr(not(windows), allow(dead_code))]
     impl Test {
         fn new(name: &str) -> Self {
             let name = format!("rustmouse-ui-{name}-{}", std::process::id());
@@ -1369,6 +1400,7 @@ mod tests {
         assert!(!t.folder.exists(), "testing changes nothing");
     }
 
+    #[cfg(windows)]
     #[test]
     fn buttons_changed_and_reset() {
         let mut t = Test::new("button");
@@ -1392,6 +1424,7 @@ mod tests {
         assert_eq!(four(&t), None);
     }
 
+    #[cfg(windows)]
     #[test]
     fn a_menu_changed_in_its_picture() {
         let mut t = Test::new("menu");
@@ -1435,6 +1468,7 @@ mod tests {
         assert_eq!(t.saved("OrcaSlicer", "", "Menu"), None);
     }
 
+    #[cfg(windows)]
     #[test]
     fn long_and_double_presses() {
         let mut t = Test::new("press");
@@ -1498,6 +1532,7 @@ mod tests {
         assert_eq!(connect(&mut t, &[wireless]), "SpaceMouse Pro");
     }
 
+    #[cfg(windows)]
     #[test]
     fn speeds_and_added_applications() {
         let mut t = Test::new("speed");
@@ -1546,6 +1581,49 @@ mod tests {
         t.click("Check for updates automatically");
         let s = Settings::load(&path).unwrap().updates;
         assert!(s.preview && !s.automatic);
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn speeds_of_applications() {
+        let mut t = Test::new("speed");
+        let path = t.folder.join("settings.json");
+        t.click("KiCad");
+        assert!(t.window.query_by_label("Buttons and menus").is_none());
+        t.click("Same as all applications");
+        t.click("Reverse left / right");
+        let s = Settings::load(&path).unwrap();
+        assert!(s.apps["KiCad"].speed.unwrap().reversed[0] && !s.speed.reversed[0]);
+        let program = |name: &str, file: &str| Program {
+            name: name.into(),
+            path: file.into(),
+        };
+        let w = t.window.state_mut().as_mut().unwrap();
+        w.adding = Some(Adding {
+            programs: vec![
+                program("A Tool", "tool-bin"),
+                program("PCB Editor", "pcbnew"),
+                program("RustMouse Settings", "rustmouse-settings"),
+            ],
+            search: String::new(),
+        });
+        t.window.run();
+        for ours in ["PCB Editor", "RustMouse Settings"] {
+            assert!(t.window.query_by_label(ours).is_none(), "{ours}");
+        }
+        t.click("A Tool");
+        t.click("Same as all applications");
+        t.click("One direction at a time");
+        let s = Settings::load(&path).unwrap();
+        assert!(s.apps["tool-bin"].speed.unwrap().dominant);
+        t.click("Remove");
+        t.click("KiCad");
+        t.click("Reset all");
+        assert!(Settings::load(&path).unwrap().apps.is_empty());
+        t.click("Settings");
+        assert!(t.window.query_by_label("Updates").is_none());
+        t.click("Off");
+        assert_eq!(Settings::load(&path).unwrap().light, Light::Off);
     }
 
     #[test]

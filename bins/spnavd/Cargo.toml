@@ -13,10 +13,12 @@ workspace = true
 
 [dependencies]
 rustmouse-hid = { path = "../../crates/hid" }
+rustmouse-options = { path = "../../crates/options" }
+serde_json = "1"
+tracing = "0.1"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 listenfd = "1"
-rustix = { version = "1", features = ["event"] }
+rustix = { version = "1", features = ["event", "net"] }
 signal-hook = "0.3"
-tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }

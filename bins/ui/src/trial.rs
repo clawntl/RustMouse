@@ -14,8 +14,8 @@ use crate::app::{MOVES, TURNS, button_title};
 use crate::device::{Device, Picture};
 use crate::graphics::Part;
 use crate::model::{self, Pose, Turn, View};
+use crate::news::{Listening, News, listen};
 use crate::pictures;
-use crate::windows::{Listening, News, listen};
 
 /// Counts of the device for one unit of the model: with the cap pushed as far
 /// as it goes, about a second across the page.

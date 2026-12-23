@@ -138,16 +138,16 @@ Needs devices we do not have: the keys of other models, LCD images, and Phase 13
 
 ### 5.1 Linux and macOS
 
-The owner wants Linux (Arch and CachyOS, Debian and Ubuntu), and maybe macOS (2026-12-23). What applications use there is in FINDINGS §11. L1, L2 and L7 are written and tested in CI (`bins/spnavd`, `docs/spec/spnav.md`), but not yet tried with a real device or application. The requirements of §1 hold there too.
+The owner wants Linux (Arch and CachyOS, Debian and Ubuntu), and maybe macOS (2026-12-23). What applications use there is in FINDINGS §11. L1, L2, L4 and L7 are written and tested in CI (`bins/spnavd`, `bins/ui`, `docs/spec/spnav.md`), but not yet tried with a real device or application. The requirements of §1 hold there too.
 
-**What carries over:** the reports and devices (`crates/hid` without its reader), navigation (`crates/navlib`), the bridge's protocol (`crates/nl-proto`), profiles, options, and the settings window's pages. The kit already makes packages for Arch and Debian and a macOS app; those of the Linux driver are made by `tools/linux/package.sh`, as it has no window yet. **What does not:** reading the device, serving applications, pressing keys, finding the application in front, the radial menus' window, the tray icon, and starting and installing.
+**What carries over:** the reports and devices (`crates/hid` without its reader), navigation (`crates/navlib`), the bridge's protocol (`crates/nl-proto`), profiles, options, and the settings window's pages. The kit already makes packages for Arch and Debian and a macOS app; those for Linux are made by `tools/linux/package.sh`, as they have a driver as well. **What does not:** reading the device, serving applications, pressing keys, finding the application in front, the radial menus' window, the tray icon, and starting and installing.
 
 | # | Linux | Tested with |
 |---|---|---|
 | L1 | The parts that Linux needs build and are tested there; `rustmouse-hid` reads `/dev/hidraw*`; udev rule | CI, then a device |
 | L2 | A server for libspnav's socket (versions 0 and 1), in place of spacenavd. systemd opens `/run/spnav.sock` and starts it when an application connects, so that nothing is resident | libspnav itself in CI, then KiCad, FreeCAD or Blender, and SolidCraft |
 | L3 | The old X11 messages, for older applications | libspnav's `simple_x11` |
-| L4 | Settings window and tray icon; speeds for each application | by hand |
+| L4 | Settings window; speeds for each application. No tray icon: nothing of ours runs while no application uses the device. The window is the one of Windows without the pages for keys and menus (L5) and updates (once the packages are in the releases) | CI with a virtual screen, then by hand |
 | L5 | Keys and radial menus. X11 first; Wayland does not tell which application is in front, so each desktop needs its own way (KDE first, CachyOS' default) | by hand |
 | L6 | The browser bridge. Onshape's page does not look for it on Linux without help [read, not tried] | Onshape |
 | L7 | Packages for Arch and Debian that replace spacenavd | CI, in containers |

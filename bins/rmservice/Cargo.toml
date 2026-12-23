@@ -12,6 +12,7 @@ publish = false
 workspace = true
 
 [dependencies]
+flate2 = "1"
 rustmouse-appext = { path = "../../crates/appext" }
 rustmouse-hid = { path = "../../crates/hid" }
 rustmouse-options = { path = "../../crates/options" }
@@ -21,13 +22,12 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tidy-store = { git = "https://github.com/clawntl/tidy-kit" }
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
 
 [target."cfg(windows)".dependencies]
-flate2 = "1"
 windows-registry = "0.101"
 tidy-tray = { git = "https://github.com/clawntl/tidy-kit" }
 tidy-ui = { git = "https://github.com/clawntl/tidy-kit" }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
 windows-sys = { version = "0.101.0", features = [
     "Wdk_Foundation",
     "Win32_Foundation",
