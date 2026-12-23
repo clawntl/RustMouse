@@ -6,6 +6,7 @@
 
 use std::collections::HashMap;
 use std::io;
+use std::time::Duration;
 
 use evdev::uinput::VirtualDevice;
 use evdev::{AttributeSet, EventType, InputEvent, KeyCode, RelativeAxisCode};
@@ -19,6 +20,8 @@ use xkeysym::Keysym;
 
 /// An X11 key code is the kernel's plus this.
 const OFFSET: u16 = 8;
+/// Between the keys of the virtual keyboard.
+const PAUSE: Duration = Duration::from_millis(1);
 const SHIFT: u16 = 42;
 /// The right Alt key.
 const ALT_GR: u16 = 100;
@@ -350,7 +353,9 @@ impl Typist {
                 x.flush().map_err(io::Error::other)
             }),
             // One at a time: each is followed by the mark that it is complete.
+            // Whoever reads them has only room for some, and loses the rest.
             Way::Kernel { keyboard, .. } => keys.iter().try_for_each(|&(code, down)| {
+                std::thread::sleep(PAUSE);
                 keyboard.emit(&[InputEvent::new(EventType::KEY.0, code, down.into())])
             }),
             Way::None => Ok(()),
