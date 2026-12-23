@@ -1,0 +1,31 @@
+# Started by the socket. It ends by itself when no program uses it any more.
+[Unit]
+Description=RustMouse, the driver of 3D mice
+Requires=rustmouse-spnavd.socket
+After=rustmouse-spnavd.socket
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/rustmouse/rustmouse-spnavd --idle 10
+# A user that exists only while it runs, and may open the devices.
+DynamicUser=yes
+SupplementaryGroups=input
+StateDirectory=rustmouse
+DevicePolicy=closed
+DeviceAllow=char-hidraw rw
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+PrivateNetwork=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

@@ -8,6 +8,7 @@
 
 use std::collections::VecDeque;
 
+use rustmouse_hid::report::led_report;
 use rustmouse_hid::{Axes, VirtualKey};
 use rustmouse_spw_proto::codec::utf16z;
 use rustmouse_spw_proto::command::{
@@ -72,14 +73,6 @@ const GRAB_FILTER: u32 = 5;
 /// Size of the SiGrabFilterResponse header: `SiGetEventData` (u32 msg,
 /// u64 wParam, u64 lParam).
 const FILTER_HEADER: usize = 20;
-
-/// HID output report 4 switches the LED; any non-zero SiSetLEDs mask turns
-/// it on (HIDDev.dll 10.8.26171.3006 `UdDevSetLEDs` and `0x180033ab0`,
-/// SHA-256 `d7b4c561…8c58`). PID 0xC63C takes colour commands instead,
-/// which are not decoded.
-pub fn led_report(pid: u16, on: bool) -> Option<[u8; 2]> {
-    (pid != 0xC63C).then_some([4, u8::from(on)])
-}
 
 /// A key held this long is a long press, in milliseconds.
 const LONG_PRESS: u64 = 450;

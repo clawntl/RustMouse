@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A first driver for Linux, in place of spacenavd, with packages for Debian, Ubuntu, Arch and CachyOS. Not yet tried with a real device.
+
 ## v0.1.0 (2026-12-23)
 
 The first version. RustMouse runs a SpaceMouse on Windows without any of 3Dconnexion's software, and is installed in place of 3DxWare.

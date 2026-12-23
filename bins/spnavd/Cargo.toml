@@ -1,0 +1,22 @@
+[package]
+name = "rustmouse-spnavd"
+description = "RustMouse's server for Linux, in place of spacenavd"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rustmouse-hid = { path = "../../crates/hid" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+listenfd = "1"
+rustix = { version = "1", features = ["event"] }
+signal-hook = "0.3"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }

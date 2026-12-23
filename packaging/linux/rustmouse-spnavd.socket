@@ -1,0 +1,13 @@
+# Programs connect here to use a 3D mouse. systemd starts the server with the
+# first one, so nothing runs until then.
+[Unit]
+Description=RustMouse for programs that use a 3D mouse
+Conflicts=spacenavd.service
+
+[Socket]
+ListenStream=/run/spnav.sock
+SocketMode=0666
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

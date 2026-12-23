@@ -8,12 +8,14 @@ licence are listed with its name.
 """
 
 import json
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
-TARGET = "x86_64-pc-windows-msvc"
+# LICENSES_TARGET: for another system.
+TARGET = os.environ.get("LICENSES_TARGET", "x86_64-pc-windows-msvc")
 NAMES = re.compile(r"^(licen[sc]e|copying|notice|unlicense|copyright|ofl)", re.I)
 
 

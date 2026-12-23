@@ -213,7 +213,7 @@ pub fn watch_devices(
 pub fn light(on: bool) {
     std::thread::spawn(move || {
         for d in rustmouse_hid::win::enumerate().unwrap_or_default() {
-            let report = rmservice::server::led_report(d.pid, on);
+            let report = rustmouse_hid::report::led_report(d.pid, on);
             if let Some(report) = report.filter(|_| d.model.is_some() && d.output_report_len > 0)
                 && let Err(e) = rustmouse_hid::win::write_output_report(&d.path, &report)
             {

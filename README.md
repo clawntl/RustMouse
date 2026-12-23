@@ -30,7 +30,7 @@ Only the SpaceMouse Pro has been tested. The other 3Dconnexion devices are recog
 
 ### Linux and macOS
 
-Not supported yet. Linux is planned, macOS perhaps: see [the plan](docs/PLAN.md#51-linux-and-macos).
+Linux is being worked on, for Arch, CachyOS, Debian and Ubuntu. There is a driver that programs can use in place of spacenavd, with packages, but so far it has only been tested with a virtual device, and there is no release. It has no settings window, radial menus or keyboard shortcuts yet. macOS may follow: see [the plan](docs/PLAN.md#51-linux-and-macos).
 
 ### Not planned
 
@@ -54,6 +54,8 @@ cargo build --release -p rmservice -p rustmouse-ui
 
 This makes the background program, `rmservice.exe` (installed as `3DxService.exe`), and the settings window, `rustmouse-settings.exe`. Quit 3DxWare before you start `rmservice.exe --stay`: only one of them can serve the device. Applications find RustMouse's DLLs only once it is installed. `tools/package.sh` and `tidy.toml` describe the installer, which [CI](.github/workflows/installer.yml) builds and tests, and from which it makes releases. `tools/licenses.py` collects the licences of the libraries that go with it.
 
+For Linux there is only `bins/spnavd`. `tools/linux/package.sh` makes the packages, which [CI](.github/workflows/linux.yml) builds and tests.
+
 [CLAUDE.md](CLAUDE.md) has the rules for changing the code and the checks to run before a commit.
 
 ## Layout
@@ -64,6 +66,7 @@ This makes the background program, `rmservice.exe` (installed as `3DxService.exe
 | `bins/ui` | the settings window |
 | `bins/siappdll`, `spwini`, `tdxnavlib`, `tdxinput` | the DLLs that applications load |
 | `bins/nlserver` | the browser bridge, a library that runs inside `rmservice` |
+| `bins/spnavd` | the driver for Linux, with its packages in `packaging/linux` |
 | `bins/remove3dx` | removes 3DxWare; without options it only lists what it finds |
 | `crates` | shared libraries: protocols, device reports, navigation, radial menus |
 | `addins` | the SolidWorks add-in |

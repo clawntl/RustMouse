@@ -38,6 +38,14 @@ pub const REPORT_ROTATION: u8 = 2;
 /// Report ID carrying the button bitmask.
 pub const REPORT_BUTTONS: u8 = 3;
 
+/// HID output report 4 switches the LED; any non-zero SiSetLEDs mask turns
+/// it on (HIDDev.dll 10.8.26171.3006 `UdDevSetLEDs` and `0x180033ab0`,
+/// SHA-256 `d7b4c561…8c58`). PID 0xC63C takes colour commands instead,
+/// which are not decoded.
+pub fn led_report(pid: u16, on: bool) -> Option<[u8; 2]> {
+    (pid != 0xC63C).then_some([4, u8::from(on)])
+}
+
 /// Something a report changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Event {

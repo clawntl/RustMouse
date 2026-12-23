@@ -1,0 +1,93 @@
+# The Linux version: its tests, its packages, and the packages tried with the
+# real libspnav: on Ubuntu with systemd and a virtual SpaceMouse Pro, and in
+# containers of Debian and Arch Linux.
+name: linux
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      TARGET: x86_64-unknown-linux-musl
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal -c clippy -t $TARGET
+      - run: cargo clippy --locked -p rustmouse-hid -p rustmouse-spnavd --all-targets -- -D warnings
+      - run: cargo test --locked -p rustmouse-hid -p rustmouse-spnavd
+      - run: cargo build --release --locked --target $TARGET -p rustmouse-spnavd
+      - run: sudo apt-get update && sudo apt-get install -y libarchive-tools zstd
+      - run: LICENSES_TARGET=$TARGET python tools/licenses.py licenses.txt Cargo.toml rustmouse-spnavd
+      - run: tools/linux/package.sh target/$TARGET/release/rustmouse-spnavd licenses.txt dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-packages
+          path: dist/*
+          if-no-files-found: error
+  systemd:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-packages
+          path: dist
+      - name: Get the kernel's uhid, libspnav, and spacenavd to be replaced
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libspnav0 spacenavd
+          sudo modprobe uhid || {
+            sudo apt-get install -y "linux-modules-extra-$(uname -r)"
+            sudo modprobe uhid
+          }
+      - name: Install
+        run: |
+          sudo apt-get install -y ./dist/rustmouse_*.deb
+          ! dpkg-query -W -f '${db:Status-Status}' spacenavd | grep -qx installed
+          systemd-analyze verify rustmouse-spnavd.socket rustmouse-spnavd.service
+      - name: Use it
+        run: sudo python3 tools/linux/session.py systemd
+      - name: What it said
+        if: always()
+        run: sudo journalctl --no-pager -u rustmouse-spnavd.service -u rustmouse-spnavd.socket
+      - name: Remove it
+        run: |
+          sudo apt-get remove -y rustmouse
+          for f in /usr/lib/rustmouse /var/lib/rustmouse /var/lib/private/rustmouse \
+            /usr/lib/udev/rules.d/60-rustmouse.rules /run/spnav.sock \
+            /usr/lib/systemd/system/sockets.target.wants/rustmouse-spnavd.socket; do
+            if sudo test -e "$f" -o -L "$f"; then echo "$f is still there"; exit 1; fi
+          done
+  container:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: debian:12
+            install: apt-get update && apt-get install -y python3 libspnav0 ./dist/rustmouse_*.deb
+            remove: apt-get remove -y rustmouse
+          - image: debian:13
+            install: apt-get update && apt-get install -y python3 libspnav0 ./dist/rustmouse_*.deb
+            remove: apt-get remove -y rustmouse
+          - image: archlinux:latest
+            install: pacman -Syu --noconfirm python libspnav && pacman -U --noconfirm dist/rustmouse-*.pkg.tar.zst && pacman -Qkk rustmouse
+            remove: pacman -R --noconfirm rustmouse
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-packages
+          path: dist
+      - run: ${{ matrix.install }}
+      - run: python3 tools/linux/session.py alone
+      - run: ${{ matrix.remove }}
+      - run: test ! -e /usr/lib/rustmouse
