@@ -2,7 +2,7 @@
 
 An open-source replacement, written in Rust, for the 3Dconnexion 3DxWare driver on Windows. It runs SpaceMouse devices without any of 3Dconnexion's software.
 
-> **Status: early.** Installers are on the [releases page](https://github.com/clawntl/RustMouse/releases) once a version is published. What is new is in [CHANGELOG.md](CHANGELOG.md). So far the installer has replaced the real 3DxWare on one computer, on the second try. The applications below work with the installed version. See [what is left](docs/PLAN.md#5-what-is-left).
+> **Status: early.** The installer is on the [releases page](https://github.com/clawntl/RustMouse/releases/latest). It is not signed, so Windows warns before it runs. What is new is in [CHANGELOG.md](CHANGELOG.md). So far the installer has replaced the real 3DxWare on one computer, on the second try. The applications below work with the installed version. See [what is left](docs/PLAN.md#5-what-is-left).
 
 ## What works
 
