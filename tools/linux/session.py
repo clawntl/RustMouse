@@ -307,6 +307,13 @@ class Session:
             print("--- rustmouse-session said:", f.read(), "---", sep="\n")
 
 
+def listen():
+    """What a program gets, for another test."""
+    spnav.spnav_open()
+    print(json.dumps(events(2)))
+    sys.exit()
+
+
 class XWindow:
     """A window of X11 with the keyboard, in front as window managers say it."""
 
@@ -426,11 +433,12 @@ def on_x11():
             spnav.spnav_close()
 
             session.quit()
-            check("libspnav connects", spnav.spnav_open(), 0)
-            time.sleep(1)
+            # Another program, as this libspnav does not open twice after X11.
+            other = subprocess.Popen([sys.executable, __file__, "listen"], stdout=subprocess.PIPE)
+            time.sleep(2)
             press(device, K1)
-            check("programs have every key again", events(2), [(2, 1, 0), (2, 0, 0)])
-            spnav.spnav_close()
+            check("programs have every key again", json.loads(other.communicate()[0]),
+                  [[2, 1, 0], [2, 0, 0]])
         finally:
             session.show()
             session.process.kill()
@@ -562,25 +570,31 @@ def on_kwin():
         os.chmod(folder, 0o700)
         device = Pipe(folder)
         args = ["kwin_wayland", "--virtual", "--width", "1280", "--height", "900", "--no-lockscreen"]
-        desktop = start_desktop(folder, "KWin", args, KWIN_COMPOSE="Q",
-                                KWIN_SCREENSHOT_NO_PERMISSION_CHECKS="1")
+        desktop = start_desktop(folder, "KWin", args, KWIN_SCREENSHOT_NO_PERMISSION_CHECKS="1")
         session = Session(folder, ["rustmouse-settings"], "--sys", f"{folder}/sys",
                           "--dev", f"{folder}/dev")
 
         def use():
+            for _ in range(3):
+                press(device, MENU)
+                time.sleep(1.5)
+                check("KWin runs with the menu", desktop.poll(), None)
+                press(device, ESC)
+                time.sleep(1)
+                check("and after it", desktop.poll(), None)
+            with open(session.log) as f:
+                check("the menu had no problem", "radial menu failed" in f.read(), False)
+            kwin_picture(f"{pictures}/closed-kwin.png")
             press(device, MENU)
             time.sleep(1.5)
             kwin_picture(f"{pictures}/menu-kwin.png")
             press(device, ESC)
             time.sleep(1)
-            kwin_picture(f"{pictures}/closed-kwin.png")
 
         try:
             session.has("KDE tells which window is in front")
             with_window_open(folder, session, use)
             session.quit()
-            with open(session.log) as f:
-                check("the menu had no problem", "radial menu failed" in f.read(), False)
         finally:
             session.show()
             session.process.kill()
@@ -610,6 +624,6 @@ def alone():
 
 
 MODES = {"systemd": with_systemd, "window": with_window, "x11": on_x11, "sway": on_sway,
-         "kwin": on_kwin, "alone": alone}
+         "kwin": on_kwin, "alone": alone, "listen": listen}
 MODES[sys.argv[1]]()
 print("all is well")

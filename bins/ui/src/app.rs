@@ -1646,10 +1646,13 @@ mod tests {
         let path = t.folder.join("settings.json");
         t.click("KiCad");
         // A key, which the editor has a shortcut for.
-        t.click("Schematic");
+        t.click("Schematic Editor");
         t.click("4");
         t.kind("Do nothing");
-        assert_eq!(t.saved("KiCad", "eeschema", "K4"), Some(Does::Nothing));
+        assert_eq!(
+            t.saved("KiCad", "SCHEMATIC_EDITOR", "K4"),
+            Some(Does::Nothing)
+        );
         t.click("Reset");
         t.click("Speed");
         t.click("Same as all applications");
