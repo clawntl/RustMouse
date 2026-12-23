@@ -151,6 +151,9 @@ pub fn run(listener: UnixListener, options: Options) -> io::Result<()> {
         for message in server.take() {
             if let Some(c) = clients.iter_mut().find(|c| c.id == message.to) {
                 c.push(message.bytes);
+                // At once: only what the socket has no room for may be replaced.
+                // An error comes again below.
+                let _ = c.flush();
             }
         }
         clients.retain_mut(|c| {
