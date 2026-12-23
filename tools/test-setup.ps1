@@ -78,6 +78,8 @@ foreach ($view in 'SOFTWARE', 'SOFTWARE\WOW6432Node') {
     Assert "applications find it in $view" ((Get-ItemProperty "HKLM:\$view\3Dconnexion\3DxWare").'Home Directory' -eq "$folder\")
     Assert 'with the version KiCad wants' ((Get-ItemProperty "HKLM:\$view\3Dconnexion\3DxSoftware").Version -eq '10.9.14.745')
 }
+$found = & "$folder\remove3dx.exe" | Where-Object { $_ -notlike '*(settings)' }
+Assert "nothing of ours is taken for theirs: $found" ($LASTEXITCODE -eq 0 -and -not $found)
 $mine = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 function Get-Start { (Get-ItemProperty $mine -ErrorAction SilentlyContinue).RustMouse }
 Assert 'the installer itself starts nothing with Windows' (-not (Get-Start))

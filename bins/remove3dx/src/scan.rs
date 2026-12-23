@@ -379,12 +379,34 @@ fn registry(folders: &Folders) -> Vec<Item> {
             }
         }
     }
-    for key in [r"SOFTWARE\3Dconnexion", r"SOFTWARE\WOW6432Node\3Dconnexion"] {
-        if LOCAL_MACHINE.open(key).is_ok() {
-            all.push(machine(key.into()));
+    for path in [r"SOFTWARE\3Dconnexion", r"SOFTWARE\WOW6432Node\3Dconnexion"] {
+        if let Ok(key) = LOCAL_MACHINE.open(path) {
+            let home = key.open("3DxWare").and_then(|k| k.get_string(HOME));
+            let ours = home.is_ok_and(|h| is_our_home(Path::new(&h)));
+            let names = key.keys().into_iter().flatten().collect();
+            all.extend(their_keys(path, names, ours).into_iter().map(machine));
         }
     }
     all
+}
+
+/// Where applications look for 3DxWare, and find RustMouse once it is
+/// installed (`tidy.toml`).
+const HOME: &str = "Home Directory";
+
+fn is_our_home(home: &Path) -> bool {
+    home.is_absolute() && home.join("rustmouse-settings.exe").exists()
+}
+
+/// What goes of their key: all of it, unless RustMouse has written its own
+/// values there. Then only what those are not in.
+fn their_keys(path: &str, names: Vec<String>, ours: bool) -> Vec<String> {
+    if !ours {
+        return vec![path.into()];
+    }
+    let theirs = |n: &String| !["3DxWare", "3DxSoftware"].contains(&n.as_str());
+    let names = names.into_iter().filter(theirs);
+    names.map(|n| format!(r"{path}\{n}")).collect()
 }
 
 /// Their COM classes and type libraries, and what points to those.
@@ -476,12 +498,13 @@ fn certificates() -> Vec<Item> {
 }
 
 /// Whether a library is 3Dconnexion's. RustMouse's have the same names, and
-/// name 3Dconnexion's registry keys.
+/// name 3Dconnexion's registry keys. But they are made with Rust, whose
+/// standard library reads `RUST_BACKTRACE`; theirs are not. (Their
+/// `spwini.dll` has no version information to tell it by.)
 fn is_their_library(data: &[u8]) -> bool {
     let wide = |t: &str| -> Vec<u8> { t.encode_utf16().flat_map(u16::to_le_bytes).collect() };
     (contains(data, MAKER.as_bytes()) || contains(data, &wide(MAKER)))
-        && !contains(data, b"RustMouse")
-        && !contains(data, b"rustmouse")
+        && !contains(data, b"RUST_BACKTRACE")
 }
 
 fn files(folders: &Folders) -> Vec<Item> {
@@ -655,6 +678,25 @@ mod tests {
     }
 
     #[test]
+    fn our_own_registry_values_stay() {
+        let names = || {
+            ["3DxSoftware", "3DxViewer10", "3DxWare"]
+                .map(String::from)
+                .to_vec()
+        };
+        assert_eq!(their_keys("K", names(), false), ["K"]);
+        assert_eq!(their_keys("K", names(), true), [r"K\3DxViewer10"]);
+
+        let home = std::env::temp_dir().join(format!("remove3dx-home-{}", std::process::id()));
+        fs::create_dir_all(&home).unwrap();
+        let before = is_our_home(&home);
+        fs::write(home.join("rustmouse-settings.exe"), "").unwrap();
+        let after = is_our_home(&home);
+        fs::remove_dir_all(&home).unwrap();
+        assert!(!before && after && !is_our_home(Path::new("")));
+    }
+
+    #[test]
     fn driver_files() {
         let inf = "; one\r\n[Version]\r\nSignature=\"$WINDOWS NT$\"\r\nProvider = %MFG% ; who\r\n\
             CatalogFile=3dxhid.cat\r\n[Other]\r\nMFG=\"no\"\r\n[Strings]\r\nMFG=\"3Dconnexion\"\r\n";
@@ -670,7 +712,7 @@ mod tests {
     fn libraries_and_authorities() {
         let wide: Vec<u8> = MAKER.encode_utf16().flat_map(u16::to_le_bytes).collect();
         assert!(is_their_library(&wide) && is_their_library(b"..3Dconnexion.."));
-        assert!(!is_their_library(b"3Dconnexion RustMouse") && !is_their_library(b""));
+        assert!(!is_their_library(b"3Dconnexion RUST_BACKTRACE") && !is_their_library(b""));
         assert!(
             !is_their_authority(b"3Dconnexion SAM"),
             "not a certificate that others issued"

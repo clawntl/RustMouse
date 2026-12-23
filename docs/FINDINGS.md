@@ -210,7 +210,7 @@ Still [unknown]: the 0x2B V3DKey struct and SetTarget's four u32s, and the serve
 
 ### 7.1 What 3DxWare installs [observed]
 
-Read from an installed 10.9.14 (build 26171) on 2026-12-22. `bins/remove3dx` removes all of it, except for what is said below; without options it lists what it finds.
+Read from an installed 10.9.14 (build 26171) on 2026-12-22. `bins/remove3dx` removes all of it, except for what is said below; without options it lists what it finds. It tells RustMouse's own files and registry values from theirs, which have the same names: ours are made with Rust, and `Home Directory` names our folder.
 
 - **Products.** One entry that users see, "3Dconnexion 3DxWare 10" (a bundle in `ProgramData\Package Cache`, with a `QuietUninstallString`), and eleven hidden Windows Installer products: 3DxWinCore, 3DxSoftware, Navigation Library Server, Viewer, Trainer, Assembly Demo, and the add-ins for SOLIDWORKS, Solid Edge, Photoshop, Unity and Unreal. All eleven can be removed one by one with `msiexec /x`, also while the bundle is still there (2026-12-23). The bundle's `install.exe /uninstall /quiet` ends with 1618 while another program is being installed (that day SolidCraft's update), as Windows Installer does; `remove3dx` then waits, up to 10 minutes.
 - **Service and drivers.** `Mgl3DCtlrRPCService` (automatic); drivers `3dxhid`, `KMJHidMini` (`3dxkmj.sys`) and `KMJShim` (`3dxshim.sys`), from the packages `3dxhid.inf`, `3dxkmj.inf` and `winusb_dfu.inf`.
