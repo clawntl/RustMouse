@@ -11,10 +11,8 @@
                        after "systemd": keys, menus and older programs with
                        rustmouse-session, on a screen of X11 (xvfb-run), and
                        keys and menus on Wayland, for which it starts sway
-  session.py kwin <folder>
-                       menus with KDE's window manager, which it starts inside
-                       a screen of X11 (xvfb-run), with a pipe as the device and
-                       without the driver. Not as root
+  session.py kwin      menus with KDE's window manager, which it starts, with a
+                       pipe as the device and without the driver. Not as root
   session.py alone     starts the server itself, with a pipe as the device
 
 Made for GitHub's computers and for containers. The virtual SpaceMouse Pro moves
@@ -30,6 +28,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 PROGRAM = "/usr/lib/rustmouse/rustmouse-spnavd"
@@ -460,14 +459,20 @@ class Typed:
         for path in glob.glob("/sys/class/input/event*/device/name"):
             with open(path) as f:
                 if f.read().strip() == "RustMouse keyboard":
-                    self.fd = os.open(f"/dev/input/{path.split('/')[4]}", os.O_RDONLY | os.O_NONBLOCK)
+                    self.fd = os.open(f"/dev/input/{path.split('/')[4]}", os.O_RDONLY)
+        self.got = []
+        # At once, as desktops do: the kernel only keeps a few.
+        threading.Thread(target=self.read, daemon=True).start()
 
-    def keys(self):
-        out = []
-        while select.select([self.fd], [], [], 1)[0]:
+    def read(self):
+        while True:
             _, _, kind, code, value = struct.unpack("<qqHHi", os.read(self.fd, 24))
             if kind == 1:
-                out.append((code, value))
+                self.got.append((code, value))
+
+    def keys(self):
+        time.sleep(1)
+        out, self.got = self.got, []
         return out
 
 
@@ -545,27 +550,13 @@ def on_kwin():
     # KWin looks for programs on the bus of the session.
     if "DBUS_SESSION_BUS_ADDRESS" not in os.environ:
         os.execvp("dbus-run-session", ["dbus-run-session", sys.executable, *sys.argv])
-    pictures = os.path.abspath(sys.argv[2])
-    os.makedirs(pictures, exist_ok=True)
     with tempfile.TemporaryDirectory() as folder:
         os.chmod(folder, 0o700)
         device = Pipe(folder)
-        screen, display = Screen(), os.environ["DISPLAY"]
-        args = ["kwin_wayland", "--x11-display", display, "--width", "1280", "--height", "900",
-                "--no-lockscreen"]
-        desktop = start_desktop(folder, "KWin", args, KWIN_COMPOSE="Q", QT_FORCE_STDERR_LOGGING="1",
-                                QT_LOGGING_RULES="kwin*.debug=true")
-        inside = desktop.poll() is None
-        if not inside:
-            # Without a picture, as KWin crashes when it is asked for one here.
-            print("KWin does not run inside X11")
-            args[1:3] = ["--virtual"]
-            desktop = start_desktop(folder, "KWin", args)
-
-        def picture(name):
-            subprocess.run(["import", "-display", display, "-window", "root",
-                            f"{pictures}/{name}-kwin.png"], check=True)
-
+        # Inside a screen of X11 it wants more than a virtual one has, and here
+        # it crashes when it is asked for a picture. So this has none.
+        args = ["kwin_wayland", "--virtual", "--width", "1280", "--height", "900", "--no-lockscreen"]
+        desktop = start_desktop(folder, "KWin", args)
         session = Session(folder, ["rustmouse-settings"], "--sys", f"{folder}/sys",
                           "--dev", f"{folder}/dev")
 
@@ -577,16 +568,6 @@ def on_kwin():
                 press(device, ESC)
                 time.sleep(1)
                 check("and after it", desktop.poll(), None)
-            if inside:
-                screen.pointer(500, 400)
-                press(device, MENU)
-                time.sleep(1.5)
-                screen.pointer(500, 300)
-                picture("menu")
-                screen.click()
-                session.has('label="Top"')
-                time.sleep(1)
-                picture("closed")
             with open(session.log) as f:
                 check("the menu had no problem", "radial menu failed" in f.read(), False)
 
