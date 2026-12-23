@@ -12,6 +12,7 @@ manifest = "bins/ui/Cargo.toml"
 files = [
     "package/3DxService.exe",
     "package/remove3dx.exe",
+    "package/licenses.txt",
     "package/x64",
     "package/x86",
 ]

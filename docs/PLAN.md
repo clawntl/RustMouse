@@ -125,7 +125,7 @@ In this order (owner, 2026-12-22). 3DxWare was removed from the dev machine with
 2. **3D test in the settings window** (Phase 10): a page with a 3D model that the device moves, and which shows the six axes and the pressed keys, so that users can check their device without another application. Done (`bins/ui/src/trial.rs`, `model.rs`, `graphics.rs`): the part follows the device (owner-tested live, 2026-12-23). It was slow, because the processor drew it; the graphics card does now, which the owner has tried too. It replaces `3DxTest.exe` and the trainer's demo.
 3. **Settings comparison with the stock driver** (Phase 6): only when the owner asks for it. It needs 3DxWare installed again, here or in a virtual machine.
 4. **Replace 3DxWare on the dev machine** (Phase 12): the copies in `oracle/` are complete (2026-12-23): programs, libraries, drivers, settings, registry keys, shortcuts, and 3DxWare's own packages from Windows' package cache (`oracle/installer`), which are signed and whole but have not been tried as an installer. 3DxWare was removed and RustMouse installed on 2026-12-23. The applications work with it (owner, the same day); OrcaSlicer needed higher speeds in its own settings (FINDINGS §4.2).
-5. **First release**: set a version (the repository is public since 2026-12-22). Updates work from then on.
+5. **First release**, 0.1.0: version, notes (`CHANGELOG.md`), the libraries' licences and the workflow that makes a draft (`installer.yml`, "Run workflow") are ready since 2026-12-23. The owner publishes the draft. Updates work from the second version on; not yet tried with a real release.
 
 Any time:
 

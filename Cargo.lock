@@ -2622,7 +2622,7 @@ dependencies = [
 
 [[package]]
 name = "remove3dx"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "windows-registry",
  "windows-sys 0.101.0",
@@ -2668,7 +2668,7 @@ dependencies = [
 
 [[package]]
 name = "rmservice"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "flate2",
  "png",
@@ -2821,57 +2821,57 @@ dependencies = [
 
 [[package]]
 name = "rustmouse-appext"
-version = "0.0.0"
+version = "0.1.0"
 
 [[package]]
 name = "rustmouse-capi"
-version = "0.0.0"
+version = "0.1.0"
 
 [[package]]
 name = "rustmouse-com"
-version = "0.0.0"
+version = "0.1.0"
 
 [[package]]
 name = "rustmouse-core"
-version = "0.0.0"
+version = "0.1.0"
 
 [[package]]
 name = "rustmouse-dfu"
-version = "0.0.0"
+version = "0.1.0"
 
 [[package]]
 name = "rustmouse-dllexports"
-version = "0.0.0"
+version = "0.1.0"
 
 [[package]]
 name = "rustmouse-hid"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "windows-sys 0.101.0",
 ]
 
 [[package]]
 name = "rustmouse-input"
-version = "0.0.0"
+version = "0.1.0"
 
 [[package]]
 name = "rustmouse-legacyapps"
-version = "0.0.0"
+version = "0.1.0"
 
 [[package]]
 name = "rustmouse-navlib"
-version = "0.0.0"
+version = "0.1.0"
 
 [[package]]
 name = "rustmouse-nl-proto"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "rustmouse-nlserver"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "futures-util",
@@ -2897,7 +2897,7 @@ dependencies = [
 
 [[package]]
 name = "rustmouse-options"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2906,11 +2906,11 @@ dependencies = [
 
 [[package]]
 name = "rustmouse-pair"
-version = "0.0.0"
+version = "0.1.0"
 
 [[package]]
 name = "rustmouse-radial"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "resvg",
  "tracing",
@@ -2920,7 +2920,7 @@ dependencies = [
 
 [[package]]
 name = "rustmouse-siapp"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "rustmouse-capi",
  "rustmouse-spw-proto",
@@ -2929,7 +2929,7 @@ dependencies = [
 
 [[package]]
 name = "rustmouse-siappdll"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "rmservice",
  "rustmouse-appext",
@@ -2942,7 +2942,7 @@ dependencies = [
 
 [[package]]
 name = "rustmouse-solidworks"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "rmservice",
  "rustmouse-dllexports",
@@ -2959,11 +2959,11 @@ dependencies = [
 
 [[package]]
 name = "rustmouse-spw-proto"
-version = "0.0.0"
+version = "0.1.0"
 
 [[package]]
 name = "rustmouse-spwini"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "rustmouse-capi",
  "rustmouse-dllexports",
@@ -2972,7 +2972,7 @@ dependencies = [
 
 [[package]]
 name = "rustmouse-tdxinput"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "rmservice",
  "rustmouse-dllexports",
@@ -2986,7 +2986,7 @@ dependencies = [
 
 [[package]]
 name = "rustmouse-tdxnavlib"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "rmservice",
  "rustmouse-appext",
@@ -3004,7 +3004,7 @@ dependencies = [
 
 [[package]]
 name = "rustmouse-ui"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "eframe",
  "egui_kittest",

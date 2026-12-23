@@ -1,10 +1,20 @@
 # Makes the installer and tries it on a fresh computer that has something like
 # 3DxWare on it: tools/test-setup.ps1.
+#
+# To release: raise the version in Cargo.toml, describe it in CHANGELOG.md, push,
+# and choose "Run workflow" with "draft". That makes a draft of the release with
+# what was built and tried here. Nobody sees it until it is published on GitHub.
 name: installer
 on:
   push:
     branches: [main, "claude/**"]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: Make a draft of the release
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -23,10 +33,23 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal -t ${{ matrix.target }}
       - run: cargo build --release --locked --target ${{ matrix.target }} ${{ matrix.crates }}
+      - if: matrix.target == 'x86_64-pc-windows-msvc'
+        uses: actions/checkout@v4
+        with:
+          repository: clawntl/tidy-kit
+          path: target/tidy-kit
+      - name: Collect the licences of the libraries
+        if: matrix.target == 'x86_64-pc-windows-msvc'
+        shell: bash
+        run: |
+          crates=$(echo "${{ matrix.crates }}" | sed 's/^-p //; s/ -p /,/g')
+          python tools/licenses.py "target/${{ matrix.target }}/release/licenses.txt" \
+            Cargo.toml "$crates" target/tidy-kit/Cargo.toml tidy-setup
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.target }}
           path: |
+            target/${{ matrix.target }}/release/licenses.txt
             target/${{ matrix.target }}/release/*.exe
             target/${{ matrix.target }}/release/*.dll
           if-no-files-found: error
@@ -68,3 +91,31 @@ jobs:
         with:
           name: rustmouse-setup
           path: dist/*
+  draft:
+    if: github.event_name == 'workflow_dispatch' && inputs.draft
+    needs: test
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: kit
+          path: kit
+      - uses: actions/download-artifact@v4
+        with:
+          name: rustmouse-setup
+          path: dist
+      - name: Make the draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(kit/tidy-pack.exe version)"
+          grep -q "^## $tag " CHANGELOG.md
+          # Only the installer: the DLLs do nothing where they are unpacked.
+          rm dist/*.zip
+          kit/tidy-pack.exe finish dist > notes.md
+          gh release create "$tag" dist/* --draft --target "$GITHUB_SHA" \
+            --title "RustMouse ${tag#v}" --notes-file notes.md

@@ -2,7 +2,7 @@
 
 An open-source replacement, written in Rust, for the 3Dconnexion 3DxWare driver on Windows. It runs SpaceMouse devices without any of 3Dconnexion's software.
 
-> **Status: works, but not released yet.** There is no download. Our SolidWorks add-in works, and the installer has replaced the real 3DxWare on one computer, on the second try. The applications below work with the installed version. See [what is left](docs/PLAN.md#5-what-is-left).
+> **Status: early.** Installers are on the [releases page](https://github.com/clawntl/RustMouse/releases) once a version is published. What is new is in [CHANGELOG.md](CHANGELOG.md). So far the installer has replaced the real 3DxWare on one computer, on the second try. The applications below work with the installed version. See [what is left](docs/PLAN.md#5-what-is-left).
 
 ## What works
 
@@ -52,7 +52,7 @@ You need Windows, Rust 1.95 or newer, and Microsoft's C++ build tools.
 cargo build --release -p rmservice -p rustmouse-ui
 ```
 
-This makes the background program, `rmservice.exe` (installed as `3DxService.exe`), and the settings window, `rustmouse-settings.exe`. Quit 3DxWare before you start `rmservice.exe --stay`: only one of them can serve the device. Applications find RustMouse's DLLs only once it is installed. `tools/package.sh` and `tidy.toml` describe the installer, which [CI](.github/workflows/installer.yml) builds and tests.
+This makes the background program, `rmservice.exe` (installed as `3DxService.exe`), and the settings window, `rustmouse-settings.exe`. Quit 3DxWare before you start `rmservice.exe --stay`: only one of them can serve the device. Applications find RustMouse's DLLs only once it is installed. `tools/package.sh` and `tidy.toml` describe the installer, which [CI](.github/workflows/installer.yml) builds and tests, and from which it makes releases. `tools/licenses.py` collects the licences of the libraries that go with it.
 
 [CLAUDE.md](CLAUDE.md) has the rules for changing the code and the checks to run before a commit.
 

@@ -67,6 +67,7 @@ Assert 'nobody trusts their authority' (-not (Test-Path "Cert:\LocalMachine\Root
 Assert 'the settings of the user stay' (Test-Path "$settings\mine.xml")
 
 $folder = "$env:ProgramFiles\RustMouse"
+Assert 'the licences of the libraries are there' ((Get-Item "$folder\licenses.txt").Length -gt 100000)
 foreach ($bits in 'System32', 'SysWOW64') {
     foreach ($dll in 'siappdll', 'spwini', 'TDxNavLib') {
         $source = if ($bits -eq 'System32') { 'x64' } else { 'x86' }
