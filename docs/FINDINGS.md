@@ -210,12 +210,13 @@ Still [unknown]: the 0x2B V3DKey struct and SetTarget's four u32s, and the serve
 
 ### 7.1 What 3DxWare installs [observed]
 
-Read from an installed 10.9.14 (build 26171) on 2026-12-22. `bins/remove3dx` removes all of it; without options it lists what it finds.
+Read from an installed 10.9.14 (build 26171) on 2026-12-22. `bins/remove3dx` removes all of it, except for what is said below; without options it lists what it finds.
 
 - **Products.** One entry that users see, "3Dconnexion 3DxWare 10" (a bundle in `ProgramData\Package Cache`, with a `QuietUninstallString`), and eleven hidden Windows Installer products: 3DxWinCore, 3DxSoftware, Navigation Library Server, Viewer, Trainer, Assembly Demo, and the add-ins for SOLIDWORKS, Solid Edge, Photoshop, Unity and Unreal.
 - **Service and drivers.** `Mgl3DCtlrRPCService` (automatic); drivers `3dxhid`, `KMJHidMini` (`3dxkmj.sys`) and `KMJShim` (`3dxshim.sys`), from the packages `3dxhid.inf`, `3dxkmj.inf` and `winusb_dfu.inf`.
 - **Start with Windows.** `3DxWare Service` in HKLM's `Run`.
-- **Libraries.** `siappdll.dll`, `spwini.dll` and `TDxNavLib.dll` in `System32` and `SysWOW64`.
+- **Libraries.** `siappdll.dll`, `spwini.dll` and `TDxNavLib.dll` in `System32` and `SysWOW64`; `Launch3DxGUI.cpl` (SHA-256 `2d55b63e36f38e4380b8d22ded61463c7049813b2dfe72fbdb51f00daed8052a`) in `System32`. The .NET assemblies `TDx.TDxInput` and `TDx.SpaceMouse.Navigation3D` in the global assembly cache: Windows Installer counts who uses them, so `remove3dx` leaves them to it. (From the `File` tables of the packages, 2026-12-23.)
+- **Shortcuts.** The folders `3Dconnexion` and `3Dconnexion Notifications` in everybody's Start menu, and `3Dconnexion Home` on everybody's desktop.
 - **Registry.** `SOFTWARE\3Dconnexion` (64-bit, 32-bit and per user). `3DxWare` has `Home Directory` (`...\3DxWinCore\`, with a backslash at the end) and `Version` 17.9.14.3006; `3DxSoftware` has `Version` 10.9.14.745. COM classes of TDxInput, the profile server and the add-ins; the SolidWorks add-in `{7B9E5423-5CD9-401A-94A8-D87AF12415CE}`.
 - **A trusted authority.** "3Dconnexion CA (auto-generated)" in the computer's trusted root certificates, for 3DxNLServer.
 - **Settings.** `3Dconnexion` in `ProgramData`, and in each user's `AppData\Roaming` and `AppData\Local`.

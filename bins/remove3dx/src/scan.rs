@@ -118,6 +118,7 @@ pub struct Folders {
     programs: Vec<PathBuf>,
     data: Option<PathBuf>,
     menu: Option<PathBuf>,
+    desktop: Option<PathBuf>,
 }
 
 impl Folders {
@@ -139,6 +140,7 @@ impl Folders {
                 .collect(),
             data: get(&shell, "Common AppData"),
             menu: get(&shell, "Common Programs"),
+            desktop: get(&shell, "Common Desktop"),
         }
     }
 
@@ -485,7 +487,12 @@ fn is_their_library(data: &[u8]) -> bool {
 fn files(folders: &Folders) -> Vec<Item> {
     let mut all = Vec::new();
     for folder in ["System32", "SysWOW64"] {
-        for name in ["siappdll.dll", "spwini.dll", "TDxNavLib.dll"] {
+        for name in [
+            "siappdll.dll",
+            "spwini.dll",
+            "TDxNavLib.dll",
+            "Launch3DxGUI.cpl",
+        ] {
             let file = folders.windows.join(folder).join(name);
             if fs::read(&file).is_ok_and(|d| is_their_library(&d)) {
                 all.push(Item::File(file));
@@ -498,8 +505,15 @@ fn files(folders: &Folders) -> Vec<Item> {
             all.push(Item::File(file));
         }
     }
+    let shortcut = |d: &PathBuf| d.join("3Dconnexion Home.lnk");
+    let shortcut = folders.desktop.iter().map(shortcut);
+    all.extend(shortcut.filter(|s| s.exists()).map(Item::File));
     let own = folders.programs.iter().chain(&folders.menu);
-    for path in own.map(|p| p.join(MAKER)).filter(|p| p.exists()) {
+    let own = own.map(|p| p.join(MAKER));
+    // Its program for notifications has a shortcut in a folder of its own.
+    let notifications = |m: &PathBuf| m.join("3Dconnexion Notifications");
+    let own = own.chain(folders.menu.iter().map(notifications));
+    for path in own.filter(|p| p.exists()) {
         all.push(Item::Folder {
             path,
             settings: false,
@@ -594,6 +608,7 @@ mod tests {
             programs: vec![r"C:\Program Files".into()],
             data: None,
             menu: None,
+            desktop: None,
         };
         assert!(folders.is_theirs(r#""C:\Program Files\3Dconnexion\3DxWare\a.exe" -quiet"#));
         assert!(folders.is_theirs(r"c:\program files\3dconnexion\a.dll"));
@@ -605,6 +620,38 @@ mod tests {
         ] {
             assert!(!folders.is_theirs(other), "{other}");
         }
+    }
+
+    #[test]
+    fn files_outside_their_folder() {
+        let name = format!("remove3dx-files-{}", std::process::id());
+        let root = std::env::temp_dir().join(name);
+        let folders = Folders {
+            windows: root.join("Windows"),
+            programs: Vec::new(),
+            data: None,
+            menu: Some(root.join("Programs")),
+            desktop: Some(root.join("Desktop")),
+        };
+        let theirs = [
+            r"Windows\System32\Launch3DxGUI.cpl",
+            r"Desktop\3Dconnexion Home.lnk",
+            r"Programs\3Dconnexion Notifications\3Dconnexion.lnk",
+        ];
+        for file in theirs.into_iter().chain([r"Desktop\Other.lnk"]) {
+            let file = root.join(file);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, MAKER).unwrap();
+        }
+        let found: Vec<String> = files(&folders).iter().map(Item::to_string).collect();
+        fs::remove_dir_all(&root).unwrap();
+        let path = |f: &str| root.join(f).display().to_string();
+        let expected = [
+            format!("file {}", path(theirs[0])),
+            format!("file {}", path(theirs[1])),
+            format!("folder {}", path(r"Programs\3Dconnexion Notifications")),
+        ];
+        assert_eq!(found, expected);
     }
 
     #[test]
