@@ -6,13 +6,14 @@
 //! the device itself: the server sends an application only what its profile
 //! has for a key.
 
-use eframe::egui::{self, TextureHandle, Ui};
+use eframe::egui::{self, Ui};
 use rustmouse_hid::VirtualKey;
 use tidy_ui::{Button, Theme};
 
 use crate::app::{MOVES, TURNS, button_title};
 use crate::device::{Device, Picture};
-use crate::model::{self, Model, Pose, Turn};
+use crate::graphics::Part;
+use crate::model::{self, Pose, Turn, View};
 use crate::pictures;
 use crate::windows::{Listening, News, listen};
 
@@ -26,8 +27,10 @@ const FULL: f32 = 350.0;
 /// Seconds that a view key takes.
 const GLIDE: f64 = 0.25;
 
-/// What a picture of the part shows.
-type Drawn = (Pose, [usize; 2], Theme);
+/// Seconds in which the part gets most of the way to where the cap has moved
+/// it. The device tells about 60 times a second where that is, and screens show
+/// more pictures than that.
+const SMOOTH: f32 = 0.02;
 
 /// The page while it is open.
 pub struct Trial {
@@ -35,8 +38,10 @@ pub struct Trial {
     heard: Option<Listening>,
     /// Whether the server answers. `None` while that is not known.
     server: Option<bool>,
-    model: Model,
+    /// Where the cap has moved it.
     pose: Pose,
+    /// Where it is shown, which follows.
+    shown: Pose,
     /// Where it glides from and to, since when.
     glide: Option<(Pose, Pose, f64)>,
     axes: [i32; 6],
@@ -44,7 +49,6 @@ pub struct Trial {
     /// The key that was pressed last.
     last: Option<VirtualKey>,
     tried: Vec<VirtualKey>,
-    drawn: Option<(Drawn, TextureHandle)>,
 }
 
 impl Trial {
@@ -53,14 +57,13 @@ impl Trial {
         Self {
             heard: live.then(|| listen(ctx.clone())),
             server: None,
-            model: Model::default(),
             pose: Pose::start(),
+            shown: Pose::start(),
             glide: None,
             axes: [0; 6],
             held: Vec::new(),
             last: None,
             tried: Vec::new(),
-            drawn: None,
         }
     }
 
@@ -77,6 +80,7 @@ impl Trial {
             self.hear(News::Motion([120, -40, 0, 60, 210, -90]), 0.0, false);
         }
         self.hear(News::Key(VirtualKey::K3, true), 0.0, false);
+        self.shown = self.pose;
     }
 
     /// Takes one piece of news at the time `now`. `glides` is whether things
@@ -168,6 +172,14 @@ impl Trial {
             } else {
                 self.glide = None;
             }
+            self.shown = self.pose;
+        } else if self.shown != self.pose {
+            let passed = ui.input(|i| i.stable_dt).min(0.1);
+            self.shown = match glides {
+                true => self.shown.follow(self.pose, 1.0 - (-passed / SMOOTH).exp()),
+                false => self.pose,
+            };
+            ui.ctx().request_repaint();
         }
     }
 
@@ -188,7 +200,7 @@ impl Trial {
         ui: &mut Ui,
         device: &'static Device,
         connected: bool,
-        picture: &mut Picture,
+        (part, picture): (&Part, &mut Picture),
         width: f32,
     ) {
         self.follow(ui);
@@ -205,37 +217,23 @@ impl Trial {
         if let Some(trouble) = self.trouble(connected).filter(|_| self.heard.is_some()) {
             tidy_ui::warning(ui, trouble);
         }
+        if part.failed() {
+            let old = "The graphics driver is too old to draw the part.";
+            tidy_ui::warning(ui, old);
+        }
         let trial = std::cell::RefCell::new(self);
         tidy_ui::beside(
             ui,
             width,
-            |ui, free| trial.borrow_mut().part(ui, free),
+            |ui, free| trial.borrow_mut().part(ui, free, part),
             |ui| trial.borrow_mut().card(ui, device, picture),
         );
     }
 
-    fn part(&mut self, ui: &mut Ui, free: egui::Rect) {
-        let theme = Theme::of(ui.ctx());
-        let ppp = ui.ctx().pixels_per_point();
-        let size = [free.width(), free.height()].map(|v| (v * ppp).round().max(1.0) as usize);
-        let wanted = (self.pose, size, theme);
-        if self.drawn.as_ref().is_none_or(|(d, _)| *d != wanted) {
-            let image = self.model.draw(self.pose, size, &theme);
-            let options = egui::TextureOptions::LINEAR;
-            match &mut self.drawn {
-                Some((drawn, texture)) => {
-                    texture.set(image, options);
-                    *drawn = wanted;
-                }
-                None => {
-                    let texture = ui.ctx().load_texture("part", image, options);
-                    self.drawn = Some((wanted, texture));
-                }
-            }
-        }
-        if let Some((_, texture)) = &self.drawn {
-            pictures::image(ui, free, texture.id(), "The part that the cap moves");
-        }
+    fn part(&mut self, ui: &mut Ui, free: egui::Rect, part: &Part) {
+        let size = [free.width(), free.height()];
+        let view = View::new(self.shown, size, &Theme::of(ui.ctx()));
+        pictures::part(ui, free, part.paint(free, view));
     }
 
     fn card(&self, ui: &mut Ui, device: &'static Device, picture: &mut Picture) {
@@ -297,6 +295,23 @@ mod tests {
         assert_eq!(t.axes, [0, 0, 0, 0, 100, 0]);
         t.hear(News::Rest, 0.0, false);
         assert_eq!(t.axes, [0; 6]);
+    }
+
+    #[test]
+    fn the_shown_part_arrives() {
+        let goal = Pose::start().moved([0.4, -0.3, 0.2], [0.3, 0.2, -0.5]);
+        let mut shown = Pose::start();
+        // A tenth of a second on a screen with 200 pictures a second.
+        for _ in 0..20 {
+            shown = shown.follow(goal, 1.0 - (-0.005 / SMOOTH).exp());
+        }
+        let off = goal.place[0] - shown.place[0];
+        assert!((0.0..0.01).contains(&off), "{off}");
+        // It ends there, so that the window rests.
+        for _ in 0..100 {
+            shown = shown.follow(goal, 0.2);
+        }
+        assert_eq!(shown, goal);
     }
 
     #[test]

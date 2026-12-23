@@ -27,6 +27,8 @@ mod device;
 #[cfg(windows)]
 mod editor;
 #[cfg(windows)]
+mod graphics;
+#[cfg(windows)]
 mod model;
 #[cfg(windows)]
 mod pictures;
@@ -110,6 +112,7 @@ mod tests {
             ("device.rs", include_str!("device.rs")),
             ("pictures.rs", include_str!("pictures.rs")),
             ("model.rs", include_str!("model.rs")),
+            ("graphics.rs", include_str!("graphics.rs")),
         ] {
             for own in [
                 "from_rgb(",

@@ -270,11 +270,12 @@ pub fn deflection(ui: &mut Ui, name: &str, value: f32) {
     ui.painter().rect_filled(mark, 1.0, t.dim);
 }
 
-/// A picture that fills `rect`, with its name for screen readers.
-pub fn image(ui: &mut Ui, rect: Rect, texture: egui::TextureId, name: &str) {
+/// The part of the test page, which fills `rect`.
+pub fn part(ui: &mut Ui, rect: Rect, shape: Shape) {
     let response = ui.allocate_rect(rect, egui::Sense::hover());
+    let name = "The part that the cap moves";
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, name));
-    ui.painter().image(texture, rect, whole(), Color32::WHITE);
+    ui.painter().add(shape);
 }
 
 /// All directions together: the cap with an arrow to each side.

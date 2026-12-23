@@ -20,6 +20,7 @@ use tidy_update_ui::{Asked, Options, Updates, update};
 
 use crate::device::{self, Device, Picture};
 use crate::editor::{self, Editor};
+use crate::graphics::Part;
 use crate::pictures::{self, Pictures};
 use crate::trial::Trial;
 use crate::windows;
@@ -96,6 +97,8 @@ pub struct Window {
     web: Option<Child>,
     /// The test page, while it is open.
     trial: Option<Trial>,
+    /// What that page shows. It is made once.
+    part: Part,
 }
 
 impl Window {
@@ -181,6 +184,7 @@ impl Window {
             had_focus: false,
             web: None,
             trial: None,
+            part: Part::default(),
         };
         // Which page to show, for pictures: see `main.rs`.
         let mut args = page.into_iter();
@@ -485,7 +489,8 @@ impl Window {
         let connected = self.is_connected(self.device);
         let live = self.live;
         let trial = self.trial.get_or_insert_with(|| Trial::new(ui.ctx(), live));
-        trial.show(ui, self.device, connected, &mut self.picture, CARD);
+        let pictures = (&self.part, &mut self.picture);
+        trial.show(ui, self.device, connected, pictures, CARD);
     }
 
     /// The certificate for web pages such as Onshape.

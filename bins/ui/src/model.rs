@@ -1,10 +1,9 @@
-//! The part that the test page moves, and a small renderer for it: triangles
-//! with a depth buffer, four samples for each pixel. It does not need the
-//! graphics card, so that pictures of the window and tests show it too.
+//! The part that the test page moves: its shape, where it is and how it is
+//! seen. `graphics.rs` draws it.
 
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
-use eframe::egui::{Color32, ColorImage};
+use eframe::egui::Color32;
 use tidy_ui::Theme;
 
 type Vec3 = [f32; 3];
@@ -129,6 +128,18 @@ impl Pose {
             turn: self.turn.towards(to.turn, part),
             place: std::array::from_fn(|i| self.place[i] + (to.place[i] - self.place[i]) * part),
         }
+    }
+
+    /// This part of the way to another one, or all of it if that is next to
+    /// nothing.
+    pub fn follow(self, to: Self, part: f32) -> Self {
+        let next = self.towards(to, part);
+        let near = |a: f32, b: f32| (a - b).abs() < 1e-4;
+        let place = (0..3).all(|i| near(next.place[i], to.place[i]));
+        // Both signs are the same rotation.
+        let cos: f32 = (0..4).map(|i| next.turn.0[i] * to.turn.0[i]).sum();
+        let turn = (0..4).all(|i| near(next.turn.0[i] * cos.signum(), to.turn.0[i]));
+        if place && turn { to } else { next }
     }
 }
 
@@ -263,84 +274,55 @@ impl Model {
         }
     }
 
-    /// Draws it into a picture of this size in pixels.
-    pub fn draw(&self, pose: Pose, [width, height]: [usize; 2], theme: &Theme) -> ColorImage {
-        const FINE: usize = 2;
-        let (w, h) = (width * FINE, height * FINE);
-        // How near, and the colour, of each sample.
-        let mut near = vec![0.0f32; w * h];
-        let mut ink = vec![[0.0f32; 3]; w * h];
-        let scale = w.min(h) as f32 * 0.36 * EYE;
-        let light = unit([-0.45, 0.75, 0.65]);
-        let half = unit([light[0], light[1], light[2] + 1.0]);
+    /// Seven numbers for each corner of the triangles: its place, its normal,
+    /// and 1 if it has the colour that stands out.
+    pub fn numbers(&self) -> Vec<f32> {
+        let corner = |t: &Triangle, i: usize| {
+            let marked = [f32::from(u8::from(t.marked))];
+            [&t.points[i][..], &t.normals[i], &marked].concat()
+        };
+        let corners = self.0.iter().flat_map(|t| (0..3).map(move |i| (t, i)));
+        corners.flat_map(|(t, i)| corner(t, i)).collect()
+    }
+}
+
+/// How the part is seen. Matrices are column after column.
+#[derive(Debug, Clone, Copy)]
+pub struct View {
+    /// From the part's coordinates to the picture's, from -1 to 1, with depth.
+    pub matrix: [f32; 16],
+    /// The part's rotation, for its normals.
+    pub turn: [f32; 9],
+    /// Its colour, from 0 to 1.
+    pub body: Vec3,
+    /// The colour that stands out.
+    pub accent: Vec3,
+    /// To where the light is.
+    pub light: Vec3,
+}
+
+impl View {
+    /// In a picture of this width and height.
+    pub fn new(pose: Pose, [width, height]: [f32; 2], theme: &Theme) -> Self {
+        // What is closer or farther is cut off. The part never is.
+        let (near, far) = (0.5, 40.0);
+        let size = 2.0 * 0.36 * EYE * width.min(height);
+        let (right, up) = (size / width.max(1.0), size / height.max(1.0));
+        let (slope, shift) = ((far + near) / (near - far), 2.0 * far * near / (near - far));
+        // A point as seen from the eye, to the picture.
+        let seen = |[x, y, z]: Vec3, w: f32| [x * right, y * up, z * slope + w * shift, -z];
+        let axes = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]].map(|a| pose.turn.apply(a));
+        let [x, y, z] = pose.place;
+        let [a, b, c] = axes.map(|a| seen(a, 0.0));
+        let columns = [a, b, c, seen([x, y, z - EYE], 1.0)];
         let body = if theme.dark { theme.dim } else { theme.control };
-        let colours = [body, theme.accent].map(colour);
-        for t in &self.0 {
-            let corners: [[f32; 3]; 3] = t.points.map(|p| {
-                let p = pose.turn.apply(p);
-                let z = 1.0 / (EYE - p[2] - pose.place[2]).max(0.1);
-                [
-                    w as f32 / 2.0 + (p[0] + pose.place[0]) * z * scale,
-                    h as f32 / 2.0 - (p[1] + pose.place[1]) * z * scale,
-                    z,
-                ]
-            });
-            let lit = t.normals.map(|n| {
-                let n = pose.turn.apply(n);
-                // The side that is seen.
-                let n = if n[2] < 0.0 { n.map(|v| -v) } else { n };
-                let shine = dot(n, half).max(0.0).powi(24) * 0.35;
-                [0.32 + 0.78 * dot(n, light).max(0.0), shine]
-            });
-            let base = colours[usize::from(t.marked)];
-            let [a, b, c] = corners;
-            let area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-            if area.abs() < 1e-6 {
-                continue;
-            }
-            let range = |i: usize, end: usize| {
-                let low = a[i].min(b[i]).min(c[i]).floor().clamp(0.0, end as f32);
-                let high = a[i].max(b[i]).max(c[i]).ceil().clamp(0.0, end as f32);
-                low as usize..high as usize
-            };
-            for y in range(1, h) {
-                for x in range(0, w) {
-                    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
-                    let side = |p: [f32; 3], q: [f32; 3]| {
-                        ((q[0] - p[0]) * (py - p[1]) - (q[1] - p[1]) * (px - p[0])) / area
-                    };
-                    let part = [side(b, c), side(c, a), side(a, b)];
-                    if part.iter().any(|&v| v < 0.0) {
-                        continue;
-                    }
-                    let mix = |v: [f32; 3]| (0..3).map(|i| part[i] * v[i]).sum::<f32>();
-                    let z = mix([a[2], b[2], c[2]]);
-                    let at = y * w + x;
-                    if z > near[at] {
-                        near[at] = z;
-                        let bright = mix(lit.map(|l| l[0]));
-                        let shine = mix(lit.map(|l| l[1]));
-                        ink[at] = base.map(|v| (v * bright + shine).min(1.0));
-                    }
-                }
-            }
+        Self {
+            matrix: std::array::from_fn(|i| columns[i / 4][i % 4]),
+            turn: std::array::from_fn(|i| axes[i / 3][i % 3]),
+            body: colour(body),
+            accent: colour(theme.accent),
+            light: unit([-0.45, 0.75, 0.65]),
         }
-        let mut pixels = Vec::with_capacity(width * height * 4);
-        for y in 0..height {
-            for x in 0..width {
-                let mut sum = [0.0f32; 4];
-                for i in 0..FINE * FINE {
-                    let at = (y * FINE + i / FINE) * w + x * FINE + i % FINE;
-                    if near[at] > 0.0 {
-                        (0..3).for_each(|c| sum[c] += ink[at][c]);
-                        sum[3] += 1.0;
-                    }
-                }
-                let samples = (FINE * FINE) as f32;
-                pixels.extend(sum.map(|v| (v / samples * 255.0).round() as u8));
-            }
-        }
-        ColorImage::from_rgba_premultiplied([width, height], &pixels)
     }
 }
 
@@ -401,37 +383,75 @@ mod tests {
         assert_eq!(view(K1), None);
     }
 
-    #[test]
-    fn stays_in_sight() {
+    /// Where the corners are in a picture of 120 x 90, and how deep, three for
+    /// each triangle.
+    fn corners(pose: Pose) -> Vec<Vec3> {
         let ctx = eframe::egui::Context::default();
         tidy_ui::theme::install(&ctx);
-        let theme = Theme::of(&ctx);
-        let model = Model::default();
+        let m = View::new(pose, [120.0, 90.0], &Theme::of(&ctx)).matrix;
+        let numbers = Model::default().numbers();
+        let corners = numbers.as_chunks::<7>().0.iter().map(|c| {
+            let [x, y, z, w] = std::array::from_fn(|r| {
+                m[r] * c[0] + m[4 + r] * c[1] + m[8 + r] * c[2] + m[12 + r]
+            });
+            assert!(w > 0.0, "behind the eye");
+            [60.0 + 60.0 * x / w, 45.0 - 45.0 * y / w, z / w]
+        });
+        corners.collect()
+    }
+
+    #[test]
+    fn stays_in_sight() {
+        // How large it is, and how much of it is in the picture.
         let seen = |pose| {
-            let image = model.draw(pose, [120, 90], &theme);
-            image.pixels().iter().filter(|p| p.a() > 0).count()
+            let all = corners(pose);
+            assert!(all.iter().all(|c| c[2].abs() < 1.0), "cut off");
+            let x = all.iter().map(|c| c[0]);
+            let width = x.clone().fold(f32::MIN, f32::max) - x.fold(f32::MAX, f32::min);
+            let inside = |c: &&Vec3| (0.0..120.0).contains(&c[0]) && (0.0..90.0).contains(&c[1]);
+            let inside = all.iter().filter(inside).count();
+            (width, inside as f32 / all.len() as f32)
         };
         let start = seen(Pose::start());
-        assert!(start > 1000, "{start} pixels");
+        assert!(start.0 > 50.0 && start.1 == 1.0, "{start:?}");
         for way in 0..3 {
             for sign in [-1.0, 1.0] {
                 let mut shift = [0.0; 3];
                 shift[way] = 100.0 * sign;
-                let pose = Pose::start().moved(shift, [0.0; 3]);
-                let now = seen(pose);
-                assert!(now > 40, "{shift:?}: {now} pixels");
+                let now = seen(Pose::start().moved(shift, [0.0; 3]));
+                assert!(now.0 > 10.0 && now.1 > 0.2, "{shift:?}: {now:?}");
                 // Away is smaller, closer is larger.
                 if way == 2 {
-                    assert_eq!(now > start, sign > 0.0);
+                    assert_eq!(now.0 > start.0, sign > 0.0);
                 }
             }
         }
-        // One can look through the bore from above.
+    }
+
+    #[test]
+    fn seen_from_above() {
         let top = Pose {
             turn: view(rustmouse_hid::VirtualKey::Top).unwrap(),
             place: [0.0; 3],
         };
-        let image = model.draw(top, [90, 90], &theme);
-        assert_eq!(image.pixels()[45 * 90 + 45].a(), 0);
+        let all = corners(top);
+        let covered = |x: f32, y: f32| {
+            all.as_chunks::<3>().0.iter().any(|t| {
+                let side =
+                    |a: Vec3, b: Vec3| (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);
+                let s = [side(t[0], t[1]), side(t[1], t[2]), side(t[2], t[0])];
+                s.iter().all(|v| *v > 0.0) || s.iter().all(|v| *v < 0.0)
+            })
+        };
+        // One can look through the bore; the pipe points to the right.
+        assert!(!covered(60.1, 45.1));
+        assert!(covered(60.1, 58.3) && covered(85.1, 45.1));
+        // The top of the hub is closer than the bottom.
+        let numbers = Model::default().numbers();
+        let depth = |y: f32| {
+            let corner = numbers.as_chunks::<7>().0.iter().position(|c| c[1] == y);
+            all[corner.unwrap()][2]
+        };
+        assert!(depth(0.62) < depth(-0.55));
     }
 }
