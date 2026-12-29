@@ -1,5 +1,6 @@
 //! The icon next to the clock and its panel: says which device is connected,
-//! has the speed, opens the settings and ends the server. The icon and the look
+//! has the status light, the motion and the speed, opens the settings and ends
+//! the server. The icon and the look
 //! are the kit's (`tidy-tray`, `tidy-ui`).
 
 use std::io;
@@ -10,14 +11,21 @@ use std::time::Duration;
 use tidy_store::Store;
 use tidy_tray::Panel;
 use tidy_ui::egui::{Align, Layout, ThemePreference, Ui};
-use tidy_ui::{Glyph, Row, Status};
+use tidy_ui::{Glyph, More, Pressed, Row, Status, Tile};
 
-use crate::settings::{Look, SPEED, Settings};
+use crate::settings::{Light, Look, SPEED, Settings};
 
 /// Width of the panel.
-pub const WIDTH: f32 = 300.0;
+pub const WIDTH: f32 = 340.0;
 
-/// What the user can choose besides the speed.
+/// The choices for the status light, named as in the settings window.
+const LIGHTS: [(Light, &str); 3] = [
+    (Light::Applications, "Automatic"),
+    (Light::On, "On"),
+    (Light::Off, "Off"),
+];
+
+/// What the user can choose besides what is set in the panel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Chosen {
     Settings,
@@ -77,6 +85,12 @@ fn tip(device: Option<&str>) -> String {
 /// What is in the panel.
 pub struct Content {
     store: Store<Settings>,
+    /// The choices for the light are open.
+    lights: bool,
+    /// What the light was before it was switched off.
+    light: Light,
+    /// Which rotations were off before all of them were.
+    rotation: [bool; 3],
 }
 
 impl Content {
@@ -84,6 +98,9 @@ impl Content {
     pub fn new(settings: Option<PathBuf>) -> Self {
         Self {
             store: Store::open(settings),
+            lights: false,
+            light: Light::default(),
+            rotation: [false; 3],
         }
     }
 
@@ -91,30 +108,22 @@ impl Content {
         if panel.opened() {
             // The settings window may have changed it.
             self.store.reload();
+            self.lights = false;
         }
         ui.ctx().set_theme(match self.store.value.look {
             Look::System => ThemePreference::System,
             Look::Light => ThemePreference::Light,
             Look::Dark => ThemePreference::Dark,
         });
-        ui.horizontal(|ui| {
-            ui.add_space(4.0);
-            tidy_ui::title(ui, device.unwrap_or("RustMouse"));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.add_space(4.0);
-                match device {
-                    Some(_) => tidy_ui::status(ui, Status::Good, "Connected"),
-                    None => tidy_ui::status(ui, Status::Idle, "No device"),
-                }
+        if self.lights {
+            self.choose_light(ui);
+        } else {
+            self.tiles(ui);
+            tidy_ui::slider_line(ui, Glyph::Fast, None, None, |ui| {
+                let speed = &mut self.store.value.speed.overall;
+                tidy_ui::level(ui, "Speed in all applications", speed, None, SPEED);
             });
-        });
-        ui.add_space(4.0);
-        tidy_ui::card(ui, None, |ui| {
-            ui.add_space(4.0);
-            tidy_ui::caption(ui, "Speed in all applications");
-            let speed = &mut self.store.value.speed.overall;
-            tidy_ui::level(ui, "Speed in all applications", speed, None, SPEED);
-        });
+        }
         if let Some(problem) = self.store.error() {
             tidy_ui::error(ui, problem);
         }
@@ -123,24 +132,98 @@ impl Content {
             self.store.save_changes();
         }
         let mut chosen = None;
-        for (name, icon, choice) in [
-            ("Settings", Glyph::Gear, Chosen::Settings),
-            ("Quit RustMouse", Glyph::Power, Chosen::Quit),
-        ] {
-            let row = Row {
-                name,
-                icon: Some(icon.into()),
-                ..Row::default()
+        tidy_tray::footer(ui, |ui| {
+            match device {
+                Some(name) => tidy_ui::status(ui, Status::Good, name),
+                None => tidy_ui::status(ui, Status::Idle, "No device"),
             };
-            if tidy_ui::list_row(ui, row).clicked() {
-                chosen = Some(choice);
-                panel.close();
-            }
-        }
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                for (name, icon, choice) in [
+                    ("Quit RustMouse", Glyph::Power, Chosen::Quit),
+                    ("Settings", Glyph::Gear, Chosen::Settings),
+                ] {
+                    if tidy_ui::tool(ui, icon, name).clicked() {
+                        chosen = Some(choice);
+                        panel.close();
+                    }
+                }
+            });
+        });
         // A device can come and go while it is open.
         ui.ctx().request_repaint_after(Duration::from_millis(500));
         chosen
     }
+
+    fn tiles(&mut self, ui: &mut Ui) {
+        let settings = &self.store.value;
+        let tiles = [
+            Tile {
+                name: "Status light",
+                icon: Some(Glyph::Lamp.into()),
+                on: settings.light != Light::Off,
+                more: More::Beside,
+                ..Tile::default()
+            },
+            Tile {
+                name: "One direction",
+                label: "One direction at a time",
+                icon: Some(Glyph::Single.into()),
+                on: settings.speed.dominant,
+                ..Tile::default()
+            },
+            Tile {
+                name: "Rotation",
+                icon: Some(Glyph::Turn.into()),
+                on: turns(settings),
+                ..Tile::default()
+            },
+        ];
+        if let Some(pressed) = tidy_ui::tiles(ui, "tiles", &tiles) {
+            self.press(pressed);
+        }
+    }
+
+    fn press(&mut self, pressed: Pressed) {
+        let turns = turns(&self.store.value);
+        let Settings { light, speed, .. } = &mut self.store.value;
+        match pressed {
+            Pressed::More(_) => self.lights = true,
+            Pressed::Tile(0) if *light == Light::Off => *light = self.light,
+            Pressed::Tile(0) => self.light = std::mem::replace(light, Light::Off),
+            Pressed::Tile(1) => speed.dominant = !speed.dominant,
+            Pressed::Tile(_) if turns => {
+                self.rotation.copy_from_slice(&speed.off[3..]);
+                speed.off[3..].fill(true);
+            }
+            Pressed::Tile(_) => speed.off[3..].copy_from_slice(&self.rotation),
+        }
+    }
+
+    fn choose_light(&mut self, ui: &mut Ui) {
+        if tidy_ui::back(ui, "Status light") {
+            self.lights = false;
+        }
+        ui.add_space(4.0);
+        let light = &mut self.store.value.light;
+        tidy_ui::groove(ui, |ui| {
+            for (value, name) in LIGHTS {
+                let row = Row {
+                    name,
+                    selected: *light == value,
+                    ..Row::default()
+                };
+                if tidy_ui::list_row(ui, row).clicked() {
+                    *light = value;
+                }
+            }
+        });
+    }
+}
+
+/// Whether turning the cap does something.
+fn turns(settings: &Settings) -> bool {
+    settings.speed.off[3..].contains(&false)
 }
 
 #[cfg(test)]
@@ -161,5 +244,30 @@ mod tests {
         assert_eq!(picture(Some("SpaceMouse Pro")).resolution(), size);
         assert!(!file.exists());
         assert!(tip(Some("SpaceMouse Pro")).ends_with("SpaceMouse Pro is connected"));
+    }
+
+    #[test]
+    fn what_is_switched_off_comes_back_as_it_was() {
+        let mut content = Content::new(None);
+        let before = &mut content.store.value;
+        before.light = Light::On;
+        before.speed.off = [true, false, false, true, false, false];
+        let before = before.clone();
+        for tile in 0..3 {
+            content.press(Pressed::Tile(tile));
+            assert_ne!(content.store.value, before);
+            if tile == 2 {
+                let off = [true, false, false, true, true, true];
+                assert_eq!(content.store.value.speed.off, off);
+            }
+            content.press(Pressed::Tile(tile));
+            assert_eq!(content.store.value, before);
+        }
+        content.press(Pressed::More(0));
+        tidy_tray::picture(WIDTH, 1.0, true, |ui, panel| {
+            content.lights = true;
+            assert_eq!(content.show(ui, panel, None), None);
+        });
+        assert_eq!(content.store.value, before);
     }
 }

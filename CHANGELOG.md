@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The tray icon's menu on Windows has a new layout: tiles for the status light, one direction at a time and rotation, then the speed.
 - The list of applications in the settings window has only those that are installed or have settings of their own.
 - A first version for Linux, with packages for Debian, Ubuntu, Arch and CachyOS: a driver in place of spacenavd, keys and radial menus in the application in front, the bridge for Onshape, the older X11 protocol, a tray icon and the settings window. Only tested with a virtual device so far.
 

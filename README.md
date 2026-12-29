@@ -22,7 +22,7 @@ There is also:
 - **TDxInput**, the COM interface for scripts and older programs. No application that uses it was available, so it is tested with our own client.
 - **Radial menus** on the Menu button, and on other keys in some applications.
 - **A settings window**: speeds, and what each key does in each application on a short, long or double press. Its Test page has a 3D part that the device moves, and shows the six directions and the keys. It can be light or dark.
-- **A tray icon** with the device, the speed, the settings and Quit.
+- **A tray icon** with the device, the status light, the motion, the speed, the settings and Quit.
 
 ### Devices
 
