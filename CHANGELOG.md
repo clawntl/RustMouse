@@ -1,10 +1,10 @@
 # Changes
 
-## Unreleased
+## v0.2.0 (2026-12-29)
 
 - The tray icon's menu on Windows has a new layout: tiles for the status light, one direction at a time and rotation, then the speed.
 - The list of applications in the settings window has only those that are installed or have settings of their own.
-- A first version for Linux, with packages for Debian, Ubuntu, Arch and CachyOS: a driver in place of spacenavd, keys and radial menus in the application in front, the bridge for Onshape, the older X11 protocol, a tray icon and the settings window. Only tested with a virtual device so far.
+- A first version for Linux, for Debian, Ubuntu, Arch and CachyOS. It is not part of this release: its packages are the artifacts of the [CI runs](https://github.com/clawntl/RustMouse/actions/workflows/linux.yml). It has a driver in place of spacenavd, keys and radial menus in the application in front, the bridge for Onshape, the older X11 protocol, a tray icon and the settings window, and has only been tested with a virtual device so far.
 
 ## v0.1.0 (2026-12-23)
 
