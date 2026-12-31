@@ -1,6 +1,6 @@
 # Changes
 
-## Not released yet
+## v0.2.1 (2026-12-31)
 
 - Restarting RustMouse no longer erases its log: earlier logs stay in `%LOCALAPPDATA%\RustMouse\logs` for two weeks.
 - The log says when movements reached an application late, or SolidCraft was slow to take them.
