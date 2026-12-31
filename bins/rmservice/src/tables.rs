@@ -90,7 +90,6 @@ pub fn keys(id: &str) -> Option<&'static [KeyStroke]> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::drawings;
     use crate::profile::PROFILES;
 
     #[test]
@@ -105,7 +104,7 @@ mod tests {
                 assert!(!list[..i].iter().any(same), "{title}: {e:?} twice");
                 assert_eq!(e.keys.is_empty(), keys(e.id).is_none(), "{e:?}");
                 match e.icon.split_once(':') {
-                    Some(("own", name)) => assert!(drawings::named(name).is_some(), "{e:?}"),
+                    Some(("own", name)) => assert!(tidy_icons::named(name).is_some(), "{e:?}"),
                     Some(("app", _)) => {}
                     _ => assert_eq!(e.icon, "", "{title}: {e:?}"),
                 }

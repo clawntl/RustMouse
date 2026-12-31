@@ -10,7 +10,7 @@
 ### Improved
 
 - **Release notes**: Shorter and easier to read.
-- **Tabs**: Each one in the settings window has an icon.
+- **Tabs**: Each one in the settings window has an icon. For what a button is set up (part, assembly, …) is now chosen in the card with its settings.
 
 ## v0.2.2 (2026-12-31)
 

@@ -3,7 +3,7 @@
 //!
 //! An icon has a name:
 //!
-//! - `own:<name>`: drawn for RustMouse ([`crate::drawings`]).
+//! - `own:<name>`: one of the shared icons ([`tidy_icons`]).
 //! - `sent:<command>`: what the application sent for a command when it
 //!   connected (Onshape, KiCad). siappdll keeps that in the images file of its
 //!   process (`docs/spec/spaceware-ipc.md` §8).
@@ -28,7 +28,7 @@ use rustmouse_appext::image_data;
 use crate::commands::{files_folder, sent_file};
 use crate::profile::{self, Action, Click, Menu, Motion, Profile};
 use crate::settings::Does;
-use crate::{drawings, tables};
+use crate::tables;
 pub use files::of_file;
 use files::{Library, registered};
 
@@ -200,7 +200,7 @@ impl Icons {
     /// The name of an action's own icon.
     pub fn name_for(&self, label: &str, does: &Does) -> Option<String> {
         let own = |name: &str| Some(format!("own:{name}"));
-        let titled = || own(drawings::titled(label)?);
+        let titled = || own(tidy_icons::titled(label)?.name);
         match does {
             Does::Command(id) => {
                 let sent = self.sent.as_deref();
@@ -262,8 +262,8 @@ impl Icons {
 /// The name of an icon for people.
 pub fn title(name: &str) -> String {
     let (kind, name) = name.split_once(':').unwrap_or(("", name));
-    if let ("own", Some((_, title))) = (kind, drawings::all().find(|d| d.0 == name)) {
-        return title.into();
+    if let ("own", Some(drawing)) = (kind, tidy_icons::named(name)) {
+        return drawing.title.into();
     }
     let mut title = String::new();
     for part in name.split(['_', '/', '-', '.']).filter(|p| !p.is_empty()) {
@@ -423,12 +423,22 @@ pub fn simple(does: &Does) -> Option<String> {
 
 /// One of our own icons.
 pub fn own(name: &str) -> Option<Vec<u8>> {
-    drawings::named(name.strip_prefix("own:")?).map(String::into_bytes)
+    let drawing = tidy_icons::named(name.strip_prefix("own:")?)?;
+    Some(drawing.svg().into_bytes())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn every_shared_icon_can_be_drawn() {
+        for d in tidy_icons::all() {
+            let icon = rustmouse_radial::draw_icon(d.svg().as_bytes(), 32, false);
+            assert!(icon.expect(d.name).iter().any(|&b| b != 0), "{}", d.name);
+        }
+    }
 
     /// Every built-in item has an icon, also when the application was never
     /// connected.

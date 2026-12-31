@@ -648,30 +648,16 @@ impl Window {
                 return;
             }
         }
-        ui.horizontal(|ui| {
-            if KEYS && !app.is_empty() && !profile.is_some_and(|p| p.reads_device) {
-                let mut tabs = vec![
-                    (Tab::Buttons, Glyph::Radial, "Buttons and menus"),
-                    (Tab::Speed, Glyph::Meter, "Speed"),
-                ];
-                if app == SOLIDWORKS {
-                    tabs.push((Tab::Options, Glyph::Sliders, "Options"));
-                }
-                tidy_ui::icon_tabs(ui, &mut self.tab, &tabs);
+        if KEYS && !app.is_empty() && !profile.is_some_and(|p| p.reads_device) {
+            let mut tabs = vec![
+                (Tab::Buttons, Glyph::Radial, "Buttons"),
+                (Tab::Speed, Glyph::Meter, "Speed"),
+            ];
+            if app == SOLIDWORKS {
+                tabs.push((Tab::Options, Glyph::Sliders, "Options"));
             }
-            if let Some(p) = profile.filter(|p| p.banks.len() > 1)
-                && self.tab == Tab::Buttons
-            {
-                let banks: Vec<(String, &str)> = p
-                    .banks
-                    .iter()
-                    .map(|(bank, _)| ((*bank).into(), bank_title(p, bank)))
-                    .collect();
-                if tidy_ui::segments(ui, &mut self.bank, &banks) {
-                    self.editor = Editor::default();
-                }
-            }
-        });
+            tidy_ui::icon_tabs(ui, &mut self.tab, &tabs);
+        }
         ui.add_space(14.0);
         match self.tab {
             Tab::Buttons => self.buttons(ui, app, profile),
@@ -781,6 +767,24 @@ impl Window {
             return;
         }
         let key = self.key;
+        let does = self.does(app, profile, key, self.press);
+        if let Some(p) = profile.filter(|p| p.banks.len() > 1)
+            && !self.editor.in_menu(does.as_ref())
+        {
+            let banks = p.banks.iter().map(|(bank, _)| Choice {
+                icon: Some(bank_icon(bank).into()),
+                ..Choice::new((*bank).into(), bank_title(p, bank))
+            });
+            let banks: Vec<Choice<String>> = banks.collect();
+            let changed = tidy_ui::field(ui, "Used in", |ui| {
+                let width = ui.available_width();
+                tidy_ui::dropdown(ui, "Used in", &mut self.bank, &banks, width)
+            });
+            if changed {
+                self.editor = Editor::default();
+            }
+            tidy_ui::rule(ui);
+        }
         let title = button_title(key);
         let short = self.does(app, profile, key, Press::Short);
         // Held as long as the device's key, so there is nothing to wait for.
@@ -792,11 +796,11 @@ impl Window {
             tidy_ui::title(ui, &title);
             if !keyboard {
                 let names = [
-                    (Press::Short, "Short press"),
-                    (Press::Long, "Long press"),
-                    (Press::Double, "Double press"),
+                    (Press::Short, Glyph::Short, "Short"),
+                    (Press::Long, Glyph::Long, "Long"),
+                    (Press::Double, Glyph::Double, "Double"),
                 ];
-                if tidy_ui::segments(ui, &mut self.press, &names) {
+                if tidy_ui::compact_tabs(ui, &mut self.press, &names) {
                     self.editor = Editor::default();
                 }
                 ui.add_space(4.0);
@@ -1228,6 +1232,16 @@ fn updates(api: Option<String>) -> Updates {
     Updates::new("RustMouse", app)
 }
 
+fn bank_icon(bank: &str) -> Glyph {
+    match bank {
+        "swDocPART" | "EDA_3D_CANVAS" => Glyph::Cube,
+        "swDocASSEMBLY" => Glyph::Parts,
+        "swDocDRAWING" | "SCHEMATIC_EDITOR" => Glyph::Sheet,
+        "PCB_DRAW_PANEL_GAL" => Glyph::Chip,
+        _ => Glyph::None,
+    }
+}
+
 /// What a bank of a profile is, for people.
 fn bank_title(profile: &Profile, bank: &'static str) -> &'static str {
     match bank {
@@ -1412,6 +1426,15 @@ mod tests {
             self.window.run();
         }
 
+        /// Chooses for which part of the application the buttons are set up.
+        fn used_in(&mut self, name: &str) {
+            self.window
+                .get_by_role_and_label(Role::ComboBox, "Used in")
+                .click();
+            self.window.run();
+            self.click(name);
+        }
+
         /// Chooses another kind of action.
         fn kind(&mut self, name: &str) {
             self.window
@@ -1452,7 +1475,7 @@ mod tests {
     fn buttons_changed_and_reset() {
         let mut t = Test::new("button");
         t.click("SolidWorks");
-        t.click("Drawing");
+        t.used_in("Drawing");
         t.click("4");
         assert!(!t.folder.exists(), "looking changes nothing");
         t.kind("Do nothing");
@@ -1464,9 +1487,9 @@ mod tests {
         t.click("Measure");
         assert_eq!(four(&t), Some(Does::Command("APP_92".into())));
         // Another bank keeps its own.
-        t.click("Part");
+        t.used_in("Part");
         assert_eq!(t.saved("SolidWorks", "swDocPART", "K4"), None);
-        t.click("Drawing");
+        t.used_in("Drawing");
         t.click("Reset");
         assert_eq!(four(&t), None);
     }
@@ -1520,9 +1543,9 @@ mod tests {
         let mut t = Test::new("press");
         t.click("SolidWorks");
         t.click("4");
-        t.click("Long press");
+        t.click("Long");
         t.kind("Change the motion");
-        t.click("Double press");
+        t.click("Double");
         t.kind("Open a program, file or web page");
         let of = |t: &Test, press| {
             let s = Settings::load(&t.folder.join("settings.json")).unwrap();
@@ -1536,13 +1559,13 @@ mod tests {
         assert_eq!(of(&t, Press::Double), Some(Does::Open(String::new())));
         assert_eq!(of(&t, Press::Short), None);
         t.kind("Not used");
-        t.click("Long press");
+        t.click("Long");
         t.click("Reset");
         let s = Settings::load(&t.folder.join("settings.json")).unwrap();
         assert!(s.apps.is_empty());
         // The keyboard's own keys are held down as they are.
         t.click("Esc");
-        assert!(t.window.query_by_label("Long press").is_none());
+        assert!(t.window.query_by_label("Long").is_none());
     }
 
     #[test]
@@ -1665,7 +1688,7 @@ mod tests {
         let path = t.folder.join("settings.json");
         t.click("KiCad");
         // A key, which the editor has a shortcut for.
-        t.click("Schematic Editor");
+        t.used_in("Schematic Editor");
         t.click("4");
         t.kind("Do nothing");
         assert_eq!(

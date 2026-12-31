@@ -2,10 +2,10 @@
 
 use eframe::egui::{self, Align, Layout, Rect, Ui, vec2};
 use rmservice::commands::Command;
+use rmservice::icons;
 use rmservice::profile::{Click, Motion, Profile};
 use rmservice::settings::{Does, ItemText, MENU_ITEMS, MenuText, key_name};
 use rmservice::shortcut;
-use rmservice::{drawings, icons};
 use rustmouse_hid::VirtualKey;
 use tidy_ui::{Button, Choice, Glyph, Icon, Row, size};
 
@@ -432,8 +432,8 @@ impl Editor {
         };
         let offered = pictures.offered(app);
         let titles: Vec<_> = offered.iter().map(|n| icons::title(n)).collect();
-        let ours: Vec<_> = drawings::all()
-            .map(|(name, title)| (format!("own:{name}"), title))
+        let ours: Vec<_> = tidy_ui::icons::all()
+            .map(|d| (format!("own:{}", d.name), d.title))
             .collect();
         let mut rows = vec![Entry::Row {
             value: None,

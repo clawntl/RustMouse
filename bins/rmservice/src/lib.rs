@@ -23,7 +23,6 @@ pub mod bridge;
 pub mod commands;
 #[cfg(windows)]
 pub mod device;
-pub mod drawings;
 pub mod icons;
 pub mod input;
 #[cfg(windows)]
