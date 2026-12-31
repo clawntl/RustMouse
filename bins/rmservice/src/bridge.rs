@@ -11,7 +11,7 @@ use std::net::{Ipv4Addr, Shutdown, TcpListener, TcpStream};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use rustmouse_hid::VirtualKey;
 use rustmouse_spw_proto::event::{Event, kind};
@@ -29,6 +29,8 @@ const FULL: f64 = 350.0;
 const MAX_LINE: u64 = 4096;
 /// A client that is slower than this is gone or hangs.
 const PATIENCE: Duration = Duration::from_millis(50);
+/// A message that takes longer is worth a line in the log.
+const SLOW: Duration = Duration::from_millis(10);
 /// How long a new client has to say who it is.
 const HELLO: Duration = Duration::from_secs(2);
 /// Connections get numbers above those of event maps and Magellan windows.
@@ -174,9 +176,14 @@ fn serve(number: u32, stream: TcpStream, news: &impl Fn(News)) {
 /// Sends a message. A client that does not take it is cut off, and its thread
 /// tells the server.
 pub fn send(mut stream: &TcpStream, message: &str) {
-    if let Err(e) = stream.write_all(message.as_bytes()) {
-        tracing::info!(%e, "SolidCraft does not listen");
+    let start = Instant::now();
+    let sent = stream.write_all(message.as_bytes());
+    let ms = start.elapsed().as_millis() as u64;
+    if let Err(e) = sent {
+        tracing::warn!(%e, ms, "SolidCraft does not listen");
         let _ = stream.shutdown(Shutdown::Both);
+    } else if start.elapsed() >= SLOW {
+        tracing::warn!(ms, "SolidCraft is slow to listen");
     }
 }
 

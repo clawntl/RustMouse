@@ -298,17 +298,57 @@ impl Drop for Mapping {
 /// Sends device input to the server loop and wakes it.
 #[derive(Clone)]
 pub struct InputSender {
-    tx: Sender<Input>,
+    tx: Sender<(Instant, Input)>,
     wake: Arc<Handle>,
 }
 
 impl InputSender {
     /// Queues one input.
     pub fn send(&self, input: Input) {
-        if self.tx.send(input).is_ok() {
+        if self.tx.send((Instant::now(), input)).is_ok() {
             // SAFETY: `wake` is a valid event handle.
             unsafe { SetEvent(self.wake.0) };
         }
+    }
+}
+
+/// Movements that waited too long for the loop, for the log: whether a view
+/// that lags does so because of us.
+#[derive(Default)]
+struct Late {
+    count: u32,
+    longest: Duration,
+    /// When the log last said so.
+    said: Option<Instant>,
+}
+
+impl Late {
+    /// The device sends one every 8 ms or so; a lag of this length shows.
+    const LIMIT: Duration = Duration::from_millis(100);
+    /// The log gets at most a line in this time.
+    const EVERY: Duration = Duration::from_secs(1);
+
+    /// A movement was served after `waited`. Returns how many were late and
+    /// the longest wait, when the log was told.
+    fn moved(&mut self, waited: Duration, now: Instant) -> Option<(u32, Duration)> {
+        if waited >= Self::LIMIT {
+            self.count += 1;
+            self.longest = self.longest.max(waited);
+        }
+        if self.count == 0 || self.said.is_some_and(|t| now - t < Self::EVERY) {
+            return None;
+        }
+        let (count, longest) = (self.count, self.longest);
+        tracing::warn!(
+            count,
+            longest_ms = longest.as_millis() as u64,
+            "late movements"
+        );
+        *self = Self {
+            said: Some(now),
+            ..Self::default()
+        };
+        Some((count, longest))
     }
 }
 
@@ -1047,7 +1087,7 @@ pub struct Service {
     platform: WinPlatform,
     window: DriverWindow,
     server: Server,
-    inputs: Receiver<Input>,
+    inputs: Receiver<(Instant, Input)>,
     sender: InputSender,
     rpc: Option<Endpoint>,
     bridge: Option<bridge::Listener>,
@@ -1225,6 +1265,7 @@ impl Service {
         }
         let (mut last_sweep, mut last_client, mut calls) = (0, 0, 0);
         let mut last_keep = 0;
+        let mut late = Late::default();
         tracing::info!("server running");
         loop {
             // Starting above the longest period, so the first event of a
@@ -1267,7 +1308,10 @@ impl Service {
                 self.channel
                     .serve(|cmd, payload| server.request(cmd, payload, now, p));
             }
-            while let Ok(input) = self.inputs.try_recv() {
+            while let Ok((sent, input)) = self.inputs.try_recv() {
+                if matches!(input, Input::Motion(_)) {
+                    late.moved(sent.elapsed(), Instant::now());
+                }
                 match input {
                     Input::Added(d) => self.server.device_added(d, p),
                     Input::Removed(path) => self.server.device_removed(&path, now, p),
@@ -1330,5 +1374,24 @@ impl Service {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn late_movements() {
+        let mut late = Late::default();
+        let ms = Duration::from_millis;
+        let start = Instant::now();
+        assert_eq!(late.moved(ms(5), start), None);
+        assert_eq!(late.moved(ms(300), start), Some((1, ms(300))));
+        // The next line comes a second later, with all since then.
+        assert_eq!(late.moved(ms(200), start + ms(10)), None);
+        assert_eq!(late.moved(ms(150), start + ms(20)), None);
+        assert_eq!(late.moved(ms(5), start + ms(1010)), Some((2, ms(200))));
+        assert_eq!(late.moved(ms(5), start + ms(3000)), None);
     }
 }

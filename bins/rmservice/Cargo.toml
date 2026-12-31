@@ -24,6 +24,7 @@ tidy-store = { git = "https://github.com/clawntl/tidy-kit" }
 tracing = "0.1"
 
 [target."cfg(windows)".dependencies]
+rustmouse-logs = { path = "../../crates/logs" }
 windows-registry = "0.101"
 tidy-tray = { git = "https://github.com/clawntl/tidy-kit" }
 tidy-ui = { git = "https://github.com/clawntl/tidy-kit" }

@@ -9,7 +9,7 @@ The view, its centre of rotation and the view keys work in SolidWorks (owner-tes
 - `addin.rs`: the device's events, and what they do.
 - `marker.rs`: the mark at the centre of rotation.
 - `commands.rs`, `commands.tsv`: SolidWorks' command numbers and the menu items that run them.
-- `log.rs`: `%LOCALAPPDATA%\RustMouse\logs\solidworks.log`, how it started.
+- `log.rs`: `%LOCALAPPDATA%\RustMouse\logs\solidworks.log`, how it started; `crates/logs` keeps earlier ones for two weeks.
 - `com.rs`: the COM class and its registration.
 
 The installer registers it (`DllRegisterServer`): the class, `HKLM\SOFTWARE\SolidWorks\AddIns`, and for the user `HKCU\SOFTWARE\SolidWorks\AddInsStartup`. That needs an administrator. Nothing of SolidWorks is changed. Do not do it on the owner's computer without asking.

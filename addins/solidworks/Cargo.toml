@@ -19,6 +19,7 @@ workspace = true
 rustmouse-dllexports = { path = "../../crates/dllexports" }
 
 [dependencies]
+rustmouse-logs = { path = "../../crates/logs" }
 rustmouse-options = { path = "../../crates/options" }
 rustmouse-siapp = { path = "../../crates/siapp" }
 tracing = "0.1"

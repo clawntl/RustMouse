@@ -1,20 +1,14 @@
 //! `%LOCALAPPDATA%\RustMouse\logs\solidworks.log`: how the add-in started.
-//! No names of documents.
+//! No names of documents. Earlier ones stay next to it for two weeks.
 
-use std::fs::{File, create_dir_all};
-use std::path::Path;
 use std::sync::{Mutex, Once};
 
 /// Starts the log; the add-in works without one.
 pub fn start() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
-        let Some(base) = std::env::var_os("LOCALAPPDATA") else {
-            return;
-        };
-        let folder = Path::new(&base).join("RustMouse").join("logs");
-        let Ok(file) =
-            create_dir_all(&folder).and_then(|()| File::create(folder.join("solidworks.log")))
+        let Some(Ok(file)) =
+            rustmouse_logs::folder().map(|f| rustmouse_logs::start(&f, "solidworks"))
         else {
             return;
         };

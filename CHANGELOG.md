@@ -1,5 +1,10 @@
 # Changes
 
+## Not released yet
+
+- Restarting RustMouse no longer erases its log: earlier logs stay in `%LOCALAPPDATA%\RustMouse\logs` for two weeks.
+- The log says when movements reached an application late, or SolidCraft was slow to take them.
+
 ## v0.2.0 (2026-12-29)
 
 - The tray icon's menu on Windows has a new layout: tiles for the status light, one direction at a time and rotation, then the speed.

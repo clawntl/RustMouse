@@ -1,0 +1,12 @@
+[package]
+name = "rustmouse-logs"
+description = "RustMouse's log files, of which earlier ones are kept for a while"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true

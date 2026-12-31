@@ -51,7 +51,7 @@ RustMouse is a full Rust replacement for the 3Dconnexion 3DxWare driver stack on
   - `docs/PLAN.md`: the phases' status and "What is left"
   - `docs/FINDINGS.md`, `docs/spec/`, the Status below, and the READMEs in subfolders
   - Say only what was tested as working, and by whom or with what.
-- Logging: `tracing`, written to `%LOCALAPPDATA%\RustMouse\logs`, off by default above `info`.
+- Logging: `tracing`, written to `%LOCALAPPDATA%\RustMouse\logs`, off by default above `info`. `crates/logs` opens the files and keeps earlier ones, named by when they ended (UTC), for two weeks.
 
 ## Status
 

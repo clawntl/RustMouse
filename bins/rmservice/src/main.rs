@@ -12,7 +12,8 @@
 //! - `--remove`: the same, and it no longer starts with Windows, for the
 //!   uninstaller.
 //!
-//! Logs to `%LOCALAPPDATA%\RustMouse\logs\rmservice.log`, at `info` unless
+//! Logs to `%LOCALAPPDATA%\RustMouse\logs\rmservice.log` (earlier ones stay
+//! next to it for two weeks), at `info` unless
 //! `RUSTMOUSE_LOG` names another level (`off`, `error`, `warn`, `info`,
 //! `debug`, `trace`).
 
@@ -27,13 +28,8 @@ fn init_log() {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(LevelFilter::INFO);
-    let Some(base) = std::env::var_os("LOCALAPPDATA") else {
-        return;
-    };
-    let dir = std::path::Path::new(&base).join("RustMouse").join("logs");
     // The server must work without a log.
-    let Ok(file) = std::fs::create_dir_all(&dir)
-        .and_then(|()| std::fs::File::create(dir.join("rmservice.log")))
+    let Some(Ok(file)) = rustmouse_logs::folder().map(|f| rustmouse_logs::start(&f, "rmservice"))
     else {
         return;
     };
@@ -109,7 +105,7 @@ fn main() -> std::process::ExitCode {
             }
         }
     }
-    // Before the log is opened: a second instance must not truncate it.
+    // Before the log is opened: a second instance must not replace it.
     let mut service = match Service::new(options) {
         Ok(s) => s,
         Err(e) => {

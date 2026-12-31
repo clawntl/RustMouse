@@ -3080,6 +3080,7 @@ dependencies = [
  "png",
  "rustmouse-appext",
  "rustmouse-hid",
+ "rustmouse-logs",
  "rustmouse-nlserver",
  "rustmouse-options",
  "rustmouse-radial",
@@ -3278,6 +3279,10 @@ name = "rustmouse-legacyapps"
 version = "0.2.0"
 
 [[package]]
+name = "rustmouse-logs"
+version = "0.2.0"
+
+[[package]]
 name = "rustmouse-navlib"
 version = "0.2.0"
 
@@ -3406,6 +3411,7 @@ dependencies = [
  "rmservice",
  "rustmouse-dllexports",
  "rustmouse-hid",
+ "rustmouse-logs",
  "rustmouse-options",
  "rustmouse-siapp",
  "rustmouse-siappdll",
