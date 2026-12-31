@@ -448,8 +448,11 @@ impl Window {
     fn own_settings(&mut self, ui: &mut Ui) {
         tidy_ui::heading(ui, "Settings", "");
         if UPDATES {
-            let sections = [(Section::General, "General"), (Section::Updates, "Updates")];
-            tidy_ui::tabs(ui, &mut self.section, &sections);
+            let sections = [
+                (Section::General, Glyph::Gear, "General"),
+                (Section::Updates, Glyph::Download, "Updates"),
+            ];
+            tidy_ui::icon_tabs(ui, &mut self.section, &sections);
         }
         if UPDATES && self.section == Section::Updates {
             let mut options = options(&self.store.value);
@@ -647,12 +650,14 @@ impl Window {
         }
         ui.horizontal(|ui| {
             if KEYS && !app.is_empty() && !profile.is_some_and(|p| p.reads_device) {
-                let mut tabs = vec![(Tab::Buttons, "Buttons and menus"), (Tab::Speed, "Speed")];
+                let mut tabs = vec![
+                    (Tab::Buttons, Glyph::Radial, "Buttons and menus"),
+                    (Tab::Speed, Glyph::Meter, "Speed"),
+                ];
                 if app == SOLIDWORKS {
-                    tabs.push((Tab::Options, "Options"));
+                    tabs.push((Tab::Options, Glyph::Sliders, "Options"));
                 }
-                tidy_ui::segments(ui, &mut self.tab, &tabs);
-                ui.add_space(8.0);
+                tidy_ui::icon_tabs(ui, &mut self.tab, &tabs);
             }
             if let Some(p) = profile.filter(|p| p.banks.len() > 1)
                 && self.tab == Tab::Buttons

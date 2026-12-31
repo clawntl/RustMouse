@@ -10,6 +10,7 @@
 ### Improved
 
 - **Release notes**: Shorter and easier to read.
+- **Tabs**: Each one in the settings window has an icon.
 
 ## v0.2.2 (2026-12-31)
 
