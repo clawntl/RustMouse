@@ -16,7 +16,7 @@ use rustmouse_hid::{Decoder, Event, button_to_vkey};
 
 pub use crate::input::Input;
 use crate::server::Device;
-use crate::win::InputSender;
+use crate::win::{InputSender, go_first};
 
 /// How often to look for new devices.
 const SCAN_INTERVAL: Duration = Duration::from_secs(2);
@@ -79,6 +79,7 @@ fn scan(sender: &InputSender, stop: &Arc<AtomicBool>) {
 }
 
 fn read(info: &DeviceInfo, path: &str, sender: &InputSender, stop: &AtomicBool) {
+    go_first();
     let mut device = match HidDevice::open(info) {
         Ok(d) => d,
         Err(e) => {

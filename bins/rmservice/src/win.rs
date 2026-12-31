@@ -38,9 +38,10 @@ use windows_sys::Win32::System::Memory::{
     UnmapViewOfFile,
 };
 use windows_sys::Win32::System::Threading::{
-    CreateEventW, CreateMutexW, CreateSemaphoreW, OpenMutexW, OpenProcess,
+    CreateEventW, CreateMutexW, CreateSemaphoreW, GetCurrentThread, OpenMutexW, OpenProcess,
     PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, QueryFullProcessImageNameW,
-    ReleaseSemaphore, SYNCHRONIZATION_SYNCHRONIZE, SetEvent, WaitForSingleObject,
+    ReleaseSemaphore, SYNCHRONIZATION_SYNCHRONIZE, SetEvent, SetThreadPriority,
+    THREAD_PRIORITY_TIME_CRITICAL, WaitForSingleObject,
 };
 use windows_sys::Win32::System::WindowsProgramming::PUBLIC_OBJECT_BASIC_INFORMATION;
 use windows_sys::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
@@ -292,6 +293,19 @@ impl Drop for Mapping {
     fn drop(&mut self) {
         // SAFETY: `view` came from MapViewOfFile and is unmapped once.
         unsafe { UnmapViewOfFile(self.view) };
+    }
+}
+
+/// Lets this thread run before those of other programs, for the threads that
+/// movements pass through. They take microseconds for each and wait otherwise.
+///
+/// Windows raises the program in front from 8 to 10, so one that computes on
+/// every core kept movements waiting for up to half a second (SolidCraft
+/// rebuilding a design, 2026-12-31; `examples/busy.rs` shows it).
+pub(crate) fn go_first() {
+    // SAFETY: the pseudo handle is this thread's own.
+    if unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL) } == 0 {
+        tracing::warn!("no higher priority: {}", io::Error::last_os_error());
     }
 }
 
@@ -1252,6 +1266,7 @@ impl Service {
     }
 
     fn serve(&mut self) -> Result<(), Error> {
+        go_first();
         let _monitor = self.options.hid.then(|| Monitor::start(self.sender()));
         let start = Instant::now();
         let p = &mut self.platform;
@@ -1308,9 +1323,16 @@ impl Service {
                 self.channel
                     .serve(|cmd, payload| server.request(cmd, payload, now, p));
             }
-            while let Ok((sent, input)) = self.inputs.try_recv() {
+            let mut next = None;
+            while let Some((sent, input)) = next.take().or_else(|| self.inputs.try_recv().ok()) {
                 if matches!(input, Input::Motion(_)) {
                     late.moved(sent.elapsed(), Instant::now());
+                    // After a wait there are several. Only the last one says
+                    // where the cap is now.
+                    next = self.inputs.try_recv().ok();
+                    if matches!(next, Some((_, Input::Motion(_)))) {
+                        continue;
+                    }
                 }
                 match input {
                     Input::Added(d) => self.server.device_added(d, p),

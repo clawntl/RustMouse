@@ -1,5 +1,9 @@
 # Changes
 
+## Not released yet
+
+- The 3D mouse no longer lags in RustMouse while a program uses the whole processor: movements waited for up to half a second. A program that is too busy to draw its view can still lag.
+
 ## v0.2.1 (2026-12-31)
 
 - Restarting RustMouse no longer erases its log: earlier logs stay in `%LOCALAPPDATA%\RustMouse\logs` for two weeks.
