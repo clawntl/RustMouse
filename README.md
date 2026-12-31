@@ -23,6 +23,7 @@ There is also:
 - **Radial menus** on the Menu button, and on other keys in some applications.
 - **A settings window**: speeds, and what each key does in each application on a short, long or double press. Its Test page has a 3D part that the device moves, and shows the six directions and the keys. It can be light or dark.
 - **A tray icon** with the device, the status light, the motion, the speed, the settings and Quit.
+- **Updates**: it looks for new versions on GitHub every 6 hours and says when there is one. It installs one only when you click, and you can switch the checks off.
 
 ### Devices
 

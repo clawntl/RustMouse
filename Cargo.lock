@@ -3090,6 +3090,7 @@ dependencies = [
  "tidy-store",
  "tidy-tray",
  "tidy-ui",
+ "tidy-update-ui",
  "tracing",
  "tracing-subscriber",
  "windows-registry",
@@ -3989,7 +3990,7 @@ dependencies = [
 [[package]]
 name = "tidy-app"
 version = "0.1.0"
-source = "git+https://github.com/clawntl/tidy-kit#873521a89795e76118702c675f97f3fbca87fe12"
+source = "git+https://github.com/clawntl/tidy-kit#29e615d5a2808a35d3c6eb0b33bba0eed7961f09"
 dependencies = [
  "eframe",
  "png",
@@ -4001,7 +4002,7 @@ dependencies = [
 [[package]]
 name = "tidy-store"
 version = "0.1.0"
-source = "git+https://github.com/clawntl/tidy-kit#873521a89795e76118702c675f97f3fbca87fe12"
+source = "git+https://github.com/clawntl/tidy-kit#29e615d5a2808a35d3c6eb0b33bba0eed7961f09"
 dependencies = [
  "serde",
  "serde_json",
@@ -4010,7 +4011,7 @@ dependencies = [
 [[package]]
 name = "tidy-theme"
 version = "0.1.0"
-source = "git+https://github.com/clawntl/tidy-kit#873521a89795e76118702c675f97f3fbca87fe12"
+source = "git+https://github.com/clawntl/tidy-kit#29e615d5a2808a35d3c6eb0b33bba0eed7961f09"
 dependencies = [
  "egui",
 ]
@@ -4018,7 +4019,7 @@ dependencies = [
 [[package]]
 name = "tidy-tray"
 version = "0.1.0"
-source = "git+https://github.com/clawntl/tidy-kit#873521a89795e76118702c675f97f3fbca87fe12"
+source = "git+https://github.com/clawntl/tidy-kit#29e615d5a2808a35d3c6eb0b33bba0eed7961f09"
 dependencies = [
  "egui",
  "tidy-theme",
@@ -4029,7 +4030,7 @@ dependencies = [
 [[package]]
 name = "tidy-ui"
 version = "0.1.0"
-source = "git+https://github.com/clawntl/tidy-kit#873521a89795e76118702c675f97f3fbca87fe12"
+source = "git+https://github.com/clawntl/tidy-kit#29e615d5a2808a35d3c6eb0b33bba0eed7961f09"
 dependencies = [
  "egui",
  "tidy-theme",
@@ -4038,7 +4039,7 @@ dependencies = [
 [[package]]
 name = "tidy-update"
 version = "0.1.0"
-source = "git+https://github.com/clawntl/tidy-kit#873521a89795e76118702c675f97f3fbca87fe12"
+source = "git+https://github.com/clawntl/tidy-kit#29e615d5a2808a35d3c6eb0b33bba0eed7961f09"
 dependencies = [
  "flate2",
  "semver",
@@ -4053,7 +4054,7 @@ dependencies = [
 [[package]]
 name = "tidy-update-ui"
 version = "0.1.0"
-source = "git+https://github.com/clawntl/tidy-kit#873521a89795e76118702c675f97f3fbca87fe12"
+source = "git+https://github.com/clawntl/tidy-kit#29e615d5a2808a35d3c6eb0b33bba0eed7961f09"
 dependencies = [
  "tidy-ui",
  "tidy-update",

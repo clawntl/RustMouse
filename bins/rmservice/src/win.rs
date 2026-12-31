@@ -69,7 +69,7 @@ use crate::rpc::Endpoint;
 use crate::server::{
     Link, MenuControl, Platform, Reply, STATUS_NO_REPLY, STATUS_SHORT, Server, ToApp,
 };
-use crate::settings::SettingsFile;
+use crate::settings::{SettingsFile, Updates};
 use crate::tray::{Chosen, Tray};
 use crate::{commands, icons, startup};
 
@@ -426,6 +426,14 @@ fn start_with_windows(options: &mut Options, on: bool) {
         if on {
             options.idle_exit = None;
         }
+    }
+}
+
+/// Looks for updates, if there is an icon that can say so.
+fn watch_updates(tray: &mut Option<Tray>, wanted: Updates) {
+    if let Some(tray) = tray {
+        let folder = tidy_store::Folders::new("RustMouse").cache();
+        tray.watch_updates(wanted, folder.map(|f| f.join("update-told.txt")));
     }
 }
 
@@ -1195,7 +1203,8 @@ impl Service {
     pub fn show_tray(&mut self) {
         let sender = self.sender();
         let chosen = move |chosen| match chosen {
-            Chosen::Settings => open_settings_window(),
+            // It asks about an update by itself.
+            Chosen::Settings | Chosen::Update => open_settings_window(),
             Chosen::Quit => sender.send(Input::Quit),
         };
         self.tray = Tray::start(self.options.settings.clone(), chosen)
@@ -1273,10 +1282,12 @@ impl Service {
         let mut settings = SettingsFile::new(self.options.settings.clone());
         if let Some(s) = settings.changed() {
             start_with_windows(&mut self.options, !s.manual_start);
+            watch_updates(&mut self.tray, s.updates);
             self.server.set_settings(s, p);
         } else if !settings.is_there() {
             // No file yet. One that cannot be read changes nothing.
             start_with_windows(&mut self.options, true);
+            watch_updates(&mut self.tray, Updates::default());
         }
         let (mut last_sweep, mut last_client, mut calls) = (0, 0, 0);
         let mut last_keep = 0;
@@ -1372,6 +1383,7 @@ impl Service {
                 }
                 if let Some(s) = settings.changed() {
                     start_with_windows(&mut self.options, !s.manual_start);
+                    watch_updates(&mut self.tray, s.updates);
                     self.server.set_settings(s, p);
                 }
                 let dead = p.dead_links();

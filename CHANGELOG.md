@@ -1,5 +1,11 @@
 # Changes
 
+## Unreleased
+
+- RustMouse asks when there is an update: in the settings window, which keeps a button for it, and in the tray icon's menu. Windows shows one silent notification for each version.
+- It looks for updates every 6 hours while it runs, not only when the settings window opens. "Check for updates automatically" switches all of this off.
+- The release notes in the settings window are easier to read.
+
 ## v0.2.2 (2026-12-31)
 
 - The 3D mouse no longer lags in RustMouse while a program uses the whole processor: movements waited for up to half a second. A program that is too busy to draw its view can still lag.

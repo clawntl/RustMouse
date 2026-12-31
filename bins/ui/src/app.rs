@@ -251,7 +251,13 @@ impl Window {
         let mut open = None;
         let names = listed(&self.store.value, &self.installed);
         // What is below the list stays in sight.
-        let height = ui.available_height() - 134.0;
+        let options = options(&self.store.value);
+        let update = if self.updates.reminds(&options) {
+            38.0
+        } else {
+            0.0
+        };
+        let height = ui.available_height() - 134.0 - update;
         egui::ScrollArea::vertical()
             .max_height(height)
             .show(ui, |ui| {
@@ -296,7 +302,7 @@ impl Window {
                     icon: Some(Glyph::Gear.into()),
                     selected: self.page == Page::Settings,
                     // There is something new.
-                    changed: self.updates.available(&options(&self.store.value)),
+                    changed: self.updates.available(&options),
                     ..Row::default()
                 };
                 if tidy_ui::list_row(ui, row).clicked() && self.page != Page::Settings {
@@ -313,6 +319,7 @@ impl Window {
                     open = Some(Page::Test);
                 }
             });
+            self.updates.reminder(ui, &options);
         });
         if let Some(page) = open {
             self.open(page);
@@ -424,6 +431,19 @@ impl Window {
         }
     }
 
+    /// Closes the window, if an update needs that.
+    fn leave(&mut self, ctx: &egui::Context, asked: Option<Asked>) {
+        if asked == Some(Asked::Restart)
+            && let Some(restart) = &self.restart
+        {
+            let updates = std::mem::replace(&mut self.updates, updates(None));
+            *restart.borrow_mut() = Some(updates);
+        }
+        if asked.is_some() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+    }
+
     /// The page for RustMouse itself.
     fn own_settings(&mut self, ui: &mut Ui) {
         tidy_ui::heading(ui, "Settings", "");
@@ -438,17 +458,7 @@ impl Window {
                 preview: options.preview,
                 automatic: options.automatic,
             };
-            match asked {
-                Some(Asked::Restart) => {
-                    if let Some(restart) = &self.restart {
-                        let updates = std::mem::replace(&mut self.updates, updates(None));
-                        *restart.borrow_mut() = Some(updates);
-                    }
-                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
-                }
-                Some(Asked::Close) => ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close),
-                None => {}
-            }
+            self.leave(ui.ctx(), asked);
             return;
         }
         tidy_ui::card(ui, Some("Appearance"), |ui| {
@@ -987,6 +997,10 @@ impl Window {
             });
         });
         self.add_dialog(ui);
+        if UPDATES {
+            let asked = self.updates.prompt(ui, &options);
+            self.leave(ctx, asked);
+        }
         // Not for every step of a slider.
         if !ctx.input(|i| i.pointer.any_down()) {
             self.save();

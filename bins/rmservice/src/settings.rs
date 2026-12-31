@@ -56,13 +56,13 @@ pub enum Light {
     Off,
 }
 
-/// How the window looks for new versions.
+/// How the window and the server look for new versions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Updates {
     /// Offer pre-releases as well.
     pub preview: bool,
-    /// Look when the window opens.
+    /// Look when the window opens or the server starts, and every six hours.
     pub automatic: bool,
 }
 

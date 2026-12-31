@@ -4,7 +4,7 @@
 
 #[cfg(windows)]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    use rmservice::tray::{Chosen, Content, Tray, WIDTH};
+    use rmservice::tray::{Chosen, Content, Shown, Tray, WIDTH};
 
     let folder = std::env::args().nth(1).ok_or("tray <folder>")?;
     if folder == "--show" {
@@ -23,15 +23,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
     let folder = std::path::Path::new(&folder);
-    for (name, dark, device) in [
-        ("tray-dark", true, Some("SpaceMouse Pro")),
-        ("tray-light", false, Some("SpaceMouse Pro")),
-        ("tray-none", true, None),
+    let pro = Some("SpaceMouse Pro");
+    for (name, dark, device, update) in [
+        ("tray-dark", true, pro, None),
+        ("tray-light", false, pro, None),
+        ("tray-none", true, None, None),
+        ("tray-update-dark", true, pro, Some("0.3.0")),
+        ("tray-update-light", false, pro, Some("0.3.0")),
     ] {
+        let shown = Shown {
+            device: device.map(Into::into),
+            update: update.map(Into::into),
+        };
         // Not the user's settings.
         let mut content = Content::new(Some(folder.join("no settings.json")));
         let picture = tidy_tray::picture(WIDTH, 2.0, dark, |ui, panel| {
-            content.show(ui, panel, device);
+            content.show(ui, panel, &shown);
         });
         let [w, h] = picture.resolution().map(|s| s as u32);
         let mut png = png::Encoder::new(
