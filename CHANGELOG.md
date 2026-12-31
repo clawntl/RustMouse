@@ -2,9 +2,14 @@
 
 ## Unreleased
 
-- RustMouse asks when there is an update: in the settings window, which keeps a button for it, and in the tray icon's menu. Windows shows one silent notification for each version.
-- It looks for updates every 6 hours while it runs, not only when the settings window opens. "Check for updates automatically" switches all of this off.
-- The release notes in the settings window are easier to read.
+### New
+
+- **Update reminders**: RustMouse tells you about new versions in its window and in the tray menu.
+- **Regular checks**: It looks for updates every 6 hours while it runs. You can switch that off.
+
+### Improved
+
+- **Release notes**: Shorter and easier to read.
 
 ## v0.2.2 (2026-12-31)
 
