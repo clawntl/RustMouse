@@ -99,7 +99,7 @@ impl Part {
                 *state = match Drawing::new(gl) {
                     Ok(drawing) => State::Ready(drawing),
                     Err(e) => {
-                        eprintln!("rustmouse-settings: the part cannot be drawn: {e}");
+                        eprintln!("tidy3dmouse-settings: the part cannot be drawn: {e}");
                         State::Failed
                     }
                 };
@@ -110,7 +110,7 @@ impl Part {
             let v = info.viewport_in_pixels();
             let place = [v.left_px, v.from_bottom_px, v.width_px, v.height_px];
             if let Err(e) = drawing.draw(gl, painter, place, &view) {
-                eprintln!("rustmouse-settings: the part cannot be drawn: {e}");
+                eprintln!("tidy3dmouse-settings: the part cannot be drawn: {e}");
                 *state = State::Failed;
             }
         });

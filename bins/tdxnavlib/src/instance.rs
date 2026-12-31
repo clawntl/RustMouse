@@ -15,9 +15,9 @@ use std::sync::{Arc, LazyLock, Mutex, MutexGuard, RwLock, TryLockError};
 use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 
-use rustmouse_navlib::{App, Engine, Settings, Value};
-use rustmouse_nl_proto::property::Property;
-use rustmouse_siapp::{Action, Image};
+use tidy3dmouse_navlib::{App, Engine, Settings, Value};
+use tidy3dmouse_nl_proto::property::Property;
+use tidy3dmouse_siapp::{Action, Image};
 
 use crate::config;
 use crate::siapp::{self, Connection, Event};
@@ -117,7 +117,7 @@ fn announcement() -> u32 {
 
     static ID: LazyLock<u32> = LazyLock::new(|| {
         // SAFETY: a NUL-terminated name.
-        unsafe { RegisterWindowMessageW(rustmouse_capi::wide("SpaceWareMessage00").as_ptr()) }
+        unsafe { RegisterWindowMessageW(tidy3dmouse_capi::wide("SpaceWareMessage00").as_ptr()) }
     });
     *ID
 }

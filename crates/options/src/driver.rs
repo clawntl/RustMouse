@@ -30,9 +30,9 @@ impl Driver {
     }
 }
 
-/// The keys of the device that RustMouse's program in the user's session acts
+/// The keys of the device that Tidy3DMouse's program in the user's session acts
 /// on, so that the driver does not give them to the applications as well: by
-/// their numbers (`rustmouse_hid::VirtualKey`).
+/// their numbers (`tidy3dmouse_hid::VirtualKey`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Keys {

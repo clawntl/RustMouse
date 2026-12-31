@@ -3,14 +3,14 @@
 //! SpaceMouse Pro, 2026-12-09) must decode with this crate, and where we
 //! build the same bytes, re-encode to exactly what the stock stack sent.
 
-use rustmouse_spw_proto::command::{
+use tidy3dmouse_spw_proto::command::{
     ANY_DEVICE, DeviceInfoReply, DriverInfoReply, HandshakeReply, OpenReply, OpenRequest,
     SERVER_ONLY, split_handle,
 };
-use rustmouse_spw_proto::event::{Event, kind};
-use rustmouse_spw_proto::ring::{Notification, NotifyKind};
-use rustmouse_spw_proto::sync::{Opcode, SyncPacket, SyncReply, item, server_hash_code};
-use rustmouse_spw_proto::{Command, HandleWidth, OpenTarget};
+use tidy3dmouse_spw_proto::event::{Event, kind};
+use tidy3dmouse_spw_proto::ring::{Notification, NotifyKind};
+use tidy3dmouse_spw_proto::sync::{Opcode, SyncPacket, SyncReply, item, server_hash_code};
+use tidy3dmouse_spw_proto::{Command, HandleWidth, OpenTarget};
 
 #[derive(Debug)]
 struct Rec {
@@ -412,7 +412,8 @@ fn trace_kicad() {
 fn trace_tdxinput() {
     // The stock TDxInput COM server, driven by bins/tdxinput/examples/
     // tdxclient.rs. Creating Device opens an unnamed connection; Connect
-    // after LoadPreferences(name) opens one named after the preferences.
+    // after LoadPreferences(name) opens one named after the preferences. It was
+    // recorded when Tidy3DMouse was called RustMouse.
     let s = check("tdxinput", b"tdxclient.exe");
     let names: Vec<_> = s.opens.iter().map(|o| o.app_name.as_str()).collect();
     assert_eq!(names, ["", "RustMouse TDxInput client"]);

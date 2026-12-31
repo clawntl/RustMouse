@@ -13,9 +13,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use rustmouse_hid::VirtualKey;
-use rustmouse_spw_proto::event::{Event, kind};
 use serde_json::{Value, json};
+use tidy3dmouse_hid::VirtualKey;
+use tidy3dmouse_spw_proto::event::{Event, kind};
 
 use crate::server::siapp_frame;
 
@@ -40,7 +40,7 @@ const FIRST: u32 = 1 << 31;
 /// us, and that the cap is at rest. With the last, it stops reading any
 /// device itself.
 pub fn greeting(device: &str) -> String {
-    let hello = json!({"t": "hello", "server": "RustMouse", "device": device});
+    let hello = json!({"t": "hello", "server": "Tidy3DMouse", "device": device});
     format!("{hello}\n{}\n", json!({"t": "rest"}))
 }
 
@@ -189,7 +189,7 @@ pub fn send(mut stream: &TcpStream, message: &str) {
 
 #[cfg(test)]
 mod tests {
-    use rustmouse_spw_proto::event::SpwEvent;
+    use tidy3dmouse_spw_proto::event::SpwEvent;
 
     use super::*;
 

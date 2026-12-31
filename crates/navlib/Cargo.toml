@@ -1,5 +1,5 @@
 [package]
-name = "rustmouse-navlib"
+name = "tidy3dmouse-navlib"
 description = "NavLib navigation engine: turns cap motion and view commands into view property writes"
 version.workspace = true
 edition.workspace = true

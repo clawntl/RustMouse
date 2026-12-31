@@ -1,6 +1,6 @@
 [package]
-name = "rustmouse-options"
-description = "What the user's settings file says for RustMouse's own add-ins"
+name = "tidy3dmouse-options"
+description = "What the user's settings file says for Tidy3DMouse's own add-ins"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,6 +13,7 @@ workspace = true
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
+tidy3dmouse-logs = { path = "../logs" }
 tidy-store = { git = "https://github.com/clawntl/tidy-kit" }
 
 [dev-dependencies]

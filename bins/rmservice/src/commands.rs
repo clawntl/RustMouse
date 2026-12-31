@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use rustmouse_appext::{DIRECTORY, Element};
+use tidy3dmouse_appext::{DIRECTORY, Element};
 
 use crate::profile::{Action, LINUX, PROFILES, Profile};
 use crate::tables;
@@ -96,7 +96,7 @@ fn sent(text: &str) -> Option<Vec<Command>> {
 
 /// The program that has the bridge for web pages.
 pub const SERVER: &str = if LINUX {
-    "rustmouse-session"
+    "tidy3dmouse-session"
 } else {
     "3DxService.exe"
 };
@@ -115,8 +115,10 @@ pub fn data_folder() -> Option<PathBuf> {
 
 /// Where applications leave their files.
 pub fn files_folder() -> Option<PathBuf> {
-    let name = if LINUX { "RustMouse/ext" } else { DIRECTORY };
-    Some(data_folder()?.join(name))
+    if LINUX {
+        return Some(tidy3dmouse_logs::local_folder()?.join("ext"));
+    }
+    Some(data_folder()?.join(DIRECTORY))
 }
 
 /// The newest file of a kind (`commands`, `images`) that an application left
@@ -149,7 +151,7 @@ fn left_file(profile: &Profile, kind: &str) -> Option<PathBuf> {
 }
 
 fn kept_file(profile: &Profile, kind: &str) -> Option<PathBuf> {
-    let folder = data_folder()?.join("RustMouse/sent");
+    let folder = tidy3dmouse_logs::local_folder()?.join("sent");
     Some(folder.join(format!("{}.{kind}.xml", profile.title)))
 }
 

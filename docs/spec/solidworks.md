@@ -158,11 +158,11 @@ It gives the driver the list of commands per document type, with names and pictu
 - Moving parts (§4.4) is not recorded: the switch for it could not be found in SolidWorks. Neither are `KeepInView`, `ZoomToCursor` with the middle button, a centre or axis set by the user, `Change` and `MoveDrawingViews`.
 - What `StopPartDetach` and `MoreAccurate` change, and when the older way of moving parts (§4.4) is used.
 - Which toolbar command each of `TDX_0` to `TDX_7` is.
-- Whether SolidWorks turns the view itself when the stock add-in is off. (With RustMouse's server and the stock add-in, it works: owner-tested, 2026-12-22.)
+- Whether SolidWorks turns the view itself when the stock add-in is off. (With Tidy3DMouse's server and the stock add-in, it works: owner-tested, 2026-12-22.)
 
 ## 9. Recording it
 
-`tools/oracle/swtrace.js` (see `tools/oracle/README.md`). It needs the stock add-in, a running driver (RustMouse's will do, as the input is recorded too), and a model that contains nothing private, although the script records no names. What to do while it records, a few seconds each, with a pause between the steps:
+`tools/oracle/swtrace.js` (see `tools/oracle/README.md`). It needs the stock add-in, a running driver (Tidy3DMouse's will do, as the input is recorded too), and a model that contains nothing private, although the script records no names. What to do while it records, a few seconds each, with a pause between the steps:
 
 1. A part, all of it in view: each of the six axes on its own, both ways; then all together.
 2. Zoom in until the model is larger than the window; rotate. Zoom out until it is small; rotate.
@@ -172,21 +172,21 @@ It gives the driver the list of commands per document type, with names and pictu
 6. A drawing: pan and zoom.
 7. The cursor over the feature tree: move the cap.
 
-Done on 2026-12-22 but for "Move selected objects" and keys 1–4, with copies of SolidWorks' samples (`sldBenchmarking\Macro`: `cavity.sldprt`, `pipingassembly.sldasm`, `cavity.slddrw`) and RustMouse's server. The recording is `oracle/solidworks-motion.trace` (not in the repository); an extract of 57 movements is the golden test of our add-in's arithmetic (`addins/solidworks/tests/movements.txt`).
+Done on 2026-12-22 but for "Move selected objects" and keys 1–4, with copies of SolidWorks' samples (`sldBenchmarking\Macro`: `cavity.sldprt`, `pipingassembly.sldasm`, `cavity.slddrw`) and Tidy3DMouse's server. The recording is `oracle/solidworks-motion.trace` (not in the repository); an extract of 57 movements is the golden test of our add-in's arithmetic (`addins/solidworks/tests/movements.txt`).
 
 ## 10. Our add-in
 
-`addins/solidworks` (`RustMouseSW.dll`, Rust). Its arithmetic is checked against the recording, and the built DLL runs in a stand-in for SolidWorks with our siappdll and server (`tests/session.rs`). The view and the view keys work in SolidWorks (owner-tested live, 2026-12-22); moving parts is not yet tried there.
+`addins/solidworks` (`Tidy3DMouseSW.dll`, Rust). Its arithmetic is checked against the recording, and the built DLL runs in a stand-in for SolidWorks with our siappdll and server (`tests/session.rs`). The view and the view keys work in SolidWorks (owner-tested live, 2026-12-22); moving parts is not yet tried there.
 
 How it is made:
 
 - `ISwAddin` (`{DA306A0D-EAC5-4406-8610-B1DA805D9270}`) derives from `IUnknown`, not `IDispatch`: `ConnectToSW` is the fourth entry of its table (byte 24) and `DisconnectFromSW` the fifth (`swpublished.tlb` 23.0; called so by `sldappu.dll` 35.0.0.5115 at `0x1805308f2`). An add-in with the four `IDispatch` entries in between has `GetTypeInfoCount` called there, which writes into SolidWorks' main object. Our first build did that (2026-12-22): 3Dconnexion's add-in, loaded next, crashed, and SolidWorks kept "Connecting to 3DEXPERIENCE".
-- It logs its start to `%LOCALAPPDATA%\RustMouse\logs\solidworks.log`; earlier logs stay there for two weeks.
+- It logs its start to `%LOCALAPPDATA%\Tidy3DMouse\logs\solidworks.log`; earlier logs stay there for two weeks.
 - It uses SolidWorks' automation interface by the names of its members, with nothing of SolidWorks' type library built in.
 - The device comes over SpaceWare (`siappdll.dll` next to the add-in), not the Magellan messages. z of the translation and rotation are turned to give the numbers of §2. By its name alone, Windows finds 3Dconnexion's on a computer with 3DxWare, which starts their server when none runs (seen live, 2026-12-22).
 - While the stock add-in is loaded in the same SolidWorks, it does nothing.
 - Only the newest movement is drawn when SolidWorks is slow, as with the stock one.
-- Options are the part `solidworks` of RustMouse's `settings.json` (`crates/options`), which it reads when a movement begins. The settings window has them on SolidWorks' page.
+- Options are the part `solidworks` of Tidy3DMouse's `settings.json` (`crates/options`), which it reads when a movement begins. The settings window has them on SolidWorks' page.
 
 - Commands `APP_n`, the standard views and fit are posted as the same menu commands as in §5 (the stock add-in's table is `addins/solidworks/src/commands.tsv`). `ShowNamedView2` and `ViewZoomtofit2` change the view without SolidWorks' transition, and `ISldWorks.RunCommand` came late: Full Screen took 1.2 to 1.4 s, but F11 did not (both seen live, 2026-12-22). `RunCommand` is left for numbers that are not in the table. As menu commands, Full Screen is quick (owner-tested). Mate keeps SolidWorks busy for 0.83 to 0.89 s, from our key and menu as from SolidWorks' own toolbar (measured on the test assembly, 2026-12-22).
 
@@ -200,4 +200,4 @@ What it does differently, on purpose:
 - The search for the centre stops after 0.2 seconds. Components whose boxes the ray does not meet are not searched.
 - A point under the cursor is set as the centre by the command `RustMouse_CentreHere`; used beside the model, or with Fit, the centre is automatic again.
 
-What it leaves out: `KeepInView`, `MoveDrawingViews`, `ScaleConstant`, `StopPartDetach`, `MoreAccurate` and `DisableDynamicHighlight` (all but `ScaleConstant` off by default there), an axis of rotation (§4.2), the held zoom keys (0x2A–0x31, which our server never sends), its own menu and toolbar in SolidWorks (RustMouse's settings window and radial menus do that), and the list of commands for the driver (our server has its own list).
+What it leaves out: `KeepInView`, `MoveDrawingViews`, `ScaleConstant`, `StopPartDetach`, `MoreAccurate` and `DisableDynamicHighlight` (all but `ScaleConstant` off by default there), an axis of rotation (§4.2), the held zoom keys (0x2A–0x31, which our server never sends), its own menu and toolbar in SolidWorks (Tidy3DMouse's settings window and radial menus do that), and the list of commands for the driver (our server has its own list).

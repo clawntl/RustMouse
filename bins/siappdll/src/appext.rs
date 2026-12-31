@@ -1,7 +1,7 @@
 //! `SiAppCmd*` and `SiAppCfg*`: an app's commands, images and settings.
 //!
 //! None of it goes over the IPC. Each connection that uses these functions
-//! gets files the server reads (`rustmouse_appext`), and a thread that
+//! gets files the server reads (`tidy3dmouse_appext`), and a thread that
 //! watches its settings file, because the server changes settings there too.
 //! The thread calls the app's change handlers, for the app's own changes as
 //! well.
@@ -24,11 +24,11 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::SystemTime;
 
-use rustmouse_appext::{
+use tidy3dmouse_appext::{
     ACTION_SET, AppInfo, Commands, DIRECTORY, Element, Image, ImageSource, Images, Kind, Node,
     NodeKind, ResourceName, Settings,
 };
-use rustmouse_spw_proto::sync::{HEADER_SIZE, Opcode, item};
+use tidy3dmouse_spw_proto::sync::{HEADER_SIZE, Opcode, item};
 use windows_sys::Win32::Foundation::{
     CloseHandle, ERROR_INVALID_PARAMETER, GetLastError, HANDLE, HWND, INVALID_HANDLE_VALUE,
     WAIT_OBJECT_0, WAIT_TIMEOUT,

@@ -5,7 +5,7 @@
 //!
 //! It is private: a server of its own runs in this process under a name
 //! prefix, and the library uses the debug build of *our* siappdll, which
-//! `RUSTMOUSE_PREFIX` points there. An installed 3DxWare is not involved.
+//! `TIDY3DMOUSE_PREFIX` points there. An installed 3DxWare is not involved.
 //!
 //! Script lines (`#` starts a comment):
 //! - `prop <name> <value>`: what the app answers when asked for a property;
@@ -45,8 +45,8 @@ mod probe {
     use rmservice::device::Input;
     use rmservice::server::Device;
     use rmservice::win::{Options, Service};
-    use rustmouse_hid::VirtualKey;
-    use rustmouse_spw_proto::event::Event;
+    use tidy3dmouse_hid::VirtualKey;
+    use tidy3dmouse_spw_proto::event::Event;
     use windows_sys::Win32::Foundation::{HMODULE, MAX_PATH};
     use windows_sys::Win32::System::LibraryLoader::{
         GetModuleFileNameW, GetModuleHandleW, GetProcAddress, LoadLibraryW,
@@ -459,7 +459,7 @@ mod probe {
         }
         let prefix = format!("navprobe-{}-", std::process::id());
         // SAFETY: no other thread runs yet.
-        unsafe { std::env::set_var("RUSTMOUSE_PREFIX", &prefix) };
+        unsafe { std::env::set_var("TIDY3DMOUSE_PREFIX", &prefix) };
         let (tx, rx) = std::sync::mpsc::channel();
         let server = Options {
             prefix,

@@ -3,7 +3,7 @@
 //! Provenance: names, defaults and limits from `src/cfgfile.c` of spacenavd
 //! 476a17b (GPL-3.0).
 //!
-//! RustMouse reads that file, but never writes it: what a client such as
+//! Tidy3DMouse reads that file, but never writes it: what a client such as
 //! `spnavcfg` saves goes into a file of our own, which then counts instead.
 //! What each user set in our settings window is kept in a file next to it.
 
@@ -11,9 +11,9 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
-use rustmouse_options::driver::Driver;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use tidy3dmouse_options::driver::Driver;
 
 use crate::server::Helper;
 
@@ -72,7 +72,7 @@ pub struct Config {
     pub swap_yz: bool,
     /// 0 off, 1 on, 2 on while there are clients.
     pub led: i32,
-    /// Only kept: RustMouse never takes the device for itself.
+    /// Only kept: Tidy3DMouse never takes the device for itself.
     pub grab: bool,
     /// Milliseconds after which a movement is sent again, or -1.
     pub repeat: i32,
@@ -80,7 +80,7 @@ pub struct Config {
     pub serial: String,
     /// Only kept: systemd opens the socket.
     pub socket: String,
-    /// Lines that RustMouse does not use.
+    /// Lines that Tidy3DMouse does not use.
     pub other: Vec<(String, String)>,
 }
 
@@ -204,7 +204,7 @@ impl Config {
 
     /// The text of a file with everything that is not the default.
     pub fn text(&self) -> String {
-        let mut out = String::from("# Saved by RustMouse, in place of /etc/spnavrc.\n");
+        let mut out = String::from("# Saved by Tidy3DMouse, in place of /etc/spnavrc.\n");
         let normal = Self::default();
         let mut line = |key: &str, value: String| {
             let _ = writeln!(out, "{key} = {value}");
@@ -285,7 +285,7 @@ impl Default for Files {
     fn default() -> Self {
         Self {
             system: "/etc/spnavrc".into(),
-            own: "/var/lib/rustmouse/spnavrc".into(),
+            own: "/var/lib/tidy3dmouse/spnavrc".into(),
         }
     }
 }
@@ -398,7 +398,8 @@ mod tests {
 
     #[test]
     fn our_file_counts_first() {
-        let folder = std::env::temp_dir().join(format!("rustmouse-spnavd-{}", std::process::id()));
+        let folder =
+            std::env::temp_dir().join(format!("tidy3dmouse-spnavd-{}", std::process::id()));
         fs::create_dir_all(&folder).unwrap();
         let files = Files {
             system: folder.join("spnavrc"),

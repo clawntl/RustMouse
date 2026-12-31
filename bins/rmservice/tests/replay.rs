@@ -9,12 +9,12 @@ use std::collections::HashMap;
 use rmservice::profile::{self, Action, Click};
 use rmservice::server::{Device, FromApp, Link, MenuControl, Platform, Reply, Server, ToApp};
 use rmservice::settings::Settings;
-use rustmouse_hid::{Axes, VirtualKey};
-use rustmouse_spw_proto::command::{DeviceInfoReply, DriverInfoReply, OpenReply, OpenRequest};
-use rustmouse_spw_proto::event::{Event, SpwEvent, kind};
-use rustmouse_spw_proto::magellan::{self, Motion, command, message};
-use rustmouse_spw_proto::sync::{Opcode, SyncPacket, item, wstr_at};
-use rustmouse_spw_proto::{Command, HandleWidth};
+use tidy3dmouse_hid::{Axes, VirtualKey};
+use tidy3dmouse_spw_proto::command::{DeviceInfoReply, DriverInfoReply, OpenReply, OpenRequest};
+use tidy3dmouse_spw_proto::event::{Event, SpwEvent, kind};
+use tidy3dmouse_spw_proto::magellan::{self, Motion, command, message};
+use tidy3dmouse_spw_proto::sync::{Opcode, SyncPacket, item, wstr_at};
+use tidy3dmouse_spw_proto::{Command, HandleWidth};
 
 struct Rec {
     kind: String,
@@ -399,7 +399,7 @@ fn open(s: &mut Server, p: &mut Fake, now: u64) -> u64 {
 }
 
 fn call(s: &mut Server, p: &mut Fake, cmd: Command, h: u64, args: &[u32], now: u64) {
-    let payload = rustmouse_spw_proto::command::handle_args(HandleWidth::Eight, h, args);
+    let payload = tidy3dmouse_spw_proto::command::handle_args(HandleWidth::Eight, h, args);
     s.request(cmd as i32, &payload, now, p);
 }
 
@@ -503,7 +503,7 @@ fn listeners_get_copies() {
 /// SiGrabFilterResponse from `h`: an empty header, `response`, `event`.
 fn respond(s: &mut Server, p: &mut Fake, h: u64, response: u32, event: &SpwEvent, now: u64) {
     let data = event.encode();
-    let mut payload = rustmouse_spw_proto::command::handle_args(HandleWidth::Eight, h, &[]);
+    let mut payload = tidy3dmouse_spw_proto::command::handle_args(HandleWidth::Eight, h, &[]);
     payload.extend_from_slice(&[0; 20]);
     payload.extend_from_slice(&response.to_le_bytes());
     payload.extend_from_slice(&(data.len() as u32).to_le_bytes());
@@ -584,7 +584,7 @@ fn attach() {
     s.set_foreground(PID, 0, &mut p);
     let a = open(&mut s, &mut p, 1000);
     s.tick(1100, &mut p);
-    let payload = rustmouse_spw_proto::command::handle_args(HandleWidth::Eight, a, &[PID]);
+    let payload = tidy3dmouse_spw_proto::command::handle_args(HandleWidth::Eight, a, &[PID]);
     let Some(Reply::Data(d)) =
         s.request(Command::GrabAttachProcessId as i32, &payload, 1200, &mut p)
     else {
@@ -608,7 +608,7 @@ fn attach() {
     s.motion([30, 0, 0, 0, 0, 0], 1410, &mut p);
     assert_eq!(kinds(&mut p), []);
     // An unknown grabber is refused.
-    let payload = rustmouse_spw_proto::command::handle_args(HandleWidth::Eight, 9, &[PID]);
+    let payload = tidy3dmouse_spw_proto::command::handle_args(HandleWidth::Eight, 9, &[PID]);
     let Some(Reply::Data(d)) =
         s.request(Command::GrabAttachProcessId as i32, &payload, 1500, &mut p)
     else {
@@ -810,10 +810,10 @@ fn keys_become_commands() {
     s.magellan(register, 1000, &mut p);
     let set_bank = |s: &mut Server, p: &mut Fake, bank: &str| {
         let q = SyncPacket {
-            hash_code: rustmouse_spw_proto::sync::server_hash_code(b"SLDWORKS.exe", 0x100),
+            hash_code: tidy3dmouse_spw_proto::sync::server_hash_code(b"SLDWORKS.exe", 0x100),
             opcode: Opcode::Set,
             item: item::CURRENT_BANK,
-            args: rustmouse_spw_proto::codec::utf16z(bank),
+            args: tidy3dmouse_spw_proto::codec::utf16z(bank),
         };
         s.magellan(FromApp::Packet(q.encode()), 1000, p);
     };
@@ -889,7 +889,7 @@ fn solidcraft_leaves_the_device_to_us() {
         exe: "solidcraft.exe".into(),
     };
     s.bridge_opened(link, 1000, &mut p);
-    let hello = r#"{"device":"SpaceMouse Pro","server":"RustMouse","t":"hello"}"#;
+    let hello = r#"{"device":"SpaceMouse Pro","server":"Tidy3DMouse","t":"hello"}"#;
     assert_eq!(std::mem::take(&mut p.bridge), [hello, r#"{"t":"rest"}"#]);
     // Nothing while another window is in front.
     s.motion([350, 0, 0, 0, 0, 0], 1100, &mut p);
@@ -1380,7 +1380,7 @@ fn magellan_connections() {
     let motion = ToApp::Motion([20, 0, 0, 0, 0, 0]);
     assert_eq!(p.magellan, [(0x100, motion)]);
     // Turned off, it gets nothing; the other window takes over.
-    let hash = rustmouse_spw_proto::sync::server_hash_code(b"app.exe", 0x100);
+    let hash = tidy3dmouse_spw_proto::sync::server_hash_code(b"app.exe", 0x100);
     let off = FromApp::Command(command::SET_ENABLED, u64::from(hash) << 16);
     s.magellan(off, 1400, &mut p);
     p.magellan.clear();

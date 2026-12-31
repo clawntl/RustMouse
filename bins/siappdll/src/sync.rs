@@ -3,8 +3,8 @@
 //! Provenance (siappdll x64 4.3.26171.3006): set `0x180023160`, get
 //! `0x180022e20`, items in `0x180049660..0x180049d10`.
 
-use rustmouse_spw_proto::sync::{HEADER_SIZE, Opcode, STATUS_BUFFER_TOO_SMALL};
-use rustmouse_spw_proto::{Command, Writer};
+use tidy3dmouse_spw_proto::sync::{HEADER_SIZE, Opcode, STATUS_BUFFER_TOO_SMALL};
+use tidy3dmouse_spw_proto::{Command, Writer};
 
 use crate::client::{State, err, spw_error};
 use crate::ipc::code;
@@ -99,9 +99,9 @@ impl State {
 
 /// The exported functions.
 pub mod exports {
-    use rustmouse_spw_proto::Writer;
-    use rustmouse_spw_proto::names::MAX_PAYLOAD;
-    use rustmouse_spw_proto::sync::{HEADER_SIZE, Opcode, client_hash_code, item};
+    use tidy3dmouse_spw_proto::Writer;
+    use tidy3dmouse_spw_proto::names::MAX_PAYLOAD;
+    use tidy3dmouse_spw_proto::sync::{HEADER_SIZE, Opcode, client_hash_code, item};
     use windows_sys::Win32::System::ProcessStatus::K32GetModuleBaseNameA;
     use windows_sys::Win32::System::Threading::GetCurrentProcess;
 

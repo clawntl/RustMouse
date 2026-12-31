@@ -1,4 +1,4 @@
-//! RustMouse's program in the user's session on Linux (see the library).
+//! Tidy3DMouse's program in the user's session on Linux (see the library).
 //!
 //! - `--at-sign-in`: ends at once if the user does not want it to start then.
 //! - `--quit`: ends the one that runs.
@@ -8,7 +8,7 @@
 //! - `--sys <folder>`, `--dev <folder>`: where the devices are, for tests.
 //!
 //! It logs to its standard error, which desktops give to the journal, at
-//! `info` unless `RUSTMOUSE_LOG` names another level.
+//! `info` unless `TIDY3DMOUSE_LOG` names another level.
 
 #[cfg(target_os = "linux")]
 fn main() -> std::process::ExitCode {
@@ -17,7 +17,7 @@ fn main() -> std::process::ExitCode {
 
 #[cfg(not(target_os = "linux"))]
 fn main() {
-    eprintln!("rustmouse-session is only for Linux");
+    eprintln!("tidy3dmouse-session is only for Linux");
 }
 
 #[cfg(target_os = "linux")]
@@ -33,8 +33,8 @@ mod linux {
     use rmservice::settings::{self, Settings};
     use rustix::fs::{FlockOperation, flock};
     use rustix::process::{Pid, Signal, kill_process};
-    use rustmouse_session::service::{Options, Service};
     use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
+    use tidy3dmouse_session::service::{Options, Service};
     use tracing_subscriber::filter::LevelFilter;
 
     /// The file that says who runs. Whoever does has it locked.
@@ -46,7 +46,7 @@ mod linux {
             .write(true)
             .create(true)
             .truncate(false)
-            .open(PathBuf::from(folder).join("rustmouse-session.pid"))
+            .open(PathBuf::from(folder).join("tidy3dmouse-session.pid"))
     }
 
     fn take(file: &File) -> bool {
@@ -75,14 +75,14 @@ mod linux {
         match result {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
-                eprintln!("rustmouse-session: {e}");
+                eprintln!("tidy3dmouse-session: {e}");
                 ExitCode::FAILURE
             }
         }
     }
 
     pub fn main() -> ExitCode {
-        let level = std::env::var("RUSTMOUSE_LOG").ok();
+        let level = std::env::var("TIDY3DMOUSE_LOG").ok();
         let level = level.and_then(|v| v.parse().ok());
         tracing_subscriber::fmt()
             .with_max_level(level.unwrap_or(LevelFilter::INFO))
@@ -114,7 +114,7 @@ mod linux {
                     }
                 }
                 other => {
-                    eprintln!("rustmouse-session: unknown option {other}");
+                    eprintln!("tidy3dmouse-session: unknown option {other}");
                     return ExitCode::FAILURE;
                 }
             }
@@ -124,7 +124,7 @@ mod linux {
             Err(e) => return done(Err(e)),
         };
         if !take(&lock) {
-            eprintln!("rustmouse-session: it runs already");
+            eprintln!("tidy3dmouse-session: it runs already");
             return ExitCode::from(2);
         }
         let written = lock

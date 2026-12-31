@@ -1,5 +1,5 @@
 [package]
-name = "rustmouse-core"
+name = "tidy3dmouse-core"
 description = "Filtering, sensitivity, locks, button banks, action sets, per-app profiles"
 version.workspace = true
 edition.workspace = true

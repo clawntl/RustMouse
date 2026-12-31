@@ -24,7 +24,7 @@ use std::ffi::c_void;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering, fence};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 
-use rustmouse_appext::ACTION_SET;
+use tidy3dmouse_appext::ACTION_SET;
 
 use crate::appext::{App, NODE_EX, Seen, image_list, nodes, text};
 use crate::types::Ptr;

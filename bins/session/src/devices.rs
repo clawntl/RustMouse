@@ -8,9 +8,9 @@ use std::time::{Duration, Instant};
 use rmservice::input::Input;
 use rmservice::server::Device;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
-use rustmouse_hid::devices::{ButtonMap, Model};
-use rustmouse_hid::linux::{Device as Hid, Places, enumerate};
-use rustmouse_hid::{Decoder, Event, button_to_vkey};
+use tidy3dmouse_hid::devices::{ButtonMap, Model};
+use tidy3dmouse_hid::linux::{Device as Hid, Places, enumerate};
+use tidy3dmouse_hid::{Decoder, Event, button_to_vkey};
 
 use crate::service::News;
 

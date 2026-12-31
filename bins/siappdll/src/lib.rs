@@ -21,7 +21,7 @@ mod registry;
 mod sync;
 mod types;
 
-use rustmouse_capi::wide;
+use tidy3dmouse_capi::wide;
 
 pub use appext::*;
 pub use exports::*;

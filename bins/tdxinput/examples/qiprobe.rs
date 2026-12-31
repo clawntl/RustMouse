@@ -4,7 +4,7 @@
 //! path the objects come from that DLL's `DllGetClassObject`, without the
 //! registry; without one, from `CoCreateInstance` (the registered DLL). A
 //! siappdll given is loaded first, so TDxInput uses it; a debug build of
-//! ours, with `RUSTMOUSE_PREFIX` set here, never starts a server. Prints one line per object:
+//! ours, with `TIDY3DMOUSE_PREFIX` set here, never starts a server. Prints one line per object:
 //! `qi <class> <interface>...`, and the class factory's interfaces.
 
 #[cfg(not(windows))]
@@ -129,7 +129,12 @@ mod probe {
         // A debug siappdll then never starts an installed 3DxService: with
         // no server under this prefix, opening simply fails.
         // SAFETY: before any other thread exists.
-        unsafe { std::env::set_var("RUSTMOUSE_PREFIX", format!("qiprobe{}", std::process::id())) };
+        unsafe {
+            std::env::set_var(
+                "TIDY3DMOUSE_PREFIX",
+                format!("qiprobe{}", std::process::id()),
+            )
+        };
         let dll = std::env::args().nth(1);
         if let Some(siapp) = std::env::args().nth(2) {
             // SAFETY: a valid path.

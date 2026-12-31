@@ -6,11 +6,11 @@
 
 use std::collections::HashMap;
 
-use rustmouse_spw_proto::magellan::{
+use tidy3dmouse_spw_proto::magellan::{
     COPYDATA_APP_ACTION, COPYDATA_TAG, COPYDATA_V3DCMD, DEVICE_PORT_LPARAM, Motion, ServerSync,
     WM_COPYDATA, app_sync, button_press_lparam, command, message, server_sync, split_sync_wparam,
 };
-use rustmouse_spw_proto::sync::{Opcode, SyncPacket, item, server_hash_code, wstr_at};
+use tidy3dmouse_spw_proto::sync::{Opcode, SyncPacket, item, server_hash_code, wstr_at};
 
 struct Rec {
     kind: String,

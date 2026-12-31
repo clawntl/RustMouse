@@ -1,5 +1,5 @@
 [package]
-name = "rustmouse-radial"
+name = "tidy3dmouse-radial"
 description = "The radial menu: a round pop-up menu at the mouse pointer"
 version.workspace = true
 edition.workspace = true

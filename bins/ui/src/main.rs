@@ -56,16 +56,16 @@ fn main() -> eframe::Result {
             }
             "--releases" if cfg!(debug_assertions) => releases = args.next(),
             "--page" => page = args.by_ref().collect(),
-            _ => eprintln!("rustmouse-settings: unknown option {arg}"),
+            _ => eprintln!("tidy3dmouse-settings: unknown option {arg}"),
         }
     }
     let live = shot.is_none();
     let restart = app::Restart::default();
     let left = restart.clone();
-    let result = tidy_app::Start::new("RustMouse Settings", "rustmouse-settings")
+    let result = tidy_app::Start::new("Tidy3DMouse Settings", "tidy3dmouse-settings")
         .size([1200.0, 860.0], [1080.0, 700.0])
-        .icon(include_bytes!("../../../packaging/rustmouse.png"))
-        .running("RustMouse.Running")
+        .icon(include_bytes!("../../../packaging/tidy3dmouse.png"))
+        .running("Tidy3DMouse.Running")
         .one_window()
         .shot(shot)
         .run(move |cc| {
@@ -85,7 +85,7 @@ fn main() -> eframe::Result {
     if let Some(updates) = restart.take()
         && let Err(e) = updates.restart()
     {
-        eprintln!("rustmouse-settings: {e}");
+        eprintln!("tidy3dmouse-settings: {e}");
     }
     result
 }

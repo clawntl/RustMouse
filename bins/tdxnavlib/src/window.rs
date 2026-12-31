@@ -12,7 +12,7 @@ use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use rustmouse_capi::wide;
+use tidy3dmouse_capi::wide;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::Media::{timeBeginPeriod, timeEndPeriod};
 use windows_sys::Win32::System::LibraryLoader::{
@@ -32,7 +32,7 @@ const TICK: u32 = WM_APP + 1;
 /// are 5 to 6 ms apart (navprobe, `frame.timingSource 0`).
 const FRAME: Duration = Duration::from_millis(5);
 
-const CLASS: &str = "RustMouse NavLib";
+const CLASS: &str = "Tidy3DMouse NavLib";
 
 thread_local! {
     /// Whether this is a thread the library made for a window.

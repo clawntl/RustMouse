@@ -1,5 +1,5 @@
 [package]
-name = "rustmouse-dfu"
+name = "tidy3dmouse-dfu"
 description = "Device firmware update"
 version.workspace = true
 edition.workspace = true

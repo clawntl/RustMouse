@@ -15,10 +15,10 @@ use rmservice::profile::{self, Click, KeyStroke, PROFILES};
 use rmservice::server::{Changed, Link, MenuControl, Platform, Server, ToApp};
 use rmservice::settings::{Active, Light, Settings, SettingsFile};
 use rmservice::{commands, icons};
-use rustmouse_hid::VirtualKey;
-use rustmouse_hid::linux::Places;
-use rustmouse_options::driver::{Driver, Keys, app_name};
-use rustmouse_spnavd::client::Client;
+use tidy3dmouse_hid::VirtualKey;
+use tidy3dmouse_hid::linux::Places;
+use tidy3dmouse_options::driver::{Driver, Keys, app_name};
+use tidy3dmouse_spnavd::client::Client;
 
 use crate::devices;
 use crate::front::{self, Front};
@@ -81,7 +81,7 @@ impl Default for Options {
 
 /// The name of a process's program.
 pub fn program(pid: u32) -> Option<String> {
-    rustmouse_spnavd::linux::program(Path::new(&format!("/proc/{pid}")))
+    tidy3dmouse_spnavd::linux::program(Path::new(&format!("/proc/{pid}")))
 }
 
 /// Starts a program and forgets it.
@@ -95,7 +95,7 @@ fn start(mut command: Command) {
 
 /// Opens the settings window.
 pub fn open_settings() {
-    const NAME: &str = "rustmouse-settings";
+    const NAME: &str = "tidy3dmouse-settings";
     let own = std::env::current_exe().ok();
     let beside = own.map(|e| e.with_file_name(NAME)).filter(|p| p.is_file());
     start(Command::new(beside.unwrap_or(NAME.into())));
@@ -143,7 +143,7 @@ enum Tell {
 /// Talks to the driver, so that nobody has to wait for it. It is only
 /// connected for a moment each time, as the driver ends when nobody uses it.
 fn driver(tell: &Receiver<Tell>) {
-    const NAME: &str = "RustMouse";
+    const NAME: &str = "Tidy3DMouse";
     let mut used: Option<Client> = None;
     let mut told = String::new();
     while let Ok(first) = tell.recv() {
@@ -227,7 +227,7 @@ struct Desktop {
     typist: Option<Typist>,
     driver: Option<Sender<Tell>>,
     /// The last radial menu, and whether it is open.
-    menu: rustmouse_radial::Control,
+    menu: tidy3dmouse_radial::Control,
     menu_open: Option<u32>,
     /// Applications in front whose process is not known.
     unknown: Vec<String>,
@@ -358,7 +358,7 @@ impl Platform for Desktop {
                     let _ = news.send(Input::Menu(number, choice).into());
                 };
                 self.menu.close();
-                self.menu = rustmouse_radial::open(menu, done);
+                self.menu = tidy3dmouse_radial::open(menu, done);
                 self.menu_open = Some(number);
             }
             MenuControl::Key(true) => self.menu.pressed(),
@@ -412,7 +412,7 @@ impl Service {
             bridges: HashMap::new(),
             typist: None,
             driver: driver_side,
-            menu: rustmouse_radial::Control::default(),
+            menu: tidy3dmouse_radial::Control::default(),
             menu_open: None,
             unknown: Vec::new(),
             front: Front::default(),

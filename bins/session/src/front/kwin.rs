@@ -14,7 +14,7 @@ use super::{Failure, Front, Teller};
 use crate::service::News;
 
 const SCRIPT: &str = include_str!("kwin.js");
-const NAME: &str = "rustmouse-front";
+const NAME: &str = "tidy3dmouse-front";
 /// How often to look whether KWin still has the script: it may have been
 /// started again.
 const LOOK: Duration = Duration::from_secs(10);
@@ -22,7 +22,7 @@ const LOOK: Duration = Duration::from_secs(10);
 /// Where the script calls.
 struct Ears(Sender<Front>);
 
-#[zbus::interface(name = "io.github.clawntl.RustMouse.Front")]
+#[zbus::interface(name = "io.github.clawntl.Tidy3DMouse.Front")]
 impl Ears {
     /// Everything as text: how a script's numbers arrive differs.
     fn changed(&self, pid: &str, class: &str, title: &str) {
@@ -92,7 +92,7 @@ pub fn watch(news: &Sender<News>) -> Result<(), Failure> {
         .build()?;
     let own = bus.unique_name().ok_or("no name on the bus")?.to_string();
     let folder = std::env::var_os("XDG_RUNTIME_DIR").ok_or("no XDG_RUNTIME_DIR")?;
-    let file = PathBuf::from(folder).join("rustmouse-front.js");
+    let file = PathBuf::from(folder).join("tidy3dmouse-front.js");
     std::fs::write(&file, SCRIPT.replace("OUR_NAME", &own))?;
     let script = Script { bus, file };
     script.load()?;

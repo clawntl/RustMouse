@@ -1,6 +1,6 @@
-// Frida capture of the stock browser bridge, for the RustMouse oracle
+// Frida capture of the stock browser bridge, for the Tidy3DMouse oracle
 // (docs/PLAN.md §3.2). Dev-machine tool only: never shipped, never loaded
-// by RustMouse.
+// by Tidy3DMouse.
 //
 // Attach to the x86 3DxNLServer.exe (3DxNLServer 1.5.25282.21893, SHA-256
 // a771eb6633c5b271661b7cd1efe80ce8e01b5482bd933ea8aac8d2aabc8b7493). It

@@ -6,7 +6,7 @@ use std::sync::atomic::Ordering;
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
-use rustmouse_siapp::Event;
+use tidy3dmouse_siapp::Event;
 
 use crate::instance::{self, Instance};
 

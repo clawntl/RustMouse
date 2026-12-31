@@ -31,7 +31,7 @@ def text(block, method):
 
 
 def hotkey(block):
-    """The default shortcut as RustMouse writes it, or ""."""
+    """The default shortcut as Tidy3DMouse writes it, or ""."""
     block = re.sub(r"#if defined\( __WXMAC__ \)(.*?)#else(.*?)#endif", r"\2", block, flags=re.S)
     block = re.sub(r"#if defined\( __WXMAC__ \)(.*?)#endif", "", block, flags=re.S)
     m = re.search(r"\.DefaultHotkey\(\s*(.+?)\s*\)\n", block)

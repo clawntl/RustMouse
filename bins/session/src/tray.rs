@@ -11,7 +11,7 @@ use rmservice::input::Input;
 use crate::service::{self, News};
 
 /// The name of our icon in the desktop's theme, which the packages put there.
-const ICON: &str = "rustmouse-settings";
+const ICON: &str = "tidy3dmouse-settings";
 
 struct Icon {
     device: Option<String>,
@@ -24,11 +24,11 @@ fn state(device: Option<&str>) -> String {
 
 impl ksni::Tray for Icon {
     fn id(&self) -> String {
-        "rustmouse".into()
+        "tidy3dmouse".into()
     }
 
     fn title(&self) -> String {
-        "RustMouse".into()
+        "Tidy3DMouse".into()
     }
 
     fn icon_name(&self) -> String {
@@ -37,7 +37,7 @@ impl ksni::Tray for Icon {
 
     fn tool_tip(&self) -> ToolTip {
         ToolTip {
-            title: "RustMouse".into(),
+            title: "Tidy3DMouse".into(),
             description: state(self.device.as_deref()),
             ..ToolTip::default()
         }

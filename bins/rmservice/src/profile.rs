@@ -10,8 +10,8 @@
 //! SpaceMouse Enterprise's first menu key (`V3DK_MENU_1`); stock opens its
 //! settings there.
 
-use rustmouse_hid::VirtualKey;
 use serde::{Deserialize, Serialize};
+use tidy3dmouse_hid::VirtualKey;
 
 use crate::tables;
 

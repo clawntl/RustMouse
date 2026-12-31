@@ -4,12 +4,12 @@
 //! `0x18002c6c0`, TDxNavLib x64 SHA-256 `5f8361f7…5c40`), in the same place,
 //! so what a user has set up for an app stays:
 //! `%APPDATA%\3Dconnexion\3DxWare\navlib\<app>.user.config`. Elsewhere they
-//! are with RustMouse's own, in `~/.config/RustMouse/navlib`.
+//! are with Tidy3DMouse's own, in `~/.config/Tidy3DMouse/navlib`.
 
 use std::path::PathBuf;
 
-use rustmouse_appext::Element;
-use rustmouse_navlib::Settings;
+use tidy3dmouse_appext::Element;
+use tidy3dmouse_navlib::Settings;
 
 const PATH: [&str; 3] = [
     "configuration",
@@ -34,13 +34,11 @@ fn file(app: &str) -> Option<PathBuf> {
 }
 
 fn folder() -> Option<PathBuf> {
-    let set = |name| std::env::var_os(name).map(PathBuf::from);
     if cfg!(windows) {
-        return Some(set("APPDATA")?.join(r"3Dconnexion\3DxWare\navlib"));
+        let base = std::env::var_os("APPDATA").map(PathBuf::from);
+        return Some(base?.join(r"3Dconnexion\3DxWare\navlib"));
     }
-    let base = set("XDG_CONFIG_HOME").filter(|b| b.is_absolute());
-    let base = base.or_else(|| Some(set("HOME")?.join(".config")));
-    Some(base?.join("RustMouse/navlib"))
+    Some(tidy3dmouse_logs::folders().settings()?.join("navlib"))
 }
 
 /// The settings `app` was last used with.
@@ -100,7 +98,7 @@ fn document(settings: Settings) -> Element {
 
 #[cfg(test)]
 mod tests {
-    use rustmouse_navlib::MotionModel;
+    use tidy3dmouse_navlib::MotionModel;
 
     use super::*;
 

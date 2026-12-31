@@ -306,7 +306,7 @@ mod probe {
             let w = CreateWindowExW(
                 0,
                 wide("STATIC").as_ptr(),
-                wide("RustMouse appprobe").as_ptr(),
+                wide("Tidy3DMouse appprobe").as_ptr(),
                 WS_OVERLAPPEDWINDOW | WS_VISIBLE,
                 100,
                 100,
@@ -323,7 +323,7 @@ mod probe {
         let mut open = vec![0u8; 0x230];
         let o = open.as_mut_ptr();
         call!(dll, SiOpenWinInitEx(o => *mut u8, hwnd as usize => usize) -> i32);
-        let name = wide("RustMouse probe");
+        let name = wide("Tidy3DMouse probe");
         let h = call!(dll, SiOpenEx(name.as_ptr() => *const u16, u32::MAX => u32, null() => *const u8, 1 => i32, o => *mut u8) -> H);
         assert_ne!(h, 0, "open: error {}", dll.error());
         HANDLE.store(h, Ordering::Relaxed);

@@ -49,4 +49,4 @@
 ## Checks
 
 - `bins/spwini/tests/settings.rs` runs on a redirected scratch registry.
-- `cargo run -p rustmouse-spwini --example spwprobe -- <dll>` prints what the getters of any spwini return and writes nothing. The stock x64 DLL and ours print the same on the dev machine.
+- `cargo run -p tidy3dmouse-spwini --example spwprobe -- <dll>` prints what the getters of any spwini return and writes nothing. The stock x64 DLL and ours print the same on the dev machine.

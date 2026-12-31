@@ -4,9 +4,9 @@
 use std::collections::HashMap;
 use std::ffi::{CStr, CString, c_char, c_void};
 
-use rustmouse_capi::Ptr;
-use rustmouse_navlib::Value;
-use rustmouse_nl_proto::property::{Property, ValueType, errc, result_code};
+use tidy3dmouse_capi::Ptr;
+use tidy3dmouse_navlib::Value;
+use tidy3dmouse_nl_proto::property::{Property, ValueType, errc, result_code};
 
 use crate::instance::Client;
 use crate::navigation::find;

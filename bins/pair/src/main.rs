@@ -3,5 +3,5 @@
 //! Not implemented yet. See docs/PLAN.md.
 
 fn main() {
-    eprintln!("rustmouse-pair: not implemented yet");
+    eprintln!("tidy3dmouse-pair: not implemented yet");
 }

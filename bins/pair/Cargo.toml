@@ -1,5 +1,5 @@
 [package]
-name = "rustmouse-pair"
+name = "tidy3dmouse-pair"
 description = "Wireless receiver pairing"
 version.workspace = true
 edition.workspace = true

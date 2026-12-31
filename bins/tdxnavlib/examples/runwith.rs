@@ -1,4 +1,4 @@
-//! Runs an app on RustMouse without installing it, for live tests:
+//! Runs an app on Tidy3DMouse without installing it, for live tests:
 //!
 //! `runwith <app.exe> [arguments]`
 //!
@@ -7,7 +7,7 @@
 //! ended. Apps load both by bare name, and Windows then uses the loaded ones
 //! instead of those in System32. Nothing on disk or in the registry changes.
 //!
-//! Development only: RustMouse itself installs its DLLs. Needs a build of
+//! Development only: Tidy3DMouse itself installs its DLLs. Needs a build of
 //! the workspace in the same profile.
 
 #[cfg(not(windows))]

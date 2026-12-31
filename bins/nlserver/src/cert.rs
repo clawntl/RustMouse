@@ -39,17 +39,10 @@ pub(crate) const CA: &str = "ca.crt";
 const SERVER: &str = "server.crt";
 const KEY: &str = "server.key";
 
-/// `%LOCALAPPDATA%\RustMouse\web`, or `~/.local/share/RustMouse/web`, where
+/// `%LOCALAPPDATA%\Tidy3DMouse\web`, or `~/.local/share/Tidy3DMouse/web`, where
 /// only this user can read the key.
 pub fn folder() -> Option<PathBuf> {
-    let set = |name| std::env::var_os(name).map(PathBuf::from);
-    let base = if cfg!(windows) {
-        set("LOCALAPPDATA")
-    } else {
-        let base = set("XDG_DATA_HOME").filter(|b| b.is_absolute());
-        base.or_else(|| Some(set("HOME")?.join(".local/share")))
-    };
-    Some(base?.join("RustMouse").join("web"))
+    Some(tidy3dmouse_logs::local_folder()?.join("web"))
 }
 
 /// Writes a file that only this user can read. On Windows the folder sees to
@@ -78,7 +71,7 @@ fn params(name: &str) -> CertificateParams {
     let mut p = CertificateParams::default();
     p.distinguished_name.push(DnType::CommonName, name);
     p.distinguished_name
-        .push(DnType::OrganizationName, "RustMouse (this computer only)");
+        .push(DnType::OrganizationName, "Tidy3DMouse (this computer only)");
     // Clocks are set back sometimes.
     let now = OffsetDateTime::now_utc();
     p.not_before = now - Duration::days(1);
@@ -90,7 +83,7 @@ fn params(name: &str) -> CertificateParams {
 impl Identity {
     /// Makes new certificates for a server at `address`.
     pub fn generate(address: Ipv4Addr) -> Result<Self, rcgen::Error> {
-        let mut ca = params("RustMouse browser bridge CA");
+        let mut ca = params("Tidy3DMouse browser bridge CA");
         ca.is_ca = IsCa::Ca(BasicConstraints::Constrained(0));
         ca.key_usages = vec![KeyUsagePurpose::KeyCertSign];
         ca.name_constraints = Some(NameConstraints {
@@ -105,7 +98,7 @@ impl Identity {
         let ca_cert = ca.self_signed(&ca_key)?;
         let issuer = Issuer::new(ca, ca_key);
 
-        let mut server = params("RustMouse browser bridge");
+        let mut server = params("Tidy3DMouse browser bridge");
         server.subject_alt_names = vec![rcgen::SanType::IpAddress(address.into())];
         server.key_usages = vec![KeyUsagePurpose::DigitalSignature];
         server.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];

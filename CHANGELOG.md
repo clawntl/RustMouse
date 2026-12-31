@@ -4,7 +4,8 @@
 
 ### New
 
-- **Update reminders**: RustMouse tells you about new versions in its window and in the tray menu.
+- **New name**: RustMouse is now Tidy3DMouse, to go with our other apps. It installs over RustMouse, and your settings, keys and menus come along.
+- **Update reminders**: Tidy3DMouse tells you about new versions in its window and in the tray menu.
 - **Regular checks**: It looks for updates every 6 hours while it runs. You can switch that off.
 
 ### Improved

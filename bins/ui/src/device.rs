@@ -13,10 +13,10 @@ use eframe::egui::{
     self, Align2, Color32, ColorImage, Pos2, Rect, Sense, TextureHandle, Ui, pos2, vec2,
 };
 use resvg::tiny_skia;
-use rustmouse_hid::VirtualKey;
 use serde::Deserialize;
 use tidy_ui::Theme;
 use tidy_ui::theme::regular;
+use tidy3dmouse_hid::VirtualKey;
 
 type Point = [f32; 2];
 
@@ -149,7 +149,7 @@ pub fn all() -> &'static [Device] {
     &DEVICES
 }
 
-/// The picture for a model of [`rustmouse_hid::devices`]. There is none of
+/// The picture for a model of [`tidy3dmouse_hid::devices`]. There is none of
 /// those that are known by a code name only, and of receivers for several.
 pub fn of_model(name: &str) -> Option<&'static Device> {
     let name = name.trim_end_matches(" Receiver");
@@ -211,7 +211,7 @@ impl Device {
         }
     }
 
-    /// Whether RustMouse knows which signal belongs to which key.
+    /// Whether Tidy3DMouse knows which signal belongs to which key.
     pub fn keys_known(&self) -> bool {
         self.name == "SpaceMouse Pro"
     }
@@ -970,7 +970,7 @@ mod tests {
             "SpaceMouse Module",
             "Universal Receiver",
         ];
-        for m in rustmouse_hid::devices::MODELS {
+        for m in tidy3dmouse_hid::devices::MODELS {
             let found = of_model(m.name).is_some();
             assert_eq!(found, !without.contains(&m.name), "{}", m.name);
         }

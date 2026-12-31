@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use rustmouse_nl_proto::property::{ValueType, errc, errc_of, property};
+use tidy3dmouse_nl_proto::property::{ValueType, errc, errc_of, property};
 
 #[derive(Debug)]
 struct Rec {

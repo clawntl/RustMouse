@@ -1,5 +1,5 @@
 [package]
-name = "rustmouse-tdxnavlib"
+name = "tidy3dmouse-tdxnavlib"
 description = "Drop-in TDxNavLib.dll: Navigation Library ABI and navigation engine (x64 and x86)"
 version.workspace = true
 edition.workspace = true
@@ -16,17 +16,18 @@ crate-type = ["cdylib", "rlib"]
 workspace = true
 
 [build-dependencies]
-rustmouse-dllexports = { path = "../../crates/dllexports" }
+tidy3dmouse-dllexports = { path = "../../crates/dllexports" }
 
 [dependencies]
-rustmouse-appext = { path = "../../crates/appext" }
-rustmouse-navlib = { path = "../../crates/navlib" }
-rustmouse-nl-proto = { path = "../../crates/nl-proto" }
-rustmouse-siapp = { path = "../../crates/siapp" }
-rustmouse-spw-proto = { path = "../../crates/spw-proto" }
+tidy3dmouse-appext = { path = "../../crates/appext" }
+tidy3dmouse-logs = { path = "../../crates/logs" }
+tidy3dmouse-navlib = { path = "../../crates/navlib" }
+tidy3dmouse-nl-proto = { path = "../../crates/nl-proto" }
+tidy3dmouse-siapp = { path = "../../crates/siapp" }
+tidy3dmouse-spw-proto = { path = "../../crates/spw-proto" }
 
 [target."cfg(windows)".dependencies]
-rustmouse-capi = { path = "../../crates/capi" }
+tidy3dmouse-capi = { path = "../../crates/capi" }
 windows-sys = { version = "0.101.0", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
@@ -37,10 +38,10 @@ windows-sys = { version = "0.101.0", features = [
 
 [target."cfg(windows)".dev-dependencies]
 rmservice = { path = "../rmservice" }
-rustmouse-dllexports = { path = "../../crates/dllexports" }
-rustmouse-hid = { path = "../../crates/hid" }
+tidy3dmouse-dllexports = { path = "../../crates/dllexports" }
+tidy3dmouse-hid = { path = "../../crates/hid" }
 # Its DLL, for tests/session.rs.
-rustmouse-siappdll = { path = "../siappdll" }
+tidy3dmouse-siappdll = { path = "../siappdll" }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
 windows-sys = { version = "0.101.0", features = [
     "Win32_Foundation",

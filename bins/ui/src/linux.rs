@@ -1,5 +1,5 @@
-//! What the window needs from Linux: the driver (`rustmouse-spnavd`), the
-//! program in the session (`rustmouse-session`), the device, and the names and
+//! What the window needs from Linux: the driver (`tidy3dmouse-spnavd`), the
+//! program in the session (`tidy3dmouse-session`), the device, and the names and
 //! icons of applications.
 //!
 //! Desktops with Wayland do not tell which windows are open, so the programs to
@@ -18,12 +18,12 @@ use std::time::Duration;
 use eframe::egui::{self, ColorImage};
 use rmservice::profile::{PROFILES, Profile};
 use rmservice::settings::{Light, Program, Settings};
-use rustmouse_hid::devices::Model;
-use rustmouse_hid::linux::{Device, Places, enumerate};
-use rustmouse_hid::{Decoder, button_to_vkey};
-use rustmouse_options::driver::{self, Driver};
-use rustmouse_spnavd::client::Client;
-use rustmouse_spnavd::proto::event;
+use tidy3dmouse_hid::devices::Model;
+use tidy3dmouse_hid::linux::{Device, Places, enumerate};
+use tidy3dmouse_hid::{Decoder, button_to_vkey};
+use tidy3dmouse_options::driver::{self, Driver};
+use tidy3dmouse_spnavd::client::Client;
+use tidy3dmouse_spnavd::proto::event;
 
 use crate::news::{News, Teller, title};
 
@@ -36,7 +36,7 @@ pub const UPDATES: bool = false;
 pub const DESKTOP: &str = "Desktop and browsers";
 /// The switch for starting when the user signs in, and why.
 pub const START: &str = "Start at sign-in";
-pub const START_HINT: &str = "Buttons, menus and web pages only work while RustMouse runs";
+pub const START_HINT: &str = "Buttons, menus and web pages only work while Tidy3DMouse runs";
 /// What setting up web pages needs, and what to say if it fails.
 pub const WEB_HINT: &str = "Adds a certificate for this computer to those that your browsers trust";
 pub const WEB_FAILED: &str = "Web pages are not set up. This needs the program certutil, from the \
@@ -45,7 +45,7 @@ pub const WEB_FAILED: &str = "Web pages are not set up. This needs the program c
 pub const SCRIPT: Option<(&str, &str, &str)> = Some((
     "Script for Onshape",
     "Onshape ignores 3D mice on Linux without it. Needs an extension such as Violentmonkey",
-    "https://127.51.68.120:8181/rustmouse.user.js",
+    "https://127.51.68.120:8181/tidy3dmouse.user.js",
 ));
 /// The options for a server that stays.
 pub const STAY: &[&str] = &[];
@@ -62,9 +62,9 @@ pub const CHOOSE: &str = "Choose a running program. If yours is missing, start i
 pub const NONE: &str = "No other programs run";
 
 /// How the window calls itself to the driver.
-const NAME: &str = "RustMouse Settings";
+const NAME: &str = "Tidy3DMouse Settings";
 
-/// The applications that RustMouse knows.
+/// The applications that Tidy3DMouse knows.
 pub fn known() -> Vec<&'static str> {
     PROFILES.iter().map(|p| p.title).collect()
 }
@@ -79,7 +79,7 @@ pub fn app_name(program: &str) -> String {
 
 /// The program that does what keys do: next to this one, or where programs are.
 fn server() -> Option<PathBuf> {
-    const NAME: &str = "rustmouse-session";
+    const NAME: &str = "tidy3dmouse-session";
     let beside = std::env::current_exe().ok()?.with_file_name(NAME);
     beside.is_file().then_some(beside)
 }
@@ -97,8 +97,7 @@ pub fn run_server(args: &[&str]) -> std::io::Result<Child> {
 
 /// Whether web pages can use the device: `ca.crt` is written last.
 pub fn web_is_set_up() -> bool {
-    let own = folders().into_iter().next();
-    own.is_some_and(|f| f.join("RustMouse/web/ca.crt").is_file())
+    tidy3dmouse_logs::local_folder().is_some_and(|f| f.join("web/ca.crt").is_file())
 }
 
 /// Those of them that are installed: they have a menu entry, or a program in
@@ -123,12 +122,12 @@ pub fn programs() -> Vec<Program> {
     // Those of others do not tell what they run.
     let names = processes.filter_map(|p| {
         fs::read_link(p.path().join("exe")).ok()?;
-        rustmouse_spnavd::linux::program(&p.path())
+        tidy3dmouse_spnavd::linux::program(&p.path())
     });
     let mut names: BTreeSet<String> = names.filter(|n| menu.entry(&[n]).is_some()).collect();
     match Client::open(NAME).and_then(|mut c| c.programs()) {
         Ok(theirs) => names.extend(theirs),
-        Err(e) => eprintln!("rustmouse-settings: {e}"),
+        Err(e) => eprintln!("tidy3dmouse-settings: {e}"),
     }
     let mut programs: Vec<_> = names.into_iter().map(|n| menu.program(n.into())).collect();
     programs.sort_by_key(|p| p.name.to_lowercase());
@@ -145,14 +144,14 @@ pub fn program(path: PathBuf) -> Program {
 pub fn browse(program: bool) -> Option<PathBuf> {
     let start = if program { "/usr/bin/" } else { "." };
     let kde = Command::new("kdialog")
-        .args(["--title", "RustMouse", "--getopenfilename", start])
+        .args(["--title", "Tidy3DMouse", "--getopenfilename", start])
         .output();
     let answer = kde.or_else(|_| {
         let start = format!("--filename={start}");
-        let args = ["--file-selection", "--title=RustMouse", &start];
+        let args = ["--file-selection", "--title=Tidy3DMouse", &start];
         Command::new("zenity").args(args).output()
     });
-    let answer = answer.inspect_err(|e| eprintln!("rustmouse-settings: no file dialog: {e}"));
+    let answer = answer.inspect_err(|e| eprintln!("tidy3dmouse-settings: no file dialog: {e}"));
     let answer = String::from_utf8(answer.ok()?.stdout).ok()?;
     let path = answer.trim_end_matches('\n');
     (!path.is_empty()).then(|| path.into())
@@ -271,7 +270,7 @@ pub fn app_icon(name: &str, path: Option<&Path>, size: u32) -> Option<ColorImage
     let menu = Menu::read(&folders);
     let entry = menu.entry(&programs)?;
     let file = fs::read(icon_file(&folders, &entry.icon)?).ok()?;
-    let mut pixels = rustmouse_radial::draw_icon(&file, size, false)?;
+    let mut pixels = tidy3dmouse_radial::draw_icon(&file, size, false)?;
     for p in pixels.as_chunks_mut::<4>().0 {
         p.swap(0, 2);
     }
@@ -449,7 +448,7 @@ mod tests {
 
     #[test]
     fn menu_entries_and_icons() {
-        let folder = std::env::temp_dir().join(format!("rustmouse-menu-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("tidy3dmouse-menu-{}", std::process::id()));
         let folders = [folder.join("own"), folder.join("all")];
         let put = |file: &str, text: &str| {
             let file = folder.join(file);

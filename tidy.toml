@@ -1,11 +1,11 @@
-# What tidy-kit's `tidy-pack` needs to make RustMouse's installer. Every key is
+# What tidy-kit's `tidy-pack` needs to make Tidy3DMouse's installer. Every key is
 # explained in crates/tidy-pack/src/config.rs of that repository. The files in
 # `package` are put there by tools/package.sh.
-name = "RustMouse"
-program = "rustmouse-settings"
+name = "Tidy3DMouse"
+program = "tidy3dmouse-settings"
 description = "Uses 3Dconnexion's 3D mice without 3DxWare"
 publisher = "clawntl"
-homepage = "https://github.com/clawntl/RustMouse"
+homepage = "https://github.com/clawntl/Tidy3DMouse"
 license = "AGPL-3.0-only"
 license_file = "LICENSE"
 manifest = "bins/ui/Cargo.toml"
@@ -17,18 +17,23 @@ files = [
     "package/x86",
 ]
 
+# Its name up to 0.2.2: those versions update to this one.
+[formerly]
+name = "RustMouse"
+program = "rustmouse-settings"
+
 [windows]
 # Never change it: updates find the installed version by it.
 id = "RustMouse"
-icon = "packaging/rustmouse.ico"
-running = ["RustMouse.Running"]
-folders = ["RustMouse"]
+icon = "packaging/tidy3dmouse.ico"
+running = ["Tidy3DMouse.Running", "RustMouse.Running"]
+folders = ["Tidy3DMouse", "RustMouse"]
 all_users = true
 # Applications load these by name.
 system32 = ["x64/siappdll.dll", "x64/spwini.dll", "x64/TDxNavLib.dll"]
 syswow64 = ["x86/siappdll.dll", "x86/spwini.dll", "x86/TDxNavLib.dll"]
 # The last one is our add-in for SolidWorks, which finds it by the registry.
-register = ["x64/TDxInput.dll", "x86/TDxInput.dll", "x64/RustMouseSW.dll"]
+register = ["x64/TDxInput.dll", "x86/TDxInput.dll", "x64/Tidy3DMouseSW.dll"]
 quit = ["3DxService.exe"]
 # Takes its certificate out of the user's trusted ones, and its start with
 # Windows out of the registry.

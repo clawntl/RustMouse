@@ -4,7 +4,7 @@ import ctypes,subprocess,re,os,tempfile
 # mode (FAILCRITICALERRORS | NOGPFAULTERRORBOX) passes on to the probes.
 QUIET=0x08000000 # CREATE_NO_WINDOW
 ctypes.windll.kernel32.SetErrorMode(3)
-R='C:/dev/RustMouse/'
+R='C:/dev/Tidy3DMouse/'
 STOCK=R+'oracle/System32/TDxNavLib.dll'
 OURS=R+'target/debug/TDxNavLib.dll'
 ORTHO={'coordinateSystem':'matrix:1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1','views.front':'matrix:1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1',

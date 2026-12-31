@@ -1,8 +1,8 @@
 # 3D mice: programs of the user who sits at the computer may read them, and so
-# may RustMouse's server (group input). By the name of the HID device
+# may Tidy3DMouse's server (group input). By the name of the HID device
 # (bus:vendor:product.number), which is the same for USB and Bluetooth. Not
 # 3Dconnexion's other devices: a program that reads a keyboard reads passwords.
-ACTION=="remove", GOTO="rustmouse_end"
+ACTION=="remove", GOTO="tidy3dmouse_end"
 
 SUBSYSTEM=="hidraw", KERNELS=="*:046D:C603.*|*:046D:C605.*|*:046D:C606.*|*:046D:C621.*|*:046D:C623.*|*:046D:C625.*|*:046D:C626.*|*:046D:C627.*|*:046D:C628.*|*:046D:C629.*|*:046D:C62B.*|*:046D:C640.*", GROUP="input", MODE="0660", TAG+="uaccess"
 SUBSYSTEM=="hidraw", KERNELS=="*:256F:C62C.*|*:256F:C62E.*|*:256F:C62F.*|*:256F:C631.*|*:256F:C632.*|*:256F:C633.*|*:256F:C635.*|*:256F:C636.*|*:256F:C638.*|*:256F:C63A.*|*:256F:C63C.*|*:256F:C652.*", GROUP="input", MODE="0660", TAG+="uaccess"
@@ -12,8 +12,8 @@ SUBSYSTEM=="hidraw", KERNELS=="*:256F:C62C.*|*:256F:C62E.*|*:256F:C62F.*|*:256F:
 SUBSYSTEM=="input", KERNEL=="event*", KERNELS=="*:046D:C603.*|*:046D:C605.*|*:046D:C606.*|*:046D:C621.*|*:046D:C623.*|*:046D:C625.*|*:046D:C626.*|*:046D:C627.*|*:046D:C628.*|*:046D:C629.*|*:046D:C62B.*|*:046D:C640.*", ENV{LIBINPUT_IGNORE_DEVICE}="1"
 SUBSYSTEM=="input", KERNEL=="event*", KERNELS=="*:256F:C62C.*|*:256F:C62E.*|*:256F:C62F.*|*:256F:C631.*|*:256F:C632.*|*:256F:C633.*|*:256F:C635.*|*:256F:C636.*|*:256F:C638.*|*:256F:C63A.*|*:256F:C63C.*", ENV{LIBINPUT_IGNORE_DEVICE}="1"
 
-# On Wayland, rustmouse-session types with a virtual keyboard: the user who sits
+# On Wayland, tidy3dmouse-session types with a virtual keyboard: the user who sits
 # at the computer may make one. (So may every program of that user.)
 KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"
 
-LABEL="rustmouse_end"
+LABEL="tidy3dmouse_end"

@@ -1,5 +1,5 @@
 [package]
-name = "rustmouse-tdxinput"
+name = "tidy3dmouse-tdxinput"
 description = "Drop-in TDxInput.dll: COM in-process 3D mouse API (x64 and x86)"
 version.workspace = true
 edition.workspace = true
@@ -16,13 +16,13 @@ crate-type = ["cdylib", "rlib"]
 workspace = true
 
 [build-dependencies]
-rustmouse-dllexports = { path = "../../crates/dllexports" }
+tidy3dmouse-dllexports = { path = "../../crates/dllexports" }
 
 [target."cfg(windows)".build-dependencies]
 windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Variant"] }
 
 [dependencies]
-rustmouse-siapp = { path = "../../crates/siapp" }
+tidy3dmouse-siapp = { path = "../../crates/siapp" }
 
 [target."cfg(windows)".dependencies]
 windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Variant", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi"] }
@@ -30,10 +30,10 @@ windows-core = "0.101.0"
 
 [target."cfg(windows)".dev-dependencies]
 rmservice = { path = "../rmservice" }
-rustmouse-dllexports = { path = "../../crates/dllexports" }
-rustmouse-hid = { path = "../../crates/hid" }
-rustmouse-spw-proto = { path = "../../crates/spw-proto" }
+tidy3dmouse-dllexports = { path = "../../crates/dllexports" }
+tidy3dmouse-hid = { path = "../../crates/hid" }
+tidy3dmouse-spw-proto = { path = "../../crates/spw-proto" }
 # Its DLL, for tests/session.rs.
-rustmouse-siappdll = { path = "../siappdll" }
+tidy3dmouse-siappdll = { path = "../siappdll" }
 windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Variant", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader", "Win32_Graphics_Gdi", "Win32_System_Memory"] }
 windows-core = "0.101.0"

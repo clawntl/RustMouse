@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=RustMouse
+Name=Tidy3DMouse
 Comment=Buttons, menus and web pages for the 3D mouse
-Exec=rustmouse-session --at-sign-in
-TryExec=rustmouse-session
-Icon=rustmouse-settings
+Exec=tidy3dmouse-session --at-sign-in
+TryExec=tidy3dmouse-session
+Icon=tidy3dmouse-settings
 Terminal=false
 NoDisplay=true

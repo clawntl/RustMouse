@@ -10,13 +10,13 @@ use rmservice::device::Input;
 use rmservice::rpc::Client as RpcClient;
 use rmservice::server::Device;
 use rmservice::win::{Error, InputSender, Options, Service};
-use rustmouse_hid::VirtualKey;
-use rustmouse_spw_proto::command::{ANY_DEVICE, HandshakeReply, OpenReply, OpenRequest};
-use rustmouse_spw_proto::event::{Event, kind};
-use rustmouse_spw_proto::magellan::{self, Motion, command, message};
-use rustmouse_spw_proto::magellan_rpc::{procedure, protection, session_endpoint, user_magic};
-use rustmouse_spw_proto::ring::{self, Notification, NotifyKind, Ring};
-use rustmouse_spw_proto::{Command, HandleWidth, OpenTarget, names};
+use tidy3dmouse_hid::VirtualKey;
+use tidy3dmouse_spw_proto::command::{ANY_DEVICE, HandshakeReply, OpenReply, OpenRequest};
+use tidy3dmouse_spw_proto::event::{Event, kind};
+use tidy3dmouse_spw_proto::magellan::{self, Motion, command, message};
+use tidy3dmouse_spw_proto::magellan_rpc::{procedure, protection, session_endpoint, user_magic};
+use tidy3dmouse_spw_proto::ring::{self, Notification, NotifyKind, Ring};
+use tidy3dmouse_spw_proto::{Command, HandleWidth, OpenTarget, names};
 use windows_sys::Win32::Foundation::{HANDLE, HWND, LPARAM, LRESULT, WAIT_OBJECT_0, WPARAM};
 use windows_sys::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows_sys::Win32::System::Memory::{
@@ -123,7 +123,7 @@ impl Client {
     }
 
     fn with_handle(&self, cmd: Command, h: u64, args: &[u32]) -> (i32, Vec<u8>) {
-        let payload = rustmouse_spw_proto::command::handle_args(HandleWidth::Eight, h, args);
+        let payload = tidy3dmouse_spw_proto::command::handle_args(HandleWidth::Eight, h, args);
         self.call(cmd as u32, &payload, cmd.wants_reply())
     }
 }
@@ -486,10 +486,10 @@ fn catia_session() {
     assert_eq!(next(message::BUTTON_PRESS), (3, 4));
 
     // Turn the rotations off with a packet, then read that back.
-    let packet = rustmouse_spw_proto::sync::SyncPacket {
+    let packet = tidy3dmouse_spw_proto::sync::SyncPacket {
         hash_code: query >> 16,
-        opcode: rustmouse_spw_proto::sync::Opcode::Set,
-        item: rustmouse_spw_proto::sync::item::FILTER,
+        opcode: tidy3dmouse_spw_proto::sync::Opcode::Set,
+        item: tidy3dmouse_spw_proto::sync::item::FILTER,
         args: [2u32, 0].iter().flat_map(|v| v.to_le_bytes()).collect(),
     }
     .encode();
@@ -498,7 +498,7 @@ fn catia_session() {
         cbData: packet.len() as u32,
         lpData: packet.as_ptr().cast_mut().cast(),
     };
-    let filter = query & 0xFFFF_0000 | rustmouse_spw_proto::sync::item::FILTER;
+    let filter = query & 0xFFFF_0000 | tidy3dmouse_spw_proto::sync::item::FILTER;
     // SAFETY: `copy` and its data live during the call.
     unsafe {
         let l = &raw const copy as LPARAM;
@@ -577,7 +577,7 @@ fn solidcraft() {
     stream.write_all(hello.as_bytes()).unwrap();
     let lines = BufReader::new(stream.try_clone().unwrap()).lines();
     let mut lines = lines.map(|l| serde_json::from_str::<serde_json::Value>(&l.unwrap()).unwrap());
-    assert_eq!(lines.next().unwrap()["server"], "RustMouse");
+    assert_eq!(lines.next().unwrap()["server"], "Tidy3DMouse");
     assert_eq!(lines.next().unwrap()["t"], "rest");
     // It is known as the process in front, so it gets the motion, again and
     // again: SolidCraft takes half a second without news for rest.

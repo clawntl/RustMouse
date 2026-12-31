@@ -572,7 +572,7 @@ mod tests {
     #[test]
     fn open_round_trip() {
         let req = OpenRequest {
-            app_name: "RustMouse test".into(),
+            app_name: "Tidy3DMouse test".into(),
             target: OpenTarget::Device(0),
             client_ptr: 0x1_2345_6780,
             open_flags: 1,
@@ -583,8 +583,8 @@ mod tests {
             hints: vec![1, 2, 3],
         };
         let b = req.encode(HandleWidth::Eight);
-        // name (4 + 30) + devID 4 + H 8 + magic 8 + flags 4 + 2×H 16 + 8 + 16 + 3
-        assert_eq!(b.len(), 34 + 4 + 8 + 8 + 4 + 16 + 8 + 16 + 3);
+        // name (4 + 34) + devID 4 + H 8 + magic 8 + flags 4 + 2×H 16 + 8 + 16 + 3
+        assert_eq!(b.len(), 38 + 4 + 8 + 8 + 4 + 16 + 8 + 16 + 3);
         let back = OpenRequest::decode(Command::Open, &b, HandleWidth::Eight).unwrap();
         assert_eq!(back.hints, req.hints);
         assert_eq!(back.app_name, req.app_name);
@@ -644,7 +644,7 @@ mod tests {
             major: 17,
             minor: 9,
             build: 26171,
-            version: "RustMouse".into(),
+            version: "Tidy3DMouse".into(),
             date: "2026-12-09".into(),
         };
         assert_eq!(v.encode().len(), DriverInfoReply::SIZE);

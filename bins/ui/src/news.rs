@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
-use rustmouse_hid::VirtualKey;
+use tidy3dmouse_hid::VirtualKey;
 
 use crate::system::{devices, devices_with_keys, movements};
 

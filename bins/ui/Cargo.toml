@@ -1,5 +1,5 @@
 [package]
-name = "rustmouse-ui"
+name = "tidy3dmouse-ui"
 description = "The settings window"
 version.workspace = true
 edition.workspace = true
@@ -9,7 +9,7 @@ repository.workspace = true
 publish = false
 
 [[bin]]
-name = "rustmouse-settings"
+name = "tidy3dmouse-settings"
 path = "src/main.rs"
 
 [lints]
@@ -18,8 +18,8 @@ workspace = true
 [dependencies]
 eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "default_fonts", "glow"] }
 rmservice = { path = "../rmservice" }
-rustmouse-hid = { path = "../../crates/hid" }
-rustmouse-radial = { path = "../../crates/radial" }
+tidy3dmouse-hid = { path = "../../crates/hid" }
+tidy3dmouse-radial = { path = "../../crates/radial" }
 # Draws the pictures of the devices.
 resvg = { version = "0.50.0", default-features = false }
 serde = { version = "1", features = ["derive"] }
@@ -32,13 +32,14 @@ tidy-update-ui = { git = "https://github.com/clawntl/tidy-kit" }
 [target.'cfg(target_os = "linux")'.dependencies]
 # For both kinds of desktops.
 eframe = { version = "0.38.1", default-features = false, features = ["wayland", "x11"] }
-rustmouse-options = { path = "../../crates/options" }
-rustmouse-spnavd = { path = "../spnavd" }
+tidy3dmouse-logs = { path = "../../crates/logs" }
+tidy3dmouse-options = { path = "../../crates/options" }
+tidy3dmouse-spnavd = { path = "../spnavd" }
 # The frame around the window, where the desktop does not draw one (GNOME).
 winit = { version = "0.30", default-features = false, features = ["wayland-csd-adwaita"] }
 
 [target."cfg(windows)".dependencies]
-rustmouse-siapp = { path = "../../crates/siapp" }
+tidy3dmouse-siapp = { path = "../../crates/siapp" }
 windows-sys = { version = "0.101.0", features = [
     "Win32_Foundation",
     "Win32_Graphics_Dwm",

@@ -1,4 +1,4 @@
-//! `%LOCALAPPDATA%\RustMouse\logs\solidworks.log`: how the add-in started.
+//! `%LOCALAPPDATA%\Tidy3DMouse\logs\solidworks.log`: how the add-in started.
 //! No names of documents. Earlier ones stay next to it for two weeks.
 
 use std::sync::{Mutex, Once};
@@ -8,7 +8,7 @@ pub fn start() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
         let Some(Ok(file)) =
-            rustmouse_logs::folder().map(|f| rustmouse_logs::start(&f, "solidworks"))
+            tidy3dmouse_logs::folder().map(|f| tidy3dmouse_logs::start(&f, "solidworks"))
         else {
             return;
         };

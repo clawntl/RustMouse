@@ -1,5 +1,5 @@
 //! What the user's settings file says for others than the server: for
-//! RustMouse's own add-ins, and for the driver for Linux ([`driver`]).
+//! Tidy3DMouse's own add-ins, and for the driver for Linux ([`driver`]).
 //!
 //! The settings window writes `settings.json` (`rmservice::settings`, of which
 //! this is a part); an add-in, which runs inside another program, reads only
@@ -68,7 +68,7 @@ pub struct Options {
 
 /// Where the user's settings are.
 pub fn path() -> Option<PathBuf> {
-    let folder = tidy_store::Folders::new("RustMouse").settings()?;
+    let folder = tidy3dmouse_logs::folders().settings()?;
     Some(folder.join("settings.json"))
 }
 
@@ -127,7 +127,7 @@ mod tests {
 
     #[test]
     fn read_again_when_changed() {
-        let path = std::env::temp_dir().join(format!("rustmouse-options-{}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("tidy3dmouse-options-{}", std::process::id()));
         let mut file = File::new(Some(path.clone()));
         assert_eq!(file.get(), Options::default());
         std::fs::write(&path, r#"{"solidworks": {"collisions": true}}"#).unwrap();

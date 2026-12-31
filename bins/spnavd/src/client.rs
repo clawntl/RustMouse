@@ -4,7 +4,7 @@ use std::io::{self, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::time::{Duration, Instant};
 
-use rustmouse_options::driver::{Driver, Keys};
+use tidy3dmouse_options::driver::{Driver, Keys};
 
 use crate::proto::{self, CHANGE_PROTO, Message, SIZE, TAG, Text, request};
 
@@ -24,7 +24,7 @@ fn late() -> io::Error {
 }
 
 fn refused() -> io::Error {
-    io::Error::other("the driver that runs is not RustMouse's, or an older one")
+    io::Error::other("the driver that runs is not Tidy3DMouse's, or an older one")
 }
 
 impl std::os::fd::AsFd for Client {

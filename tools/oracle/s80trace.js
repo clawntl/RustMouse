@@ -1,6 +1,6 @@
-// Frida capture of the stock SpaceWare IPC server, for the RustMouse oracle
+// Frida capture of the stock SpaceWare IPC server, for the Tidy3DMouse oracle
 // (docs/PLAN.md §3.2). Dev-machine tool only: never shipped, never loaded by
-// RustMouse.
+// Tidy3DMouse.
 //
 // Attach to 3DxService.exe after it has loaded UdTrans\s80trans.dll.
 // Addresses are RVAs in s80trans.dll 3.10.26171.3006, SHA-256

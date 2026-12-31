@@ -20,7 +20,7 @@ mod reg;
 use std::ptr::null_mut;
 use std::sync::{Mutex, MutexGuard};
 
-pub use rustmouse_capi::Ptr;
+pub use tidy3dmouse_capi::Ptr;
 use windows_sys::Win32::Foundation::FILETIME;
 use windows_sys::Win32::Globalization::{CP_ACP, GetLocaleInfoW, WideCharToMultiByte};
 use windows_sys::Win32::System::WindowsProgramming::GetUserNameW;

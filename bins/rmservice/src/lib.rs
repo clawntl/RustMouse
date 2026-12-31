@@ -1,4 +1,4 @@
-//! RustMouse server, installed as `3DxService.exe`.
+//! Tidy3DMouse server, installed as `3DxService.exe`.
 //!
 //! - [`server`]: the protocol state machine (sessions, focus, motion,
 //!   buttons). No Windows API, no `unsafe`; time and I/O are passed in.

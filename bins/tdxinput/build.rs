@@ -7,7 +7,7 @@
 mod typelib;
 
 fn main() {
-    rustmouse_dllexports::link();
+    tidy3dmouse_dllexports::link();
     println!("cargo:rerun-if-changed=src/typelib.rs");
     #[cfg(windows)]
     embed_typelib();

@@ -3078,13 +3078,6 @@ version = "0.2.2"
 dependencies = [
  "flate2",
  "png",
- "rustmouse-appext",
- "rustmouse-hid",
- "rustmouse-logs",
- "rustmouse-nlserver",
- "rustmouse-options",
- "rustmouse-radial",
- "rustmouse-spw-proto",
  "serde",
  "serde_json",
  "tidy-icons",
@@ -3092,6 +3085,13 @@ dependencies = [
  "tidy-tray",
  "tidy-ui",
  "tidy-update-ui",
+ "tidy3dmouse-appext",
+ "tidy3dmouse-hid",
+ "tidy3dmouse-logs",
+ "tidy3dmouse-nlserver",
+ "tidy3dmouse-options",
+ "tidy3dmouse-radial",
+ "tidy3dmouse-spw-proto",
  "tracing",
  "tracing-subscriber",
  "windows-registry",
@@ -3238,274 +3238,6 @@ dependencies = [
  "ring",
  "rustls-pki-types",
  "untrusted",
-]
-
-[[package]]
-name = "rustmouse-appext"
-version = "0.2.2"
-
-[[package]]
-name = "rustmouse-capi"
-version = "0.2.2"
-
-[[package]]
-name = "rustmouse-com"
-version = "0.2.2"
-
-[[package]]
-name = "rustmouse-core"
-version = "0.2.2"
-
-[[package]]
-name = "rustmouse-dfu"
-version = "0.2.2"
-
-[[package]]
-name = "rustmouse-dllexports"
-version = "0.2.2"
-
-[[package]]
-name = "rustmouse-hid"
-version = "0.2.2"
-dependencies = [
- "rustix 1.1.7",
- "windows-sys 0.101.0",
-]
-
-[[package]]
-name = "rustmouse-input"
-version = "0.2.2"
-
-[[package]]
-name = "rustmouse-legacyapps"
-version = "0.2.2"
-
-[[package]]
-name = "rustmouse-logs"
-version = "0.2.2"
-
-[[package]]
-name = "rustmouse-navlib"
-version = "0.2.2"
-
-[[package]]
-name = "rustmouse-nl-proto"
-version = "0.2.2"
-dependencies = [
- "serde_json",
-]
-
-[[package]]
-name = "rustmouse-nlserver"
-version = "0.2.2"
-dependencies = [
- "base64 0.23.1",
- "futures-util",
- "rcgen",
- "rmservice",
- "rustmouse-capi",
- "rustmouse-dllexports",
- "rustmouse-hid",
- "rustmouse-navlib",
- "rustmouse-nl-proto",
- "rustmouse-siapp",
- "rustmouse-siappdll",
- "rustmouse-spw-proto",
- "rustmouse-tdxnavlib",
- "serde_json",
- "time",
- "tokio",
- "tokio-rustls",
- "tokio-tungstenite",
- "tracing",
- "windows-sys 0.101.0",
-]
-
-[[package]]
-name = "rustmouse-options"
-version = "0.2.2"
-dependencies = [
- "serde",
- "serde_json",
- "tidy-store",
-]
-
-[[package]]
-name = "rustmouse-pair"
-version = "0.2.2"
-
-[[package]]
-name = "rustmouse-radial"
-version = "0.2.2"
-dependencies = [
- "resvg",
- "rustix 1.1.7",
- "tracing",
- "ttf-parser",
- "wayland-client",
- "wayland-protocols",
- "wayland-protocols-wlr",
- "windows 0.101.0",
- "windows-numerics 0.101.0",
- "x11rb",
-]
-
-[[package]]
-name = "rustmouse-session"
-version = "0.2.2"
-dependencies = [
- "evdev",
- "futures-util",
- "ksni",
- "rmservice",
- "rustix 1.1.7",
- "rustmouse-appext",
- "rustmouse-hid",
- "rustmouse-nl-proto",
- "rustmouse-nlserver",
- "rustmouse-options",
- "rustmouse-radial",
- "rustmouse-siapp",
- "rustmouse-spnavd",
- "rustmouse-spw-proto",
- "rustmouse-tdxnavlib",
- "serde",
- "serde_json",
- "signal-hook",
- "tokio",
- "tokio-rustls",
- "tokio-tungstenite",
- "tracing",
- "tracing-subscriber",
- "wayland-client",
- "wayland-protocols-wlr",
- "x11rb",
- "xkeysym",
- "zbus",
-]
-
-[[package]]
-name = "rustmouse-siapp"
-version = "0.2.2"
-dependencies = [
- "rustmouse-capi",
- "rustmouse-spw-proto",
- "windows-sys 0.101.0",
-]
-
-[[package]]
-name = "rustmouse-siappdll"
-version = "0.2.2"
-dependencies = [
- "rmservice",
- "rustmouse-appext",
- "rustmouse-capi",
- "rustmouse-dllexports",
- "rustmouse-hid",
- "rustmouse-spw-proto",
- "windows-sys 0.101.0",
-]
-
-[[package]]
-name = "rustmouse-solidworks"
-version = "0.2.2"
-dependencies = [
- "rmservice",
- "rustmouse-dllexports",
- "rustmouse-hid",
- "rustmouse-logs",
- "rustmouse-options",
- "rustmouse-siapp",
- "rustmouse-siappdll",
- "rustmouse-spw-proto",
- "tracing",
- "tracing-subscriber",
- "windows 0.101.0",
- "windows-core 0.101.0",
-]
-
-[[package]]
-name = "rustmouse-spnavd"
-version = "0.2.2"
-dependencies = [
- "listenfd",
- "rustix 1.1.7",
- "rustmouse-hid",
- "rustmouse-options",
- "serde",
- "serde_json",
- "signal-hook",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "rustmouse-spw-proto"
-version = "0.2.2"
-
-[[package]]
-name = "rustmouse-spwini"
-version = "0.2.2"
-dependencies = [
- "rustmouse-capi",
- "rustmouse-dllexports",
- "windows-sys 0.101.0",
-]
-
-[[package]]
-name = "rustmouse-tdxinput"
-version = "0.2.2"
-dependencies = [
- "rmservice",
- "rustmouse-dllexports",
- "rustmouse-hid",
- "rustmouse-siapp",
- "rustmouse-siappdll",
- "rustmouse-spw-proto",
- "windows 0.101.0",
- "windows-core 0.101.0",
-]
-
-[[package]]
-name = "rustmouse-tdxnavlib"
-version = "0.2.2"
-dependencies = [
- "rmservice",
- "rustmouse-appext",
- "rustmouse-capi",
- "rustmouse-dllexports",
- "rustmouse-hid",
- "rustmouse-navlib",
- "rustmouse-nl-proto",
- "rustmouse-siapp",
- "rustmouse-siappdll",
- "rustmouse-spw-proto",
- "tracing-subscriber",
- "windows-sys 0.101.0",
-]
-
-[[package]]
-name = "rustmouse-ui"
-version = "0.2.2"
-dependencies = [
- "eframe",
- "egui_kittest",
- "resvg",
- "rmservice",
- "rustmouse-hid",
- "rustmouse-options",
- "rustmouse-radial",
- "rustmouse-siapp",
- "rustmouse-spnavd",
- "serde",
- "serde_json",
- "tidy-app",
- "tidy-store",
- "tidy-ui",
- "tidy-update-ui",
- "windows-sys 0.101.0",
- "winit",
- "winresource",
 ]
 
 [[package]]
@@ -3991,7 +3723,7 @@ dependencies = [
 [[package]]
 name = "tidy-app"
 version = "0.1.0"
-source = "git+https://github.com/clawntl/tidy-kit#a3d69112bd4e24cc8e024ccbc3c98c19da1e0a55"
+source = "git+https://github.com/clawntl/tidy-kit#fcb9476741d11ecb6e3816e0fbba6c5641f20d16"
 dependencies = [
  "eframe",
  "png",
@@ -4003,12 +3735,12 @@ dependencies = [
 [[package]]
 name = "tidy-icons"
 version = "0.1.0"
-source = "git+https://github.com/clawntl/tidy-kit#a3d69112bd4e24cc8e024ccbc3c98c19da1e0a55"
+source = "git+https://github.com/clawntl/tidy-kit#fcb9476741d11ecb6e3816e0fbba6c5641f20d16"
 
 [[package]]
 name = "tidy-store"
 version = "0.1.0"
-source = "git+https://github.com/clawntl/tidy-kit#a3d69112bd4e24cc8e024ccbc3c98c19da1e0a55"
+source = "git+https://github.com/clawntl/tidy-kit#fcb9476741d11ecb6e3816e0fbba6c5641f20d16"
 dependencies = [
  "serde",
  "serde_json",
@@ -4017,7 +3749,7 @@ dependencies = [
 [[package]]
 name = "tidy-theme"
 version = "0.1.0"
-source = "git+https://github.com/clawntl/tidy-kit#a3d69112bd4e24cc8e024ccbc3c98c19da1e0a55"
+source = "git+https://github.com/clawntl/tidy-kit#fcb9476741d11ecb6e3816e0fbba6c5641f20d16"
 dependencies = [
  "egui",
 ]
@@ -4025,7 +3757,7 @@ dependencies = [
 [[package]]
 name = "tidy-tray"
 version = "0.1.0"
-source = "git+https://github.com/clawntl/tidy-kit#a3d69112bd4e24cc8e024ccbc3c98c19da1e0a55"
+source = "git+https://github.com/clawntl/tidy-kit#fcb9476741d11ecb6e3816e0fbba6c5641f20d16"
 dependencies = [
  "egui",
  "tidy-theme",
@@ -4036,7 +3768,7 @@ dependencies = [
 [[package]]
 name = "tidy-ui"
 version = "0.1.0"
-source = "git+https://github.com/clawntl/tidy-kit#a3d69112bd4e24cc8e024ccbc3c98c19da1e0a55"
+source = "git+https://github.com/clawntl/tidy-kit#fcb9476741d11ecb6e3816e0fbba6c5641f20d16"
 dependencies = [
  "egui",
  "tidy-icons",
@@ -4046,7 +3778,7 @@ dependencies = [
 [[package]]
 name = "tidy-update"
 version = "0.1.0"
-source = "git+https://github.com/clawntl/tidy-kit#a3d69112bd4e24cc8e024ccbc3c98c19da1e0a55"
+source = "git+https://github.com/clawntl/tidy-kit#fcb9476741d11ecb6e3816e0fbba6c5641f20d16"
 dependencies = [
  "flate2",
  "semver",
@@ -4061,10 +3793,285 @@ dependencies = [
 [[package]]
 name = "tidy-update-ui"
 version = "0.1.0"
-source = "git+https://github.com/clawntl/tidy-kit#a3d69112bd4e24cc8e024ccbc3c98c19da1e0a55"
+source = "git+https://github.com/clawntl/tidy-kit#fcb9476741d11ecb6e3816e0fbba6c5641f20d16"
 dependencies = [
  "tidy-ui",
  "tidy-update",
+]
+
+[[package]]
+name = "tidy3dmouse-appext"
+version = "0.2.2"
+
+[[package]]
+name = "tidy3dmouse-capi"
+version = "0.2.2"
+
+[[package]]
+name = "tidy3dmouse-com"
+version = "0.2.2"
+
+[[package]]
+name = "tidy3dmouse-core"
+version = "0.2.2"
+
+[[package]]
+name = "tidy3dmouse-dfu"
+version = "0.2.2"
+
+[[package]]
+name = "tidy3dmouse-dllexports"
+version = "0.2.2"
+
+[[package]]
+name = "tidy3dmouse-hid"
+version = "0.2.2"
+dependencies = [
+ "rustix 1.1.7",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "tidy3dmouse-input"
+version = "0.2.2"
+
+[[package]]
+name = "tidy3dmouse-legacyapps"
+version = "0.2.2"
+
+[[package]]
+name = "tidy3dmouse-logs"
+version = "0.2.2"
+dependencies = [
+ "tidy-store",
+]
+
+[[package]]
+name = "tidy3dmouse-navlib"
+version = "0.2.2"
+
+[[package]]
+name = "tidy3dmouse-nl-proto"
+version = "0.2.2"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "tidy3dmouse-nlserver"
+version = "0.2.2"
+dependencies = [
+ "base64 0.23.1",
+ "futures-util",
+ "rcgen",
+ "rmservice",
+ "serde_json",
+ "tidy3dmouse-capi",
+ "tidy3dmouse-dllexports",
+ "tidy3dmouse-hid",
+ "tidy3dmouse-logs",
+ "tidy3dmouse-navlib",
+ "tidy3dmouse-nl-proto",
+ "tidy3dmouse-siapp",
+ "tidy3dmouse-siappdll",
+ "tidy3dmouse-spw-proto",
+ "tidy3dmouse-tdxnavlib",
+ "time",
+ "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite",
+ "tracing",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "tidy3dmouse-options"
+version = "0.2.2"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tidy-store",
+ "tidy3dmouse-logs",
+]
+
+[[package]]
+name = "tidy3dmouse-pair"
+version = "0.2.2"
+
+[[package]]
+name = "tidy3dmouse-radial"
+version = "0.2.2"
+dependencies = [
+ "resvg",
+ "rustix 1.1.7",
+ "tracing",
+ "ttf-parser",
+ "wayland-client",
+ "wayland-protocols",
+ "wayland-protocols-wlr",
+ "windows 0.101.0",
+ "windows-numerics 0.101.0",
+ "x11rb",
+]
+
+[[package]]
+name = "tidy3dmouse-session"
+version = "0.2.2"
+dependencies = [
+ "evdev",
+ "futures-util",
+ "ksni",
+ "rmservice",
+ "rustix 1.1.7",
+ "serde",
+ "serde_json",
+ "signal-hook",
+ "tidy3dmouse-appext",
+ "tidy3dmouse-hid",
+ "tidy3dmouse-nl-proto",
+ "tidy3dmouse-nlserver",
+ "tidy3dmouse-options",
+ "tidy3dmouse-radial",
+ "tidy3dmouse-siapp",
+ "tidy3dmouse-spnavd",
+ "tidy3dmouse-spw-proto",
+ "tidy3dmouse-tdxnavlib",
+ "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite",
+ "tracing",
+ "tracing-subscriber",
+ "wayland-client",
+ "wayland-protocols-wlr",
+ "x11rb",
+ "xkeysym",
+ "zbus",
+]
+
+[[package]]
+name = "tidy3dmouse-siapp"
+version = "0.2.2"
+dependencies = [
+ "tidy3dmouse-capi",
+ "tidy3dmouse-spw-proto",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "tidy3dmouse-siappdll"
+version = "0.2.2"
+dependencies = [
+ "rmservice",
+ "tidy3dmouse-appext",
+ "tidy3dmouse-capi",
+ "tidy3dmouse-dllexports",
+ "tidy3dmouse-hid",
+ "tidy3dmouse-spw-proto",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "tidy3dmouse-solidworks"
+version = "0.2.2"
+dependencies = [
+ "rmservice",
+ "tidy3dmouse-dllexports",
+ "tidy3dmouse-hid",
+ "tidy3dmouse-logs",
+ "tidy3dmouse-options",
+ "tidy3dmouse-siapp",
+ "tidy3dmouse-siappdll",
+ "tidy3dmouse-spw-proto",
+ "tracing",
+ "tracing-subscriber",
+ "windows 0.101.0",
+ "windows-core 0.101.0",
+]
+
+[[package]]
+name = "tidy3dmouse-spnavd"
+version = "0.2.2"
+dependencies = [
+ "listenfd",
+ "rustix 1.1.7",
+ "serde",
+ "serde_json",
+ "signal-hook",
+ "tidy3dmouse-hid",
+ "tidy3dmouse-options",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "tidy3dmouse-spw-proto"
+version = "0.2.2"
+
+[[package]]
+name = "tidy3dmouse-spwini"
+version = "0.2.2"
+dependencies = [
+ "tidy3dmouse-capi",
+ "tidy3dmouse-dllexports",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "tidy3dmouse-tdxinput"
+version = "0.2.2"
+dependencies = [
+ "rmservice",
+ "tidy3dmouse-dllexports",
+ "tidy3dmouse-hid",
+ "tidy3dmouse-siapp",
+ "tidy3dmouse-siappdll",
+ "tidy3dmouse-spw-proto",
+ "windows 0.101.0",
+ "windows-core 0.101.0",
+]
+
+[[package]]
+name = "tidy3dmouse-tdxnavlib"
+version = "0.2.2"
+dependencies = [
+ "rmservice",
+ "tidy3dmouse-appext",
+ "tidy3dmouse-capi",
+ "tidy3dmouse-dllexports",
+ "tidy3dmouse-hid",
+ "tidy3dmouse-logs",
+ "tidy3dmouse-navlib",
+ "tidy3dmouse-nl-proto",
+ "tidy3dmouse-siapp",
+ "tidy3dmouse-siappdll",
+ "tidy3dmouse-spw-proto",
+ "tracing-subscriber",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "tidy3dmouse-ui"
+version = "0.2.2"
+dependencies = [
+ "eframe",
+ "egui_kittest",
+ "resvg",
+ "rmservice",
+ "serde",
+ "serde_json",
+ "tidy-app",
+ "tidy-store",
+ "tidy-ui",
+ "tidy-update-ui",
+ "tidy3dmouse-hid",
+ "tidy3dmouse-logs",
+ "tidy3dmouse-options",
+ "tidy3dmouse-radial",
+ "tidy3dmouse-siapp",
+ "tidy3dmouse-spnavd",
+ "windows-sys 0.101.0",
+ "winit",
+ "winresource",
 ]
 
 [[package]]

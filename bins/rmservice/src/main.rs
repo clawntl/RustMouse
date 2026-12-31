@@ -1,4 +1,4 @@
-//! RustMouse server, installed as `3DxService.exe`.
+//! Tidy3DMouse server, installed as `3DxService.exe`.
 //!
 //! It serves applications, web pages (`nlserver`), and shows an icon next to
 //! the clock. Once installed it starts with Windows, unless the user has
@@ -12,9 +12,9 @@
 //! - `--remove`: the same, and it no longer starts with Windows, for the
 //!   uninstaller.
 //!
-//! Logs to `%LOCALAPPDATA%\RustMouse\logs\rmservice.log` (earlier ones stay
+//! Logs to `%LOCALAPPDATA%\Tidy3DMouse\logs\rmservice.log` (earlier ones stay
 //! next to it for two weeks), at `info` unless
-//! `RUSTMOUSE_LOG` names another level (`off`, `error`, `warn`, `info`,
+//! `TIDY3DMOUSE_LOG` names another level (`off`, `error`, `warn`, `info`,
 //! `debug`, `trace`).
 
 // Without a console window when it starts with Windows.
@@ -24,12 +24,13 @@
 fn init_log() {
     use tracing_subscriber::filter::LevelFilter;
 
-    let level = std::env::var("RUSTMOUSE_LOG")
+    let level = std::env::var("TIDY3DMOUSE_LOG")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(LevelFilter::INFO);
     // The server must work without a log.
-    let Some(Ok(file)) = rustmouse_logs::folder().map(|f| rustmouse_logs::start(&f, "rmservice"))
+    let Some(Ok(file)) =
+        tidy3dmouse_logs::folder().map(|f| tidy3dmouse_logs::start(&f, "rmservice"))
     else {
         return;
     };
@@ -79,7 +80,7 @@ fn main() -> std::process::ExitCode {
     use std::time::Duration;
 
     let mut options = Options {
-        rpc: Some(rustmouse_spw_proto::magellan_rpc::ENDPOINT.into()),
+        rpc: Some(tidy3dmouse_spw_proto::magellan_rpc::ENDPOINT.into()),
         settings: rmservice::settings::path(),
         bridge: Some(rmservice::bridge::PORT),
         ..Options::default()

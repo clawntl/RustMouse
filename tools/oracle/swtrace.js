@@ -1,6 +1,6 @@
-// Frida capture of the stock SolidWorks add-in at work, for the RustMouse
+// Frida capture of the stock SolidWorks add-in at work, for the Tidy3DMouse
 // oracle (docs/PLAN.md §3.2, docs/spec/solidworks.md). Dev-machine tool only:
-// never shipped, never loaded by RustMouse.
+// never shipped, never loaded by Tidy3DMouse.
 //
 // Attach to SLDWORKS.EXE while it has TDxSW64.dll 3.8.0.21825 loaded (SHA-256
 // 653dd997f464d7a98afc84f4144b6b4e124a6e2507955f3aa92325483a949e3d, 3DxWare

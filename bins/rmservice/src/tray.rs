@@ -102,7 +102,7 @@ impl Tray {
         }
         // The program that installs them.
         let version = env!("CARGO_PKG_VERSION");
-        let app = App::new("clawntl/RustMouse", "rustmouse-settings", version);
+        let app = App::new("clawntl/Tidy3DMouse", "tidy3dmouse-settings", version);
         // Not to keep the icon when the program ends during a look.
         let (icon, shared) = (Arc::downgrade(&self.icon), self.shown.clone());
         let watch = Watch::start(app, wanted, move |release| {
@@ -120,7 +120,7 @@ impl Tray {
             if let Some(version) = version
                 && told.as_deref().is_none_or(|file| is_new(file, &version))
             {
-                let title = format!("RustMouse {version} is available");
+                let title = format!("Tidy3DMouse {version} is available");
                 icon.notify(&title, "Click here to update.");
             }
         });
@@ -143,8 +143,8 @@ fn is_new(file: &Path, version: &str) -> bool {
 fn tip(shown: &Shown) -> String {
     let device = shown.device.as_deref();
     let mut tip = match device {
-        Some(name) => format!("RustMouse\n{name} is connected"),
-        None => "RustMouse\nNo device is connected".into(),
+        Some(name) => format!("Tidy3DMouse\n{name} is connected"),
+        None => "Tidy3DMouse\nNo device is connected".into(),
     };
     if let Some(version) = &shown.update {
         tip += &format!("\nVersion {version} is available");
@@ -216,7 +216,7 @@ impl Content {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
                 for (name, icon, choice) in [
-                    ("Quit RustMouse", Glyph::Power, Chosen::Quit),
+                    ("Quit Tidy3DMouse", Glyph::Power, Chosen::Quit),
                     ("Settings", Glyph::Gear, Chosen::Settings),
                 ] {
                     if tidy_ui::tool(ui, icon, name).clicked() {
@@ -308,7 +308,8 @@ mod tests {
 
     #[test]
     fn looking_changes_nothing() {
-        let file = std::env::temp_dir().join(format!("rustmouse-tray-{}.json", std::process::id()));
+        let file =
+            std::env::temp_dir().join(format!("tidy3dmouse-tray-{}.json", std::process::id()));
         let mut content = Content::new(Some(file.clone()));
         let mut picture = |shown: &Shown| {
             tidy_tray::picture(WIDTH, 1.0, true, |ui, panel| {
@@ -330,7 +331,7 @@ mod tests {
 
     #[test]
     fn each_version_is_news_once() {
-        let folder = std::env::temp_dir().join(format!("rustmouse-told-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("tidy3dmouse-told-{}", std::process::id()));
         let file = folder.join("update-told.txt");
         assert!(is_new(&file, "1.0.0"));
         assert!(!is_new(&file, "1.0.0"));

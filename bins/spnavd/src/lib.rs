@@ -1,4 +1,4 @@
-//! RustMouse's server for Linux, in place of spacenavd.
+//! Tidy3DMouse's server for Linux, in place of spacenavd.
 //!
 //! - [`proto`]: the messages on the socket.
 //! - [`config`]: the settings, in spacenavd's format.

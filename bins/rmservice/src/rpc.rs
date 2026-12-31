@@ -16,7 +16,7 @@ use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use rustmouse_spw_proto::magellan_rpc::{
+use tidy3dmouse_spw_proto::magellan_rpc::{
     INTERFACE, NDR, NO_USER_MAGIC, procedure, protection, session_endpoint, user_magic,
 };
 use windows_sys::Win32::Foundation::HWND;
@@ -310,7 +310,7 @@ pub struct Endpoint {
 
 impl Endpoint {
     /// Starts answering calls with `driver`. `base` is the endpoint name
-    /// ([`ENDPOINT`](rustmouse_spw_proto::magellan_rpc::ENDPOINT), except in
+    /// ([`ENDPOINT`](tidy3dmouse_spw_proto::magellan_rpc::ENDPOINT), except in
     /// tests).
     pub fn start(base: &str, driver: Arc<Driver>) -> io::Result<Self> {
         let session = session_of(std::process::id()).unwrap_or(0);

@@ -3,7 +3,7 @@
 //! reach the device: the DLL is loaded at run time, so the client needs
 //! no import that could fail.
 
-use rustmouse_spw_proto::event::kind;
+use tidy3dmouse_spw_proto::event::kind;
 
 #[cfg(windows)]
 mod forms;

@@ -39,7 +39,7 @@ The stock token is the time in whole seconds, so a restart within one second goe
 
 ## 5. Bugs in the stock stack
 
-Avoid these when testing against it. RustMouse does not copy them.
+Avoid these when testing against it. Tidy3DMouse does not copy them.
 
 - `SiGetDeviceImageFileName` with a small buffer (seen with 4 bytes) crashes the stock **server**: 0xC0000409 in `HIDDev.dll` 10.8.26171.3006 at offset 0x6C4D4.
 - `SiGetButtonV3DK` in the x64 DLL always aborts the **calling app** (0xC0000409).
@@ -51,7 +51,7 @@ Avoid these when testing against it. RustMouse does not copy them.
 
 ## 7. Checks
 
-- `cargo run -p rustmouse-siappdll --example appprobe -- <dll>` does the same for the app commands and settings. On rmservice, the stock DLL and ours print the same apart from numeric resource ids.
+- `cargo run -p tidy3dmouse-siappdll --example appprobe -- <dll>` does the same for the app commands and settings. On rmservice, the stock DLL and ours print the same apart from numeric resource ids.
 - `bins/siappdll/tests/factory.rs`: `GetFactory` as a C++ caller uses it, with Microsoft's `__RTDynamicCast`.
 - `bins/siappdll/tests/session.rs`: a whole session on rmservice, including a server restart and polling.
-- `cargo run -p rustmouse-siappdll --example siprobe -- <dll>` prints what any siappdll returns. Against the stock server, the stock DLL and ours print the same, apart from uninitialised bytes in events. Its `risky` flag adds calls from §5; use it only with our DLL on rmservice.
+- `cargo run -p tidy3dmouse-siappdll --example siprobe -- <dll>` prints what any siappdll returns. Against the stock server, the stock DLL and ours print the same, apart from uninitialised bytes in events. Its `risky` flag adds calls from §5; use it only with our DLL on rmservice.

@@ -1,6 +1,6 @@
 // Frida capture of a NavLib client talking to the stock TDxNavLib.dll, for
-// the RustMouse oracle (docs/PLAN.md §3.2). Dev-machine tool only: never
-// shipped, never loaded by RustMouse.
+// the Tidy3DMouse oracle (docs/PLAN.md §3.2). Dev-machine tool only: never
+// shipped, never loaded by Tidy3DMouse.
 //
 // Attach to (or spawn) the client process, e.g. KiCad's pcbnew.exe. Hooks the
 // exports of TDxNavLib.dll 0.9.26171.3006 (x64, SHA-256

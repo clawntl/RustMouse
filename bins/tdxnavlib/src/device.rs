@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, OnceLock};
 
-pub use rustmouse_siapp::{Action, Event, Image, ImageSource};
+pub use tidy3dmouse_siapp::{Action, Event, Image, ImageSource};
 
 /// Gets the events of a connection. It returns at once.
 pub type Events = Arc<dyn Fn(Event) + Send + Sync>;

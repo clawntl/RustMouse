@@ -11,10 +11,10 @@ use std::sync::{Mutex, PoisonError};
 use TDxNavLib::device::{Action, Device, Event, Events, Hub, Image, ImageSource};
 use rmservice::commands::{SERVER, files_folder};
 use rmservice::server::{Platform, Reply, Server};
-use rustmouse_appext::{self as ext, AppInfo, Commands, Images, Kind, Node, NodeKind};
-use rustmouse_spw_proto::HandleWidth;
-use rustmouse_spw_proto::command::{Command, OpenReply, OpenRequest, OpenTarget};
-use rustmouse_spw_proto::sync::{Opcode, SyncPacket, item};
+use tidy3dmouse_appext::{self as ext, AppInfo, Commands, Images, Kind, Node, NodeKind};
+use tidy3dmouse_spw_proto::HandleWidth;
+use tidy3dmouse_spw_proto::command::{Command, OpenReply, OpenRequest, OpenTarget};
+use tidy3dmouse_spw_proto::sync::{Opcode, SyncPacket, item};
 
 use crate::service::News;
 
@@ -203,7 +203,7 @@ impl Connections {
         let mut words: Vec<u32> = words.collect();
         // Every event is as long as the longest there.
         words.resize(words.len().max(0x40), 0);
-        if let Some(event) = rustmouse_siapp::decode(&words) {
+        if let Some(event) = tidy3dmouse_siapp::decode(&words) {
             events(event);
         }
         Some(())

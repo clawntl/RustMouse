@@ -1,4 +1,4 @@
-//! RustMouse's server for Linux. systemd starts it when a program connects to
+//! Tidy3DMouse's server for Linux. systemd starts it when a program connects to
 //! `/run/spnav.sock`, and it ends when nobody has used it for a while.
 
 #[cfg(target_os = "linux")]
@@ -24,10 +24,10 @@ fn start() -> Result<(), String> {
     use std::os::unix::net::UnixListener;
     use std::time::Duration;
 
-    use rustmouse_spnavd::linux::{Options, run};
+    use tidy3dmouse_spnavd::linux::{Options, run};
 
     const HELP: &str = "\
-RustMouse's server for 3D mice. Usually systemd starts it.
+Tidy3DMouse's server for 3D mice. Usually systemd starts it.
 
 --socket <path>   make this socket, instead of using systemd's
 --idle <seconds>  end after this time without programs that use it
@@ -41,7 +41,7 @@ RustMouse's server for 3D mice. Usually systemd starts it.
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         if arg == "--help" || arg == "--version" {
-            let version = concat!("rustmouse-spnavd ", env!("CARGO_PKG_VERSION"));
+            let version = concat!("tidy3dmouse-spnavd ", env!("CARGO_PKG_VERSION"));
             println!("{}", if arg == "--help" { HELP } else { version });
             return Ok(());
         }

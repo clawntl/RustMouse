@@ -1,4 +1,4 @@
-//! Icons for the radial menus, mostly from the application itself: RustMouse
+//! Icons for the radial menus, mostly from the application itself: Tidy3DMouse
 //! ships none of theirs.
 //!
 //! An icon has a name:
@@ -23,7 +23,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use rustmouse_appext::image_data;
+use tidy3dmouse_appext::image_data;
 
 use crate::commands::{files_folder, sent_file};
 use crate::profile::{self, Action, Click, Menu, Motion, Profile};
@@ -37,18 +37,18 @@ use files::{Library, registered};
 mod files;
 
 /// The menu as it is shown for a process, with its icons. Reads files.
-pub fn menu(menu: &Menu, exe: &Path, pid: u32) -> rustmouse_radial::Menu {
+pub fn menu(menu: &Menu, exe: &Path, pid: u32) -> tidy3dmouse_radial::Menu {
     let icons = Icons::of_process(exe, pid);
     let shown = |(i, &(label, action)): (usize, &(&str, Action))| {
         let chosen = menu.icons.get(i).copied().flatten();
-        rustmouse_radial::Item {
+        tidy3dmouse_radial::Item {
             label: label.into(),
             icon: chosen
                 .and_then(|name| icons.named(name))
                 .or_else(|| icons.named(&icons.name_for(label, &action.into())?)),
         }
     };
-    rustmouse_radial::Menu {
+    tidy3dmouse_radial::Menu {
         title: menu.title.into(),
         items: menu.items.iter().enumerate().map(shown).collect(),
     }
@@ -435,7 +435,7 @@ mod tests {
     #[test]
     fn every_shared_icon_can_be_drawn() {
         for d in tidy_icons::all() {
-            let icon = rustmouse_radial::draw_icon(d.svg().as_bytes(), 32, false);
+            let icon = tidy3dmouse_radial::draw_icon(d.svg().as_bytes(), 32, false);
             assert!(icon.expect(d.name).iter().any(|&b| b != 0), "{}", d.name);
         }
     }

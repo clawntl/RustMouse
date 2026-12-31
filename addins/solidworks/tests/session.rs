@@ -1,38 +1,38 @@
 //! The built DLL in something like SolidWorks: objects with the members it
-//! uses, a fake device on RustMouse's server, and our siappdll. The program is
+//! uses, a fake device on Tidy3DMouse's server, and our siappdll. The program is
 //! run from a file named `SLDWORKS.EXE`, as the server tells applications by
 //! that.
 #![cfg(windows)]
 
 use std::process::Command;
 
-use rustmouse_dllexports::built_file;
+use tidy3dmouse_dllexports::built_file;
 
-const INNER: &str = "RUSTMOUSE_TEST_SOLIDWORKS";
+const INNER: &str = "TIDY3DMOUSE_TEST_SOLIDWORKS";
 
 #[test]
 fn session() {
     if std::env::var_os(INNER).is_some() {
         return inside::run();
     }
-    let folder = std::env::temp_dir().join(format!("rustmouse-sw-{}", std::process::id()));
-    std::fs::create_dir_all(folder.join("RustMouse")).unwrap();
+    let folder = std::env::temp_dir().join(format!("tidy3dmouse-sw-{}", std::process::id()));
+    std::fs::create_dir_all(folder.join("Tidy3DMouse")).unwrap();
     // No mark on the user's screen, and no look at what is under the cursor.
     let settings = r#"{"solidworks": {"show_centre": false, "scroll_trees": false}}"#;
-    std::fs::write(folder.join(r"RustMouse\settings.json"), settings).unwrap();
+    std::fs::write(folder.join(r"Tidy3DMouse\settings.json"), settings).unwrap();
     let exe = folder.join("SLDWORKS.EXE");
     std::fs::copy(std::env::current_exe().unwrap(), &exe).unwrap();
     // As installed: siappdll is next to the add-in.
-    let siappdll = built_file(Some("rustmouse-siappdll"), "siappdll.dll");
-    let addin = built_file(None, "RustMouseSW.dll");
+    let siappdll = built_file(Some("tidy3dmouse-siappdll"), "siappdll.dll");
+    let addin = built_file(None, "Tidy3DMouseSW.dll");
     std::fs::copy(siappdll, folder.join("siappdll.dll")).unwrap();
-    std::fs::copy(addin, folder.join("RustMouseSW.dll")).unwrap();
+    std::fs::copy(addin, folder.join("Tidy3DMouseSW.dll")).unwrap();
     let out = Command::new(&exe)
         .args(["--exact", "session", "--nocapture"])
         .env(INNER, "1")
         .env("APPDATA", &folder)
         .env("LOCALAPPDATA", &folder)
-        .env("ADDIN", folder.join("RustMouseSW.dll"))
+        .env("ADDIN", folder.join("Tidy3DMouseSW.dll"))
         .output()
         .unwrap();
     let _ = std::fs::remove_dir_all(&folder);
@@ -50,14 +50,16 @@ mod inside {
     use std::path::Path;
     use std::time::{Duration, Instant};
 
-    use RustMouseSW::Object;
-    use RustMouseSW::com::{CLSID, ISwAddin};
-    use RustMouseSW::math::{Input, Rot, Transform, Vec3, View, isometric_behind, part_moved, sub};
+    use Tidy3DMouseSW::Object;
+    use Tidy3DMouseSW::com::{CLSID, ISwAddin};
+    use Tidy3DMouseSW::math::{
+        Input, Rot, Transform, Vec3, View, isometric_behind, part_moved, sub,
+    };
     use rmservice::device::Input as DeviceInput;
     use rmservice::server::Device;
     use rmservice::win::{InputSender, Options, Service};
-    use rustmouse_hid::VirtualKey;
-    use rustmouse_spw_proto::event::Event;
+    use tidy3dmouse_hid::VirtualKey;
+    use tidy3dmouse_spw_proto::event::Event;
     use windows::Win32::Foundation::{DISP_E_MEMBERNOTFOUND, E_NOTIMPL, HWND, RECT, VARIANT_BOOL};
     use windows::Win32::System::Com::{
         COINIT_APARTMENTTHREADED, CoInitializeEx, DISPATCH_FLAGS, DISPATCH_PROPERTYPUT, DISPPARAMS,
@@ -132,15 +134,15 @@ mod inside {
     }
 
     fn list(values: &[f64]) -> VARIANT {
-        RustMouseSW::from_numbers(values)
+        Tidy3DMouseSW::from_numbers(values)
     }
 
     fn objects(what: What) -> VARIANT {
-        RustMouseSW::from_objects(&[Object(Fake(what).into())])
+        Tidy3DMouseSW::from_objects(&[Object(Fake(what).into())])
     }
 
     fn numbers(v: &VARIANT) -> Vec<f64> {
-        RustMouseSW::numbers(v)
+        Tidy3DMouseSW::numbers(v)
     }
 
     impl World {
@@ -174,7 +176,7 @@ mod inside {
                     (View, "Scale2") => self.view.scale = f64::try_from(&args[0]).ok()?,
                     (View, "Orientation2") => {
                         let (v, o) = (self.view, numbers(&args[0]));
-                        self.view = RustMouseSW::math::View::new(v.scale, &o, &v.shift, false)?;
+                        self.view = Tidy3DMouseSW::math::View::new(v.scale, &o, &v.shift, false)?;
                     }
                     (View, "Translation2") => {
                         self.view.shift = numbers(&args[0]).try_into().ok()?;
@@ -253,7 +255,7 @@ mod inside {
                 (Component, "GetBox") => list(&[PLACE[0] - h, -h, -h, PLACE[0] + h, h, h]),
                 (Component, "GetBodies2") => objects(Body),
                 (Component, "Transform2") => object(Transform(
-                    RustMouseSW::math::Transform {
+                    Tidy3DMouseSW::math::Transform {
                         rot: Rot::NONE,
                         shift: PLACE,
                         scale: 1.0,
@@ -263,7 +265,7 @@ mod inside {
                 (Body, "GetBodyBox") => list(&[-h, -h, -h, h, h, h]),
                 (Sheet, "GetProperties2") => list(&[7.0, 0.0, 1.0, 1.0, 0.0, 0.4318, 0.2794, 0.0]),
                 (Operator, "DragAsUI") => {
-                    let t = RustMouseSW::math::Transform::from_array(&transform(&args[0])?)?;
+                    let t = Tidy3DMouseSW::math::Transform::from_array(&transform(&args[0])?)?;
                     if !self.blocked {
                         self.moved.push(t);
                     }
@@ -439,7 +441,7 @@ mod inside {
     fn start_server() -> InputSender {
         let prefix = format!("swaddin-{}-", std::process::id());
         // SAFETY: no other thread of ours reads it yet.
-        unsafe { std::env::set_var("RUSTMOUSE_PREFIX", &prefix) };
+        unsafe { std::env::set_var("TIDY3DMOUSE_PREFIX", &prefix) };
         let options = Options {
             prefix,
             stock_message: true,
@@ -485,7 +487,7 @@ mod inside {
 
     fn write_settings(text: &str) {
         let folder = std::env::var("APPDATA").unwrap();
-        std::fs::write(Path::new(&folder).join(r"RustMouse\settings.json"), text).unwrap();
+        std::fs::write(Path::new(&folder).join(r"Tidy3DMouse\settings.json"), text).unwrap();
     }
 
     pub fn run() {

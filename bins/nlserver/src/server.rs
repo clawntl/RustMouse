@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use futures_util::{SinkExt, StreamExt};
-use rustmouse_nl_proto::discovery::{
+use tidy3dmouse_nl_proto::discovery::{
     HOST, HTTPS_PORT, NLPROXY_PATH, NlProxyInfo, SERVER_HEADER, SUBPROTOCOL, WSS_PORT,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -32,10 +32,10 @@ const VERSION: &str = "1.5.0.21893";
 /// A script for the browser's script manager. Onshape uses a 3D mouse only
 /// where the browser says that it runs on Windows or a Mac.
 #[cfg(not(windows))]
-pub const SCRIPT_PATH: &str = "/rustmouse.user.js";
+pub const SCRIPT_PATH: &str = "/tidy3dmouse.user.js";
 /// Written after how the project spacenav-ws gets around it (MIT license).
 #[cfg(not(windows))]
-const SCRIPT: &str = include_str!("rustmouse.user.js");
+const SCRIPT: &str = include_str!("tidy3dmouse.user.js");
 /// For a handshake, a request, and for a message to leave.
 const PATIENCE: Duration = Duration::from_secs(10);
 /// The largest request head.
@@ -379,7 +379,7 @@ mod tests {
         assert!(respond("GET / HTTP/1.1\r\n\r\n", 1).starts_with("HTTP/1.1 404 "));
         #[cfg(not(windows))]
         {
-            let script = respond("GET /rustmouse.user.js HTTP/1.1\r\n\r\n", 1);
+            let script = respond("GET /tidy3dmouse.user.js HTTP/1.1\r\n\r\n", 1);
             assert!(script.starts_with("HTTP/1.1 200 ") && script.ends_with(SCRIPT));
         }
         assert!(respond("POST /3dconnexion/nlproxy HTTP/1.1\r\n\r\n", 1).contains(" 405 "));

@@ -1,7 +1,7 @@
 # Programs connect here to use a 3D mouse. systemd starts the server with the
 # first one, so nothing runs until then.
 [Unit]
-Description=RustMouse for programs that use a 3D mouse
+Description=Tidy3DMouse for programs that use a 3D mouse
 Conflicts=spacenavd.service
 
 [Socket]

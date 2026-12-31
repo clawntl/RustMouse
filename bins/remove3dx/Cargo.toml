@@ -1,6 +1,6 @@
 [package]
 name = "remove3dx"
-description = "Removes 3DxWare before RustMouse is installed"
+description = "Removes 3DxWare before Tidy3DMouse is installed"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

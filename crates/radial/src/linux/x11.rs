@@ -160,7 +160,7 @@ pub fn run(menu: Menu, theme: Theme, control: &Control) -> Result<Outcome, Failu
         window,
         AtomEnum::WM_NAME,
         AtomEnum::STRING,
-        b"RustMouse",
+        b"Tidy3DMouse",
     )?;
     let kind = [screen.atoms._NET_WM_WINDOW_TYPE_POPUP_MENU];
     x.change_property32(

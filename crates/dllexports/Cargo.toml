@@ -1,5 +1,5 @@
 [package]
-name = "rustmouse-dllexports"
+name = "tidy3dmouse-dllexports"
 description = "Build-script helper: exports of the drop-in DLLs under their stock names and ordinals"
 version.workspace = true
 edition.workspace = true

@@ -6,8 +6,8 @@ use rmservice::icons;
 use rmservice::profile::{Click, Motion, Profile};
 use rmservice::settings::{Does, ItemText, MENU_ITEMS, MenuText, key_name};
 use rmservice::shortcut;
-use rustmouse_hid::VirtualKey;
 use tidy_ui::{Button, Choice, Glyph, Icon, Row, size};
+use tidy3dmouse_hid::VirtualKey;
 
 use crate::app::view_title;
 use crate::pictures::Pictures;
@@ -21,7 +21,7 @@ pub struct Context<'a> {
     pub commands: &'a [&'a Command],
     /// Shortcuts with a name, for every application.
     pub everywhere: &'a [Command],
-    /// Whether the application gets views and motion from RustMouse.
+    /// Whether the application gets views and motion from Tidy3DMouse.
     pub connected: bool,
     /// The key may be left without an action of its own.
     pub optional: bool,
@@ -122,7 +122,7 @@ impl Kind {
             Kind::Click => "Click the mouse",
             Kind::Motion => "Change the motion",
             Kind::Menu => "Open a radial menu",
-            Kind::Settings => "Open the RustMouse settings",
+            Kind::Settings => "Open the Tidy3DMouse settings",
             Kind::Nothing => "Do nothing",
         }
     }
@@ -446,7 +446,7 @@ impl Editor {
             value: Some(value),
             name,
         }));
-        rows.push(Entry::Group("RustMouse"));
+        rows.push(Entry::Group("Tidy3DMouse"));
         rows.extend(ours.iter().map(|(value, name)| Entry::Row {
             value: Some(value),
             name,

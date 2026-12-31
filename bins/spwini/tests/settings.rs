@@ -25,7 +25,7 @@ fn s(v: &[u16]) -> String {
     String::from_utf16_lossy(&v[..n])
 }
 
-/// Redirects both hives to `HKCU\Software\RustMouseTest-<pid>`.
+/// Redirects both hives to `HKCU\Software\Tidy3DMouseTest-<pid>`.
 struct Scratch {
     path: Vec<u16>,
     keys: [HKEY; 2],
@@ -33,7 +33,7 @@ struct Scratch {
 
 impl Scratch {
     fn new() -> Self {
-        let root = format!("Software\\RustMouseTest-{}", std::process::id());
+        let root = format!("Software\\Tidy3DMouseTest-{}", std::process::id());
         let keys = ["HKCU", "HKLM"].map(|h| {
             let mut key = null_mut();
             // SAFETY: NUL-terminated path, valid out pointer.

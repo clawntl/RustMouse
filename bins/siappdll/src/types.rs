@@ -2,7 +2,7 @@
 
 use std::ffi::c_int;
 
-pub use rustmouse_capi::Ptr;
+pub use tidy3dmouse_capi::Ptr;
 
 /// `SiGetEventData`: the window message to translate. Packed to 4 in the
 /// SDK (x64: 20 bytes, x86: 12).

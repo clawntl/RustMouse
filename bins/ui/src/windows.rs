@@ -13,8 +13,8 @@ use eframe::egui::ColorImage;
 use rmservice::icons;
 use rmservice::profile::{PROFILES, Profile};
 use rmservice::settings::{self, Light, Program, Settings};
-use rustmouse_hid::{Decoder, button_to_vkey};
-use rustmouse_siapp::{Connection, Event};
+use tidy3dmouse_hid::{Decoder, button_to_vkey};
+use tidy3dmouse_siapp::{Connection, Event};
 use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM};
 use windows_sys::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows_sys::Win32::Storage::FileSystem::{
@@ -44,7 +44,7 @@ pub const UPDATES: bool = true;
 pub const DESKTOP: &str = "Windows and browsers";
 /// The switch for starting when the user signs in, and why.
 pub const START: &str = "Start with Windows";
-pub const START_HINT: &str = "Most applications only find the device while RustMouse runs";
+pub const START_HINT: &str = "Most applications only find the device while Tidy3DMouse runs";
 /// What setting up web pages needs, and what to say if it fails.
 pub const WEB_HINT: &str = "Needs a certificate for this computer. Windows asks you to allow it";
 pub const WEB_FAILED: &str = "Web pages are not set up: Windows did not add the certificate";
@@ -68,7 +68,7 @@ pub const CHOOSE: &str = "Choose a running program, or browse for one.";
 /// If there is none.
 pub const NONE: &str = "No other programs with a window";
 
-/// The applications that RustMouse knows.
+/// The applications that Tidy3DMouse knows.
 pub fn known() -> Vec<&'static str> {
     PROFILES.iter().map(|p| p.title).collect()
 }
@@ -258,7 +258,7 @@ pub fn browse(program: bool) -> Option<PathBuf> {
 
 /// The names of the connected models.
 pub fn devices() -> Vec<&'static str> {
-    let models = rustmouse_hid::win::connected().unwrap_or_default();
+    let models = tidy3dmouse_hid::win::connected().unwrap_or_default();
     models.into_iter().map(|m| m.name).collect()
 }
 
@@ -266,10 +266,10 @@ pub fn devices() -> Vec<&'static str> {
 /// run. Does not wait for them.
 pub fn light(on: bool) {
     std::thread::spawn(move || {
-        for d in rustmouse_hid::win::enumerate().unwrap_or_default() {
-            let report = rustmouse_hid::report::led_report(d.pid, on);
+        for d in tidy3dmouse_hid::win::enumerate().unwrap_or_default() {
+            let report = tidy3dmouse_hid::report::led_report(d.pid, on);
             if let Some(report) = report.filter(|_| d.model.is_some() && d.output_report_len > 0)
-                && let Err(e) = rustmouse_hid::win::write_output_report(&d.path, &report)
+                && let Err(e) = tidy3dmouse_hid::win::write_output_report(&d.path, &report)
             {
                 eprintln!("{e}");
             }
@@ -310,7 +310,7 @@ pub fn movements(teller: &Teller) {
     let mut wait = 0;
     while !teller.stopped() {
         if connection.is_none() && wait == 0 {
-            connection = Connection::open("RustMouse Settings", window as usize, &[]);
+            connection = Connection::open("Tidy3DMouse Settings", window as usize, &[]);
             teller.say(News::Server(connection.is_some()));
             wait = 20;
         }
@@ -340,7 +340,7 @@ pub fn movements(teller: &Teller) {
 pub fn devices_with_keys(teller: &Teller) {
     let read = Arc::new(Mutex::new(HashSet::new()));
     while !teller.stopped() {
-        for info in rustmouse_hid::win::enumerate().unwrap_or_default() {
+        for info in tidy3dmouse_hid::win::enumerate().unwrap_or_default() {
             let Some(model) = info.model else { continue };
             let mut paths = read.lock().unwrap_or_else(PoisonError::into_inner);
             if !paths.insert(info.path.clone()) {
@@ -350,7 +350,7 @@ pub fn devices_with_keys(teller: &Teller) {
             let (teller, read) = (teller.clone(), read.clone());
             std::thread::spawn(move || {
                 // Until it is unplugged.
-                if let Ok(device) = rustmouse_hid::win::Device::open(&info) {
+                if let Ok(device) = tidy3dmouse_hid::win::Device::open(&info) {
                     keys(device, model, &teller);
                 }
                 let mut paths = read.lock().unwrap_or_else(PoisonError::into_inner);
@@ -366,8 +366,8 @@ pub fn devices_with_keys(teller: &Teller) {
 }
 
 fn keys(
-    mut device: rustmouse_hid::win::Device,
-    model: &rustmouse_hid::devices::Model,
+    mut device: tidy3dmouse_hid::win::Device,
+    model: &tidy3dmouse_hid::devices::Model,
     teller: &Teller,
 ) {
     let mut decoder = Decoder::new();

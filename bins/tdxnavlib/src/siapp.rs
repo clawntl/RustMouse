@@ -1,12 +1,12 @@
 //! The device side: a SpaceWare connection through `siappdll.dll`
-//! (`rustmouse-siapp`), or elsewhere a [`crate::device::Device`], with what
+//! (`tidy3dmouse-siapp`), or elsewhere a [`crate::device::Device`], with what
 //! NavLib adds.
 
-use rustmouse_navlib::Settings;
-pub use rustmouse_siapp::Event;
+use tidy3dmouse_navlib::Settings;
+pub use tidy3dmouse_siapp::Event;
 
 #[cfg(windows)]
-pub use rustmouse_siapp::Connection;
+pub use tidy3dmouse_siapp::Connection;
 
 /// Where events go: the window that gets them as messages.
 #[cfg(windows)]

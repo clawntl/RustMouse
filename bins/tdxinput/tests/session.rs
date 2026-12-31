@@ -7,13 +7,13 @@
 
 use std::process::Command;
 
-use rustmouse_dllexports::built_file;
+use tidy3dmouse_dllexports::built_file;
 
 fn run() -> Vec<String> {
     let out = Command::new(built_file(None, "tdxclient.exe"))
         .arg("--private")
         .arg(built_file(None, "TDxInput.dll"))
-        .arg(built_file(Some("rustmouse-siappdll"), "siappdll.dll"))
+        .arg(built_file(Some("tidy3dmouse-siappdll"), "siappdll.dll"))
         .output()
         .unwrap();
     let text = String::from_utf8_lossy(&out.stdout).into_owned();

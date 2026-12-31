@@ -1,6 +1,6 @@
 //! The user's settings: speeds, and what keys and menu items do.
 //!
-//! `%APPDATA%\RustMouse\settings.json` holds only what differs from the
+//! `%APPDATA%\Tidy3DMouse\settings.json` holds only what differs from the
 //! built-in profiles. The settings window writes it; the server reads it
 //! again when it changes.
 
@@ -9,9 +9,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use rustmouse_hid::VirtualKey;
-pub use rustmouse_options::{SPEED, SolidWorks, Speed, path};
 use serde::{Deserialize, Serialize};
+use tidy3dmouse_hid::VirtualKey;
+pub use tidy3dmouse_options::{SPEED, SolidWorks, Speed, path};
 
 use crate::profile::{self, Action, Click, Menu, Motion, Profile};
 use crate::shortcut;
@@ -498,7 +498,7 @@ mod tests {
 
     #[test]
     fn a_changed_settings_file_is_read_once() {
-        let name = format!("rustmouse-watch-{}.json", std::process::id());
+        let name = format!("tidy3dmouse-watch-{}.json", std::process::id());
         let path = std::env::temp_dir().join(name);
         let mut file = SettingsFile::new(Some(path.clone()));
         assert!(file.changed().is_none(), "there is none yet");
@@ -603,7 +603,7 @@ mod tests {
 
     #[test]
     fn file() {
-        let folder = std::env::temp_dir().join(format!("rustmouse-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("tidy3dmouse-{}", std::process::id()));
         let path = folder.join("settings.json");
         assert_eq!(Settings::load(&path).unwrap(), Settings::default());
         let mut s = Settings::default();

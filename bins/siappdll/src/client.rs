@@ -17,11 +17,11 @@ use std::ptr::{null, null_mut};
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
-use rustmouse_spw_proto::command::{
+use tidy3dmouse_spw_proto::command::{
     self, DevPort, OPEN_MAGIC, OPEN_MASK, OpenPortReply, OpenReply,
 };
-use rustmouse_spw_proto::sync::{Opcode, item};
-use rustmouse_spw_proto::{Command, HandleWidth, OpenTarget, Writer, names};
+use tidy3dmouse_spw_proto::sync::{Opcode, item};
+use tidy3dmouse_spw_proto::{Command, HandleWidth, OpenTarget, Writer, names};
 use windows_sys::Win32::Foundation::{CloseHandle, HWND};
 use windows_sys::Win32::System::LibraryLoader::{
     GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -275,7 +275,7 @@ impl State {
     /// window message then keeps its stock name, which TDxNavLib expects.
     fn prefix(&self) -> String {
         if cfg!(debug_assertions) && self.prefix.is_empty() {
-            return std::env::var("RUSTMOUSE_PREFIX").unwrap_or_default();
+            return std::env::var("TIDY3DMOUSE_PREFIX").unwrap_or_default();
         }
         self.prefix.clone()
     }
@@ -524,10 +524,10 @@ impl State {
             0x14,
         )?;
         failed_status(&d)?;
-        let mut r = rustmouse_spw_proto::Reader::new(&d);
+        let mut r = tidy3dmouse_spw_proto::Reader::new(&d);
         let mut decode = || Ok((r.i32()?, r.handle(H)?, r.u32()?, r.u32()?));
         let (status, server, map_num, message) =
-            decode().map_err(|_: rustmouse_spw_proto::DecodeError| err::INTERNAL)?;
+            decode().map_err(|_: tidy3dmouse_spw_proto::DecodeError| err::INTERNAL)?;
         Opened::new(self.ready()?, status, server, 0, None, map_num, message)
     }
 
@@ -745,7 +745,7 @@ fn own_dir() -> Option<PathBuf> {
     Some(Path::new(&OsString::from_wide(path)).parent()?.to_owned())
 }
 
-/// The RustMouse server to start: `rmservice.exe` next to this DLL (a build
+/// The Tidy3DMouse server to start: `rmservice.exe` next to this DLL (a build
 /// folder), or `3DxService.exe` in the installed home directory, where the
 /// stock DLL looks. Never 3DxWare's own server, which has its transports in
 /// `UdTrans`: it would stay resident and take the device.

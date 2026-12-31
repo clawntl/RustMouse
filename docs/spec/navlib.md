@@ -1,6 +1,6 @@
 # NavLib C API (`TDxNavLib.dll`)
 
-NavLib apps (KiCad, Fusion's NavLib path, Solid Edge and others) load `TDxNavLib.dll` and talk to it through five C exports. They register property accessors that the library calls back to read and move the app's view. RustMouse's `tdxnavlib` must export the same ABI and make the same calls. The property vocabulary is in `rustmouse-nl-proto::property`. The browser bridge (spec/nlproxy.md) uses the same names.
+NavLib apps (KiCad, Fusion's NavLib path, Solid Edge and others) load `TDxNavLib.dll` and talk to it through five C exports. They register property accessors that the library calls back to read and move the app's view. Tidy3DMouse's `tdxnavlib` must export the same ABI and make the same calls. The property vocabulary is in `tidy3dmouse-nl-proto::property`. The browser bridge (spec/nlproxy.md) uses the same names.
 
 Sources:
 - `SDK`: the 3Dconnexion NavLib SDK headers `navlib.h` and `navlib_types.h`, as bundled in KiCad's `thirdparty/3dxware_sdk/inc/navlib` (© 2014-2021 3Dconnexion).
@@ -19,7 +19,7 @@ KiCad creates its NavLib plug-in only when both of these are true:
 
 The version comparison goes component by component. On a tie it also requires the installed string to have no more components than `10.7.2`. 3DxWare 10.9.14 writes `10.9.14.745`, which passes because 9 > 7.
 
-**The RustMouse installer must therefore write `Version`**, with a value greater than 10.7.2 in the second component (for example `10.9.14.745`). Without it, KiCad never loads our DLL.
+**The Tidy3DMouse installer must therefore write `Version`**, with a value greater than 10.7.2 in the second component (for example `10.9.14.745`). Without it, KiCad never loads our DLL.
 
 ## 2. Exports [SDK]
 
@@ -77,7 +77,7 @@ Value types on the wire:
 - The library sends `commands.activeCommand` as a **cstr**, although the table declares string.
 - It sends `hit.aperture` as a **double**, although the table declares float.
 
-How KiCad's accessors refuse calls (RustMouse must tolerate all of these):
+How KiCad's accessors refuse calls (Tidy3DMouse must tolerate all of these):
 - Both views return ENODATA to `view.target` and `view.constructionPlane` reads.
 - The PCB editor also returns ENODATA to `hit.lookat` reads, EPERM to `pivot.*` and `hit.*` writes, and EIO to `view.extents` writes.
 - The 3D viewer returns ENOSYS to `hit.aperture` and `hit.selectionOnly` writes.
@@ -120,7 +120,7 @@ The stock library also aborts now and then inside `NlCreate` (0xC0000409; 14 of 
 ## 6. Commands and settings [observed]
 
 - `commands.tree`, `images` and `commands.activeSet` go to `SiAppCmdWriteActions`, `SiAppCmdWriteActionImages` and `SiAppCmdActivateActionSet`. With ours, a tree or images written while there is no device server are lost.
-- The library publishes 12 settings through `SiAppCfgSetValue`, follows their changes, and keeps all but `SuspendInput` in `%APPDATA%\3Dconnexion\3DxWare\navlib\<app>.user.config`. RustMouse uses the same files, so existing settings stay. Every change also writes `settings.changed`.
+- The library publishes 12 settings through `SiAppCfgSetValue`, follows their changes, and keeps all but `SuspendInput` in `%APPDATA%\3Dconnexion\3DxWare\navlib\<app>.user.config`. Tidy3DMouse uses the same files, so existing settings stay. Every change also writes `settings.changed`.
 - Toggle buttons: 0xA6 Examine, 0xA7 FreeCamera, 0xA8 TargetCamera, 0xA9 Helicopter, 0xAA Walk, 0xAC LockHorizon, 0xAD MoveObjects, 0xAE SuspendInput. (An earlier note said they do nothing; that probe's siappdll had no settings.)
 
 | Setting (default) | Effect |

@@ -2,7 +2,7 @@
 //! resident" (2026-12-22): most applications never start the server themselves.
 //! The user can switch it off (`manual_start` in the settings).
 //!
-//! Only an installed RustMouse starts with Windows, not one in a build folder.
+//! Only an installed Tidy3DMouse starts with Windows, not one in a build folder.
 
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -11,7 +11,11 @@ use std::process::{Child, Command};
 use windows_registry::{CURRENT_USER, LOCAL_MACHINE};
 
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-const NAME: &str = "RustMouse";
+/// What the user has switched off in Windows' settings.
+const APPROVED: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+const NAME: &str = "Tidy3DMouse";
+/// The entry of versions up to 0.2.2.
+const FORMER: &str = "RustMouse";
 /// The name that applications look for.
 const INSTALLED: &str = "3DxService.exe";
 
@@ -19,7 +23,7 @@ fn own_folder() -> Option<PathBuf> {
     Some(std::env::current_exe().ok()?.parent()?.to_owned())
 }
 
-/// Whether this program is the installed RustMouse: where applications look
+/// Whether this program is the installed Tidy3DMouse: where applications look
 /// for the server.
 pub fn installed() -> bool {
     let home = LOCAL_MACHINE.open(r"SOFTWARE\3Dconnexion\3DxWare");
@@ -43,6 +47,17 @@ pub fn set(on: bool) {
     };
     let command = command(&folder);
     let result = CURRENT_USER.create(RUN).and_then(|key| {
+        if key.get_string(FORMER).is_ok_and(|there| there == command) {
+            // Switched off in Windows' settings, it stays that.
+            let state = CURRENT_USER.options().read().write().open(APPROVED);
+            if let Ok(state) = state
+                && let Ok(value) = state.get_value(FORMER)
+            {
+                state.set_value(NAME, &value)?;
+                state.remove_value(FORMER)?;
+            }
+            key.remove_value(FORMER)?;
+        }
         let there = key.get_string(NAME).ok();
         match (on, there) {
             (true, Some(there)) if there == command => Ok(()),
@@ -77,8 +92,7 @@ pub fn run_server(args: &[&str]) -> std::io::Result<Child> {
 /// Whether web pages can use the device: `ca.crt` is the last file that
 /// `nlserver` writes when it is set up.
 pub fn web_is_set_up() -> bool {
-    let folder = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
-    folder.is_some_and(|f| f.join(r"RustMouse\web\ca.crt").is_file())
+    tidy3dmouse_logs::local_folder().is_some_and(|f| f.join(r"web\ca.crt").is_file())
 }
 
 #[cfg(test)]
@@ -89,10 +103,10 @@ mod tests {
     fn only_the_installed_one() {
         // These tests are not, so nothing they do changes the registry.
         assert!(!installed());
-        let own = Path::new(r"C:\Program Files\RustMouse");
-        assert!(is_same(own, r"c:\program files\rustmouse\"));
+        let own = Path::new(r"C:\Program Files\Tidy3DMouse");
+        assert!(is_same(own, r"c:\program files\tidy3dmouse\"));
         assert!(!is_same(own, r"C:\Program Files\3Dconnexion\3DxWare\") && !is_same(own, ""));
-        let expected = r#""C:\Program Files\RustMouse\3DxService.exe" --stay"#;
+        let expected = r#""C:\Program Files\Tidy3DMouse\3DxService.exe" --stay"#;
         assert_eq!(command(own), expected);
     }
 }

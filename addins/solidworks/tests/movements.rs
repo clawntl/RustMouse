@@ -1,7 +1,7 @@
 //! The arithmetic gives what the stock add-in gave in SolidWorks
 //! (`movements.txt`).
 
-use RustMouseSW::math::{Input, Vec3, View, add, mul, sub};
+use Tidy3DMouseSW::math::{Input, Vec3, View, add, mul, sub};
 
 fn numbers(text: &str) -> Vec<f64> {
     text.split(',').map(|n| n.parse().unwrap()).collect()
