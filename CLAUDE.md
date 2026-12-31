@@ -46,6 +46,7 @@ RustMouse is a full Rust replacement for the 3Dconnexion 3DxWare driver stack on
 - Crate names: `rustmouse-*` for libraries. Binary or cdylib crates that replace a stock component are named after it (`siappdll`, `spwini`, `tdxnavlib`, `tdxinput`, `rmservice`, …) and produce the stock file name.
 - No `unsafe` outside FFI and Windows-API boundary modules; wrap it in safe APIs and document every invariant.
 - No panics across FFI. Every exported function catches unwinds and returns the stock error code (`SpwErrorVal` semantics for SiApp).
+- **Mockups first** (owner, 2026-12-31): before you create or change a user interface, here or in tidy-kit, make mockups of several options that really differ, with the kit's controls and in both themes, show the pictures and let the owner choose. Build it only after that. How, and when it is not needed: "Mockups first" in the kit's `CLAUDE.md`.
 - **Documentation is always up to date** (owner, 2026-12-22). Before every commit, check whether the change makes any of these wrong, and correct them in the same commit:
   - `README.md`: what works, devices, building, layout
   - `docs/PLAN.md`: the phases' status and "What is left"
