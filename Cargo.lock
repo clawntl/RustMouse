@@ -3022,7 +3022,7 @@ dependencies = [
 
 [[package]]
 name = "remove3dx"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "windows-registry",
  "windows-sys 0.101.0",
@@ -3074,7 +3074,7 @@ dependencies = [
 
 [[package]]
 name = "rmservice"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "flate2",
  "png",
@@ -3801,31 +3801,31 @@ dependencies = [
 
 [[package]]
 name = "tidy3dmouse-appext"
-version = "0.2.2"
+version = "0.3.0"
 
 [[package]]
 name = "tidy3dmouse-capi"
-version = "0.2.2"
+version = "0.3.0"
 
 [[package]]
 name = "tidy3dmouse-com"
-version = "0.2.2"
+version = "0.3.0"
 
 [[package]]
 name = "tidy3dmouse-core"
-version = "0.2.2"
+version = "0.3.0"
 
 [[package]]
 name = "tidy3dmouse-dfu"
-version = "0.2.2"
+version = "0.3.0"
 
 [[package]]
 name = "tidy3dmouse-dllexports"
-version = "0.2.2"
+version = "0.3.0"
 
 [[package]]
 name = "tidy3dmouse-hid"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "rustix 1.1.7",
  "windows-sys 0.101.0",
@@ -3833,33 +3833,33 @@ dependencies = [
 
 [[package]]
 name = "tidy3dmouse-input"
-version = "0.2.2"
+version = "0.3.0"
 
 [[package]]
 name = "tidy3dmouse-legacyapps"
-version = "0.2.2"
+version = "0.3.0"
 
 [[package]]
 name = "tidy3dmouse-logs"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "tidy-store",
 ]
 
 [[package]]
 name = "tidy3dmouse-navlib"
-version = "0.2.2"
+version = "0.3.0"
 
 [[package]]
 name = "tidy3dmouse-nl-proto"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "tidy3dmouse-nlserver"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "base64 0.23.1",
  "futures-util",
@@ -3886,7 +3886,7 @@ dependencies = [
 
 [[package]]
 name = "tidy3dmouse-options"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3896,11 +3896,11 @@ dependencies = [
 
 [[package]]
 name = "tidy3dmouse-pair"
-version = "0.2.2"
+version = "0.3.0"
 
 [[package]]
 name = "tidy3dmouse-radial"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "resvg",
  "rustix 1.1.7",
@@ -3916,7 +3916,7 @@ dependencies = [
 
 [[package]]
 name = "tidy3dmouse-session"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "evdev",
  "futures-util",
@@ -3950,7 +3950,7 @@ dependencies = [
 
 [[package]]
 name = "tidy3dmouse-siapp"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "tidy3dmouse-capi",
  "tidy3dmouse-spw-proto",
@@ -3959,7 +3959,7 @@ dependencies = [
 
 [[package]]
 name = "tidy3dmouse-siappdll"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "rmservice",
  "tidy3dmouse-appext",
@@ -3972,7 +3972,7 @@ dependencies = [
 
 [[package]]
 name = "tidy3dmouse-solidworks"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "rmservice",
  "tidy3dmouse-dllexports",
@@ -3990,7 +3990,7 @@ dependencies = [
 
 [[package]]
 name = "tidy3dmouse-spnavd"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "listenfd",
  "rustix 1.1.7",
@@ -4005,11 +4005,11 @@ dependencies = [
 
 [[package]]
 name = "tidy3dmouse-spw-proto"
-version = "0.2.2"
+version = "0.3.0"
 
 [[package]]
 name = "tidy3dmouse-spwini"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "tidy3dmouse-capi",
  "tidy3dmouse-dllexports",
@@ -4018,7 +4018,7 @@ dependencies = [
 
 [[package]]
 name = "tidy3dmouse-tdxinput"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "rmservice",
  "tidy3dmouse-dllexports",
@@ -4032,7 +4032,7 @@ dependencies = [
 
 [[package]]
 name = "tidy3dmouse-tdxnavlib"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "rmservice",
  "tidy3dmouse-appext",
@@ -4051,7 +4051,7 @@ dependencies = [
 
 [[package]]
 name = "tidy3dmouse-ui"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "eframe",
  "egui_kittest",
