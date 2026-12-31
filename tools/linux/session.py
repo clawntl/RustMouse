@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tries an installed RustMouse with the real libspnav, as programs use it.
+"""Tries an installed Tidy3DMouse with the real libspnav, as programs use it.
 
   session.py systemd   as root, on a computer with systemd: the device is made
                        with the kernel's uhid, and the socket starts the server
@@ -9,7 +9,7 @@
   session.py x11 <folder>
   session.py sway <folder>
                        after "systemd": keys, menus and older programs with
-                       rustmouse-session, on a screen of X11 (xvfb-run), and
+                       tidy3dmouse-session, on a screen of X11 (xvfb-run), and
                        keys and menus on Wayland, for which it starts sway
   session.py kwin      menus with KDE's window manager, which it starts, with a
                        pipe as the device and without the driver. Not as root
@@ -31,9 +31,9 @@ import tempfile
 import threading
 import time
 
-PROGRAM = "/usr/lib/rustmouse/rustmouse-spnavd"
-SERVICE = "rustmouse-spnavd.service"
-SOCKET = "rustmouse-spnavd.socket"
+PROGRAM = "/usr/lib/tidy3dmouse/tidy3dmouse-spnavd"
+SERVICE = "tidy3dmouse-spnavd.service"
+SOCKET = "tidy3dmouse-spnavd.socket"
 NAME = "3Dconnexion SpaceMouse Pro"
 # Made up after the reports of a SpaceMouse Pro: X, Y, Z and Rx, Ry, Rz as
 # relative axes, 32 button bits, and an output report for the light.
@@ -227,7 +227,7 @@ def with_window():
         with open(f"{folder}/applications/org.kicad.kicad.desktop", "w") as f:
             f.write("[Desktop Entry]\nName=KiCad\nExec=kicad %f\n")
         os.environ["XDG_DATA_HOME"] = folder
-        args = ["rustmouse-settings", "--settings", path]
+        args = ["tidy3dmouse-settings", "--settings", path]
         window = subprocess.Popen(args)
         time.sleep(8)
         check("the window is open", window.poll(), None)
@@ -256,7 +256,7 @@ MENU, K1, K2, K3, ESC = 0, 12, 13, 14, 22
 # What they do in the tests, for a program and for the older one.
 KEYS = {
     "K1": {"keys": "Ctrl+S"},
-    "K2": {"text": "Hi, RustMouse!"},
+    "K2": {"text": "Hi, Tidy3DMouse!"},
     "Menu": {"menu": {"title": "Test", "items": [
         {"label": n, "does": {"text": n}, "icon": f"own:{i}"}
         for n, i in [("Top", "star"), ("Right", "gear"), ("Bottom", "home"), ("Left", "check")]
@@ -271,18 +271,18 @@ def press(device, bit):
 
 
 class Session:
-    """rustmouse-session, with settings of its own."""
+    """tidy3dmouse-session, with settings of its own."""
 
     def __init__(self, folder, apps, *args):
         os.environ["XDG_CONFIG_HOME"] = f"{folder}/config"
         os.environ["XDG_DATA_HOME"] = f"{folder}/data"
-        os.environ["RUSTMOUSE_LOG"] = "debug"
-        os.makedirs(f"{folder}/config/RustMouse")
-        with open(f"{folder}/config/RustMouse/settings.json", "w") as f:
+        os.environ["TIDY3DMOUSE_LOG"] = "debug"
+        os.makedirs(f"{folder}/config/Tidy3DMouse")
+        with open(f"{folder}/config/Tidy3DMouse/settings.json", "w") as f:
             json.dump({"apps": {a: {"buttons": {"": KEYS}} for a in apps}}, f)
         self.log = f"{folder}/session.log"
         with open(self.log, "w") as f:
-            self.process = subprocess.Popen(["rustmouse-session", *args], stderr=f)
+            self.process = subprocess.Popen(["tidy3dmouse-session", *args], stderr=f)
         time.sleep(3)
         self.has("running")
 
@@ -298,12 +298,12 @@ class Session:
         sys.exit(f"FAILED: it did not say {text!r}")
 
     def quit(self):
-        check("another one asks it to end", subprocess.run(["rustmouse-session", "--quit"]).returncode, 0)
+        check("another one asks it to end", subprocess.run(["tidy3dmouse-session", "--quit"]).returncode, 0)
         check("it ended", self.process.wait(5), 0)
 
     def show(self):
         with open(self.log) as f:
-            print("--- rustmouse-session said:", f.read(), "---", sep="\n")
+            print("--- tidy3dmouse-session said:", f.read(), "---", sep="\n")
 
 
 def listen():
@@ -403,7 +403,7 @@ def on_x11():
             keys = [("Control_L", True), ("s", True), ("s", False), ("Control_L", False)]
             check("a shortcut", window.keys()[0], keys)
             press(device, K2)
-            check("a text", window.keys()[1], "Hi, RustMouse!")
+            check("a text", window.keys()[1], "Hi, Tidy3DMouse!")
             press(device, K3)
             check("only the key that is not ours", events(2), [(2, 1, 2), (2, 0, 2)])
 
@@ -458,7 +458,7 @@ class Typed:
     def __init__(self):
         for path in glob.glob("/sys/class/input/event*/device/name"):
             with open(path) as f:
-                if f.read().strip() == "RustMouse keyboard":
+                if f.read().strip() == "Tidy3DMouse keyboard":
                     self.fd = os.open(f"/dev/input/{path.split('/')[4]}", os.O_RDONLY)
         self.got = []
         # At once, as desktops do: the kernel only keeps a few.
@@ -478,10 +478,10 @@ class Typed:
 
 def with_window_open(folder, session, use):
     """Uses a window of Wayland: our own settings."""
-    args = ["rustmouse-settings", "--settings", f"{folder}/other.json", "--page", "test"]
+    args = ["tidy3dmouse-settings", "--settings", f"{folder}/other.json", "--page", "test"]
     window = subprocess.Popen(args)
     try:
-        session.has('class: "rustmouse-settings"', 20)
+        session.has('class: "tidy3dmouse-settings"', 20)
         time.sleep(1)
         check("the window is open", window.poll(), None)
         use()
@@ -519,7 +519,7 @@ def on_sway():
         desktop = start_desktop(folder, "sway", ["sway", "-c", f"{folder}/sway.conf"],
                                 WLR_BACKENDS="headless", WLR_LIBINPUT_NO_DEVICES="1",
                                 WLR_RENDERER="pixman")
-        session = Session(folder, ["rustmouse-settings"])
+        session = Session(folder, ["tidy3dmouse-settings"])
         typed = Typed()
 
         def use():
@@ -557,7 +557,7 @@ def on_kwin():
         # it crashes when it is asked for a picture. So this has none.
         args = ["kwin_wayland", "--virtual", "--width", "1280", "--height", "900", "--no-lockscreen"]
         desktop = start_desktop(folder, "KWin", args)
-        session = Session(folder, ["rustmouse-settings"], "--sys", f"{folder}/sys",
+        session = Session(folder, ["tidy3dmouse-settings"], "--sys", f"{folder}/sys",
                           "--dev", f"{folder}/dev")
 
         def use():

@@ -282,7 +282,7 @@ fn devices() -> io::Result<(VirtualDevice, VirtualDevice)> {
     // Every key of an ordinary keyboard.
     let keys: AttributeSet<KeyCode> = (1..=248).map(KeyCode::new).collect();
     let keyboard = VirtualDevice::builder()?
-        .name("RustMouse keyboard")
+        .name("Tidy3DMouse keyboard")
         .with_keys(&keys)?
         .build()?;
     let buttons = [KeyCode::BTN_LEFT, KeyCode::BTN_RIGHT, KeyCode::BTN_MIDDLE];
@@ -291,7 +291,7 @@ fn devices() -> io::Result<(VirtualDevice, VirtualDevice)> {
     let axes = [RelativeAxisCode::REL_X, RelativeAxisCode::REL_Y];
     let axes: AttributeSet<RelativeAxisCode> = axes.into_iter().collect();
     let mouse = VirtualDevice::builder()?
-        .name("RustMouse mouse")
+        .name("Tidy3DMouse mouse")
         .with_keys(&buttons)?
         .with_relative_axes(&axes)?
         .build()?;

@@ -6,11 +6,11 @@
 
 use std::collections::BTreeMap;
 
-use rustmouse_hid::descriptor::Layout;
-use rustmouse_hid::devices::{VID_3DCONNEXION, VID_LOGITECH, lookup};
-use rustmouse_hid::{Axes, VirtualKey, button_to_vkey};
-use rustmouse_options::driver::{Driver, Keys, app_name};
 use serde::{Deserialize, Serialize};
+use tidy3dmouse_hid::descriptor::Layout;
+use tidy3dmouse_hid::devices::{VID_3DCONNEXION, VID_LOGITECH, lookup};
+use tidy3dmouse_hid::{Axes, VirtualKey, button_to_vkey};
+use tidy3dmouse_options::driver::{Driver, Keys, app_name};
 
 use crate::config::{Action, BUTTONS, Config, Files};
 use crate::proto::{self, CHANGE_PROTO, Message, TAG, Text, event, mask, request};
@@ -38,7 +38,7 @@ pub struct Who {
     pub program: String,
 }
 
-/// RustMouse's program in the session of a user (`rustmouse-session`), which
+/// Tidy3DMouse's program in the session of a user (`tidy3dmouse-session`), which
 /// acts on some keys itself.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -228,7 +228,7 @@ impl Server {
     }
 
     /// With a way to find out whether a process (the first number) of a user
-    /// (the second) is RustMouse's program in the session.
+    /// (the second) is Tidy3DMouse's program in the session.
     pub fn with_helpers(mut self, is_helper: fn(u32, u32) -> bool) -> Self {
         self.is_helper = is_helper;
         self
@@ -880,9 +880,9 @@ mod tests {
 
     fn files(name: &str) -> Files {
         let folder = std::env::temp_dir();
-        let own = format!("rustmouse-{}-{name}", std::process::id());
+        let own = format!("tidy3dmouse-{}-{name}", std::process::id());
         Files {
-            system: folder.join("rustmouse-no-such-file"),
+            system: folder.join("tidy3dmouse-no-such-file"),
             own: folder.join(own),
         }
     }
@@ -1203,12 +1203,12 @@ mod tests {
 
     #[test]
     fn each_user_and_application_has_its_speed() {
-        let folder = std::env::temp_dir().join(format!("rustmouse-{}-users", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("tidy3dmouse-{}-users", std::process::id()));
         let own = folder.join("spnavrc");
         let files = Files { own, ..files("") };
         let mut s = Server::new(files.clone());
         s.add(pro(None), 0);
-        join(&mut s, 1, 1000, "rustmouse-settings");
+        join(&mut s, 1, 1000, "tidy3dmouse-settings");
         join(&mut s, 2, 1000, "pcbnew");
         join(&mut s, 3, 1001, "pcbnew");
         let text = r#"{"speed": {"overall": 0.5}, "dark": true,

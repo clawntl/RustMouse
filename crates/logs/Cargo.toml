@@ -1,6 +1,6 @@
 [package]
-name = "rustmouse-logs"
-description = "RustMouse's log files, of which earlier ones are kept for a while"
+name = "tidy3dmouse-logs"
+description = "Tidy3DMouse's folders, and its log files, of which earlier ones are kept for a while"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,3 +10,6 @@ publish = false
 
 [lints]
 workspace = true
+
+[dependencies]
+tidy-store = { git = "https://github.com/clawntl/tidy-kit" }

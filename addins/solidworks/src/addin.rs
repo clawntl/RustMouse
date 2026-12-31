@@ -12,8 +12,8 @@ use std::rc::Rc;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
-use rustmouse_options::{File, SolidWorks};
-use rustmouse_siapp::{Connection, Event};
+use tidy3dmouse_options::{File, SolidWorks};
+use tidy3dmouse_siapp::{Connection, Event};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::System::LibraryLoader::{
@@ -34,7 +34,7 @@ use crate::model::{self, Document, Drag, Dragging, Kind};
 use crate::object::Object;
 
 /// The name the server sees.
-const NAME: &str = "RustMouse for SolidWorks";
+const NAME: &str = "Tidy3DMouse for SolidWorks";
 /// The open hint for V3DCMD events (`tdxnavlib::siapp`).
 const HINTS: &[u32] = &[3];
 /// 3Dconnexion's add-in. While it is loaded, ours does nothing.
@@ -58,10 +58,12 @@ const SETTLED: Duration = Duration::from_millis(1200);
 const SKIP: usize = 64;
 
 /// The add-in's own commands (`bins/rmservice/src/commands/solidworks.tsv`).
+/// These two are in the settings files of users, from when this was called
+/// RustMouse: never change them.
 const MOVE_PARTS: &str = "RustMouse_MoveParts";
 const CENTRE_HERE: &str = "RustMouse_CentreHere";
 
-/// `V3DCMD` numbers (`rustmouse_navlib::engine::v3dcmd`, from 3Dconnexion's
+/// `V3DCMD` numbers (`tidy3dmouse_navlib::engine::v3dcmd`, from 3Dconnexion's
 /// `V3DCMD.h`).
 mod v3dcmd {
     pub const FIT: u32 = 2;
@@ -93,7 +95,7 @@ fn current() -> Option<Rc<Addin>> {
 
 /// Starts the add-in in the SolidWorks `app`, on this thread.
 pub fn start(app: Object) -> bool {
-    start_with(app, rustmouse_options::path())
+    start_with(app, tidy3dmouse_options::path())
 }
 
 /// The same with another settings file.
@@ -927,7 +929,7 @@ fn scroll(window: HWND, message: u32, lines: i32, more: i32, less: i32) {
 fn create_window() -> Option<HWND> {
     static CLASS: OnceLock<HSTRING> = OnceLock::new();
     let class = CLASS.get_or_init(|| {
-        let name = HSTRING::from("RustMouse SolidWorks");
+        let name = HSTRING::from("Tidy3DMouse SolidWorks");
         let mut module = Default::default();
         // SAFETY: an address in this module, and a complete class.
         unsafe {

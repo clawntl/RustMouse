@@ -4,7 +4,7 @@ use crate::pictures::Pictures;
 use eframe::egui::{self, ColorImage, Rect, Sense, TextureHandle, Ui, Vec2};
 use rmservice::profile::Profile;
 use rmservice::settings::{ItemText, MenuText};
-use rustmouse_radial::{Canvas, Glow, INNER, Item, MARGIN, Menu, OUTER, Theme, item_at};
+use tidy3dmouse_radial::{Canvas, Glow, INNER, Item, MARGIN, Menu, OUTER, Theme, item_at};
 
 #[derive(Default)]
 pub struct Preview {

@@ -10,9 +10,9 @@ use std::time::{Duration, Instant};
 use rmservice::device::Input;
 use rmservice::server::Device;
 use rmservice::win::{InputSender, Options, Service};
-use rustmouse_hid::VirtualKey;
-use rustmouse_spw_proto::event::kind;
 use siappdll::*;
+use tidy3dmouse_hid::VirtualKey;
+use tidy3dmouse_spw_proto::event::kind;
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DispatchMessageW, MSG, PM_REMOVE, PeekMessageW, PostMessageW, WM_CLOSE,

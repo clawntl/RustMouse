@@ -1,6 +1,6 @@
 //! What comes in from the devices, menus and bridges.
 
-use rustmouse_hid::{Axes, VirtualKey};
+use tidy3dmouse_hid::{Axes, VirtualKey};
 
 use crate::server::Device;
 
@@ -20,7 +20,7 @@ pub enum Input {
     /// SolidCraft connected or went away.
     Bridge(crate::bridge::News),
     /// An event for the client that has the device, made by an action.
-    Event(rustmouse_spw_proto::event::Event),
+    Event(tidy3dmouse_spw_proto::event::Event),
     /// The user has chosen Quit.
     Quit,
 }

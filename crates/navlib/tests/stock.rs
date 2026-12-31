@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use rustmouse_navlib::{App, Engine, Value};
+use tidy3dmouse_navlib::{App, Engine, Value};
 
 #[derive(Default)]
 struct Scene {

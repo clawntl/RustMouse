@@ -2,10 +2,10 @@
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use rustmouse_navlib::Value;
-use rustmouse_nl_proto::property::ValueType;
-use rustmouse_siapp::{Action, Image, ImageSource};
 use serde_json::{Value as Json, json};
+use tidy3dmouse_navlib::Value;
+use tidy3dmouse_nl_proto::property::ValueType;
+use tidy3dmouse_siapp::{Action, Image, ImageSource};
 
 fn transpose(m: [f64; 16]) -> [f64; 16] {
     std::array::from_fn(|i| m[i % 4 * 4 + i / 4])

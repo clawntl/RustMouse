@@ -2,7 +2,7 @@
 
 use std::ptr::{null, null_mut};
 
-use rustmouse_capi::wide;
+use tidy3dmouse_capi::wide;
 use windows_sys::Win32::Foundation::{ERROR_SUCCESS, FILETIME};
 pub use windows_sys::Win32::System::Registry::HKEY;
 use windows_sys::Win32::System::Registry::{

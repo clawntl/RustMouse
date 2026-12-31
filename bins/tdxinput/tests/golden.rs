@@ -7,7 +7,7 @@
 use std::path::Path;
 use std::process::Command;
 
-use rustmouse_dllexports::built_file;
+use tidy3dmouse_dllexports::built_file;
 
 fn golden(path: &str) -> Vec<String> {
     let file = format!("{}/tests/{path}", env!("CARGO_MANIFEST_DIR"));
@@ -103,7 +103,7 @@ fn typelib_embedded() {
 fn interfaces() {
     let out = Command::new(built_file(None, "qiprobe.exe"))
         .arg(built_file(None, "TDxInput.dll"))
-        .arg(built_file(Some("rustmouse-siappdll"), "siappdll.dll"))
+        .arg(built_file(Some("tidy3dmouse-siappdll"), "siappdll.dll"))
         .output()
         .unwrap();
     let text = String::from_utf8_lossy(&out.stdout);

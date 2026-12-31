@@ -54,7 +54,7 @@ impl Pictures {
             let size = pixels(ctx);
             let image = if name == "Onshape" {
                 let file = include_bytes!("onshape.svg");
-                let mut bgra = rustmouse_radial::draw_icon(file, size, dark)?;
+                let mut bgra = tidy3dmouse_radial::draw_icon(file, size, dark)?;
                 for p in bgra.as_chunks_mut::<4>().0 {
                     p.swap(0, 2);
                 }
@@ -97,7 +97,7 @@ impl Pictures {
                 None => icons::own(name),
             };
             let size = pixels(ctx);
-            let drawn = file.and_then(|f| rustmouse_radial::draw_icon(&f, size, dark));
+            let drawn = file.and_then(|f| tidy3dmouse_radial::draw_icon(&f, size, dark));
             let texture = drawn.map(|mut bgra| {
                 for p in bgra.as_chunks_mut::<4>().0 {
                     p.swap(0, 2);

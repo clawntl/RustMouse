@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=RustMouse Settings
+Name=Tidy3DMouse Settings
 Comment=Speeds of the 3D mouse, and a page to try it
-Exec=rustmouse-settings
-Icon=rustmouse-settings
+Exec=tidy3dmouse-settings
+Icon=tidy3dmouse-settings
 Terminal=false
-StartupWMClass=rustmouse-settings
+StartupWMClass=tidy3dmouse-settings
 Categories=Settings;HardwareSettings;
 Keywords=3D mouse;SpaceMouse;3Dconnexion;

@@ -46,7 +46,7 @@ Local copies live in the gitignored `oracle\` folder: `oracle\3Dconnexion\3DxWar
 | `3DxProfileServer.exe -Embedding` | COM activation | Profile COM server | 24 MB |
 | `Mgl3DCtlrRPCService` | Windows service, **Auto** | RPC broker | 7 MB |
 
-Shutdown [observed, 2026-12-09]: the tray icon gives the owner no way to stop the stack; they end the processes in Task Manager. After `3DxService.exe` was ended, `3DxSmartUi` kept running as an orphan. This is the behaviour RustMouse's "tray Quit really quits" requirement replaces.
+Shutdown [observed, 2026-12-09]: the tray icon gives the owner no way to stop the stack; they end the processes in Task Manager. After `3DxService.exe` was ended, `3DxSmartUi` kept running as an orphan. This is the behaviour Tidy3DMouse's "tray Quit really quits" requirement replaces.
 
 Kernel components:
 - `3dxhid` (HID filter, Manual; loads with the device)
@@ -59,7 +59,7 @@ Kernel components:
 - It is .NET Framework 4.8 WPF, assembly `3DxNS_Local` 1.1.26171.3006, namespace `NotificationServer_Local`.
 - Types: `App`, `MainWindow`, `MyNotificationActivator`, `DesktopNotificationManagerCompat`, `ShellLink`, `Placeholders`.
 - It shows Windows toasts for product news (`DefNews.xml`), firmware upgrades and new devices, using the `Global\3DxNS_Local` mutex.
-- RustMouse does not need an equivalent.
+- Tidy3DMouse does not need an equivalent.
 
 ## 4. Client to server topology [observed]
 
@@ -86,14 +86,14 @@ SolidCraft 0.59.0 (`solidcraft.exe`, SHA-256 `b8f9a1af…d7ff1`) must stay unaff
 - **HID.** It reads the device through hidapi in shared mode. It coexists with our reader and with 3DxService (§9.1, "Concurrent readers"). Its log says `3D mouse: hid 046d:c62b read through the hidraw device (driver setting Automatic)`.
 - **The 3DxWare app profile.** SolidCraft reads `%APPDATA%\3Dconnexion\3DxWare\Cfg\solidcraft-KMJ.xml` and re-applies it when the file changes (log line `3D mouse: applying updated 3DxWare axis profile`). It ignores a file over 1 MiB (`ignoring oversized 3DxWare profile`).
   - 3DxService created this file on 2026-10-27 as a keyboard/mouse-emulation profile, `InheritsFromID` `ID_Default_KMJ_Cfg`.
-  - Its last axis maps input `HIDMultiAxis_Rx` to output `HIDMouse_Wheel`, reversed. So under stock, tilting the cap in SolidCraft also produces wheel input [inferred from the profile]. RustMouse drops this emulation (CLAUDE.md requirement 1).
+  - Its last axis maps input `HIDMultiAxis_Rx` to output `HIDMouse_Wheel`, reversed. So under stock, tilting the cap in SolidCraft also produces wheel input [inferred from the profile]. Tidy3DMouse drops this emulation (CLAUDE.md requirement 1).
 - **Profile fields SolidCraft reads** [static]. Source: the parser around VA `0x14943d1f0`–`0x14943e900`; axis-name matcher at `0x14943d0f0`; quick-xml 0.41.0. Per `Axis`, it reads:
   - `Input/ActionID` and `Output/ActionID`, where `HIDMultiAxis_X`, `_Y`, `_Z`, `_Rx`, `_Ry`, `_Rz` map to axes 0–5;
   - `Enabled` and `Reversed` (case-insensitive "true");
   - `Scale` (a finite double).
   
   It also reads `OverallScale` (a double). It does not compare against `Min`, `Max`, `Grab`, `InheritsFromID` or the signature. What a non-axis output such as `HIDMouse_Wheel` does there is [unknown].
-- **Consequence for RustMouse.**
+- **Consequence for Tidy3DMouse.**
   - Leave the user's existing `Cfg\*.xml` in place (never delete it on install or uninstall).
   - If our settings UI offers axis settings for SolidCraft, write them to this file with these fields. Otherwise SolidCraft keeps reading the last values 3DxWare saved.
 - **Keys and menus (wanted: owner, 2026-12-22).** SolidCraft is open source (Apache-2.0/MIT, https://github.com/tangency-labs/solidcraft; `docs/3d-mouse.md` and `docs/book/src/guide/shortcuts.md` of `main`, read 2026-12-22, about 0.69.1). [documented, nothing tried yet]
@@ -105,7 +105,7 @@ SolidCraft 0.59.0 (`solidcraft.exe`, SHA-256 `b8f9a1af…d7ff1`) must stay unaff
   - **Done** (connects to SolidCraft 0.69.1 live): `bins/rmservice/src/bridge.rs` is the other end of the bridge. The first thing it sends after `hello` is `rest`: from the first `motion`, `rest` or `button` on, SolidCraft reads no other 3D mouse. From then on all keys and the motion are ours, at our speeds; keys that are views go as `view`, the rest are shortcuts (`commands/solidcraft.tsv`) and menus. `button` is not used. A share of 1 is a deflection of 350, and more than that is cut off, so speeds above 1 reach SolidCraft's full speed earlier but do not raise it: that is SolidCraft's own speed setting, which applies as well.
   - **Axes over the bridge** [observed live, 2026-12-22]. SolidCraft always uses `DriverMapping::object_mode` there: Ry and Rz swapped and reversed, so tilting sideways rolls and twisting spins. Read directly, it uses `solidcraft-KMJ.xml` instead, if there is one, and the one 3DxWare left here maps Ry and Rz to themselves. A user who corrected that in SolidCraft (the two axes assigned the other way round and inverted) gets the correction twice over the bridge, as these preferences apply to both. Resetting them gives over the bridge what the user had before. Do not change our axes for this: they are right for everyone else.
   - Without the bridge, menus are on keys 1–3 and Command Search on 4, and the keys SolidCraft handles itself on a SpaceMouse Pro are left to it (`Profile::handles`).
-  - **Turntable orbit gets stuck at the poles** [static, `main` of 2026-12-22, and a simulation of its formulas]. With Orbit = Turntable, `Camera::orbit` (`crates/viewport/src/camera.rs`) stops the pitch just before ±90°. `orbit_on_screen` (`crates/ui-egui/src/navigation.rs`) turns the cap's tilt by the view's roll first, and the cap's spin rolls the view. So in a view from below or above that is rolled by 90°, tilting changes only the yaw, in both directions: the view turns on the spot and does not leave the pole. Rolled by 180°, tilting works the other way round. Not rolled, it comes back. "Keep the horizon level with the 3D mouse" takes the roll out, and Orbit = Free has no limit. It is not caused by RustMouse, which sends SolidCraft no motion.
+  - **Turntable orbit gets stuck at the poles** [static, `main` of 2026-12-22, and a simulation of its formulas]. With Orbit = Turntable, `Camera::orbit` (`crates/viewport/src/camera.rs`) stops the pitch just before ±90°. `orbit_on_screen` (`crates/ui-egui/src/navigation.rs`) turns the cap's tilt by the view's roll first, and the cap's spin rolls the view. So in a view from below or above that is rolled by 90°, tilting changes only the yaw, in both directions: the view turns on the spot and does not leave the pole. Rolled by 180°, tilting works the other way round. Not rolled, it comes back. "Keep the horizon level with the 3D mouse" takes the roll out, and Orbit = Free has no limit. It is not caused by Tidy3DMouse, which sends SolidCraft no motion.
   - **Busy processor (2026-12-31).** While SolidCraft 0.78 rebuilt a design on every core, movements waited up to 0.5 s in rmservice: Windows raises the program in front from priority 8 to 10. The threads that movements pass through now run at time-critical priority, and only the newest of several waiting movements is used. `cargo run --release -p rmservice --example busy` measures it on one core: 230 to 330 ms before, 9 ms after. With 0.2.2 it works fine so far for the owner (2026-12-31). SolidCraft's own frames can still be slow, and its `screenshot` tool with a `camera` moves the user's view.
   - **Open.** Other menus for sketch, part, assembly and drawing: `context` is only in `main`, 0.69.1 does not send it. SolidCraft does not start rmservice, so that stays open together with the same question for Magellan apps.
 
@@ -121,9 +121,9 @@ OrcaSlicer (`C:\Program Files\OrcaSlicer`; `OrcaSlicer.dll` 155,810,112 bytes, n
   - **Buttons** are zeroed in report 3, except bit 8 (Roll), which passed through. The other buttons acted through 3DxWare's keystroke macros.
   - `hidmon` saw the true, unscaled reports. So the rewrite is applied only to the raw-input path.
 - **Where.** The collection's function driver is `3dxhid` (`\Driver\3dxhid` over `\Driver\HidUsb`, `oem59.inf`). `3dxhid.sys` 1.6.7.695 lives in `DriverStore\FileRepository\3dxhid.inf_amd64_0987c9a3a40724b7\`, SHA-256 `a2683f6e196df49c32265084e1751c05b73962dd1cf1e3e09d68e8e636504755`. User32's raw-input entry points in OrcaSlicer are unpatched. So the driver rewrites the reports win32k reads for raw input, using the focused app's profile [inferred: the control path from 3DxService to the driver is not decoded].
-- **Consequence for RustMouse.** RustMouse ships no kernel driver (PLAN §2), so without 3DxWare raw-input apps get the device's true reports.
+- **Consequence for Tidy3DMouse.** Tidy3DMouse ships no kernel driver (PLAN §2), so without 3DxWare raw-input apps get the device's true reports.
   - OrcaSlicer's own code expects exactly those: PrusaSlicer's `Mouse3DController` divides by 350. It applies its own speed and deadzone settings, so motion feels different from stock: at the default speeds of 1 it is much slower (owner, 2026-12-23, without 3DxWare). Its dialog (View, Show 3Dconnexion Settings, in the Prepare tab) allows Translate up to 30, Zoom and Rotation up to 10 (`Mouse3DController.hpp`/`.cpp` of OrcaSlicer's repository); the owner uses 25, 3 and 3.
-  - The keystroke macros 3DxWare ran for its buttons must come from RustMouse's per-app button actions (`SendInput`).
+  - The keystroke macros 3DxWare ran for its buttons must come from Tidy3DMouse's per-app button actions (`SendInput`).
   - OrcaSlicer will now also see the button bits that 3DxWare used to zero. What it does with them is [unknown]. Check that the two don't double up.
 
 ## 5. SpaceWare IPC (client side, `siappdll` x64) [observed]
@@ -211,7 +211,7 @@ Still [unknown]: the 0x2B V3DKey struct and SetTarget's four u32s, and the serve
 
 ### 7.1 What 3DxWare installs [observed]
 
-Read from an installed 10.9.14 (build 26171) on 2026-12-22. `bins/remove3dx` removes all of it, except for what is said below; without options it lists what it finds. It tells RustMouse's own files and registry values from theirs, which have the same names: ours are made with Rust, and `Home Directory` names our folder.
+Read from an installed 10.9.14 (build 26171) on 2026-12-22. `bins/remove3dx` removes all of it, except for what is said below; without options it lists what it finds. It tells Tidy3DMouse's own files and registry values from theirs, which have the same names: ours are made with Rust, and `Home Directory` names our folder.
 
 - **Products.** One entry that users see, "3Dconnexion 3DxWare 10" (a bundle in `ProgramData\Package Cache`, with a `QuietUninstallString`), and eleven hidden Windows Installer products: 3DxWinCore, 3DxSoftware, Navigation Library Server, Viewer, Trainer, Assembly Demo, and the add-ins for SOLIDWORKS, Solid Edge, Photoshop, Unity and Unreal. All eleven can be removed one by one with `msiexec /x`, also while the bundle is still there (2026-12-23). The bundle's `install.exe /uninstall /quiet` ends with 1618 while another program is being installed (that day SolidCraft's update), as Windows Installer does; `remove3dx` then waits, up to 10 minutes.
 - **Service and drivers.** `Mgl3DCtlrRPCService` (automatic); drivers `3dxhid`, `KMJHidMini` (`3dxkmj.sys`) and `KMJShim` (`3dxshim.sys`), from the packages `3dxhid.inf`, `3dxkmj.inf` and `winusb_dfu.inf`.
@@ -235,7 +235,7 @@ Read from an installed 10.9.14 (build 26171) on 2026-12-22. `bins/remove3dx` rem
   - it serves the `ncalrpc` endpoint `Magellan3DController` and forwards each call to the caller's session; without the service `mwmtrans.dll` serves that endpoint itself. Interface and callers: [spec/magellan.md](spec/magellan.md) §8 [static]
   - callers found: CATIA's `CATVisFoundation.dll` and the SolidWorks add-in's `TDxSW64.dll`
   - on the dev machine it is set to start automatically but was stopped with exit code 1067 (it had crashed)
-  - RustMouse needs no such service: `rmservice` serves the endpoints
+  - Tidy3DMouse needs no such service: `rmservice` serves the endpoints
 
 ## 9. Supported devices (from `3dxhid.inf`) [observed]
 
@@ -271,7 +271,7 @@ Source: `3DxWinCore\Drivers\3DxHID\Win64\3dxhid.inf`, DriverVer 04/28/2026, 1.6.
 | 256F:C668 | Keyboard Pro (rev. 2): MI_00 keyboard, MI_01..MI_05 receiver slots | &Col02 | |
 
 Notes [inferred]:
-- The filter also binds to CadMice, the Keyboard Pro and the Numpad Pro, which have no 6-DoF collection. 3DxService remaps their buttons. RustMouse enumeration filters on the Multi-axis Controller collection, so they are recognised by the table but not opened for motion; button support for them is a later phase.
+- The filter also binds to CadMice, the Keyboard Pro and the Numpad Pro, which have no 6-DoF collection. 3DxService remaps their buttons. Tidy3DMouse enumeration filters on the Multi-axis Controller collection, so they are recognised by the table but not opened for motion; button support for them is a later phase.
 - A 3D mouse paired to a universal receiver or a Keyboard Pro arrives on one of the receiver slot interfaces, under the receiver's PID. Its report format there is [unknown].
 
 ### 9.1 HID reports
@@ -285,7 +285,7 @@ Notes [inferred]:
 - Report 3: button bitmask, 6 bytes LE.
 - Button bit `n` is virtual key `V3DK = n + 1`. All 15 buttons confirmed: 0 Menu, 1 Fit, 2 T, 4 R, 5 F, 8 Roll, 12-15 keys 1-4, 22 Esc, 23 Alt, 24 Shift, 25 Ctrl, 26 Rotate.
 - Shared-mode reads work on a machine with 3DxWare 10.9.14 and `3dxhid.sys` installed [observed].
-- **Concurrent readers [observed, 2026-12-09].** `hidmon` and SolidCraft (hidapi) both received motion at the same time. With `3DxService.exe` also running, hidmon still received every report and SolidCraft behaved the same, with no doubled motion. So RustMouse can read the device in shared mode alongside other readers, the stock service included.
+- **Concurrent readers [observed, 2026-12-09].** `hidmon` and SolidCraft (hidapi) both received motion at the same time. With `3DxService.exe` also running, hidmon still received every report and SolidCraft behaved the same, with no doubled motion. So Tidy3DMouse can read the device in shared mode alongside other readers, the stock service included.
 
 **SolidCraft [static + observed, 2026-12-09].** Checked against SolidCraft 0.59.0 (`C:\Program Files\SolidCraft\solidcraft.exe`, 516 MB, SHA-256 `b8f9a1af090692c32f51daaad8da695be10bca1843e36e61a3ee6bc3aefd7ff1`). See §4.1.
 
@@ -313,7 +313,7 @@ Notes [inferred]:
 
 ## 10. Runtime oracle (Phase 2) [observed]
 
-Captured on 2026-12-09 on this machine (3DxWare 10.9.14, SpaceMouse Pro) with `tools/oracle/s80trace.js` attached to `3DxService.exe` through REA/Frida. The script hooks s80trans.dll 3.10.26171.3006 (hash in §1) at its dispatcher (RVA 0x8930), reply helper (0x2100), event send (0x2190) and its `PostMessageW` calls. Trimmed traces are golden tests in `crates/spw-proto/tests/traces/` and `oracle_traces.rs`; every request, reply, event and notification in them decodes with `rustmouse-spw-proto`, and OPEN, SiSync and events re-encode byte for byte.
+Captured on 2026-12-09 on this machine (3DxWare 10.9.14, SpaceMouse Pro) with `tools/oracle/s80trace.js` attached to `3DxService.exe` through REA/Frida. The script hooks s80trans.dll 3.10.26171.3006 (hash in §1) at its dispatcher (RVA 0x8930), reply helper (0x2100), event send (0x2190) and its `PostMessageW` calls. Trimmed traces are golden tests in `crates/spw-proto/tests/traces/` and `oracle_traces.rs`; every request, reply, event and notification in them decodes with `tidy3dmouse-spw-proto`, and OPEN, SiSync and events re-encode byte for byte.
 
 | Trace | Client | Transport | What it shows |
 |---|---|---|---|
@@ -422,4 +422,4 @@ Reading `/dev/hidraw*` as a user needs a udev rule with `TAG+="uaccess"`. spacen
 - **`3DxNLServer.app`**, the browser bridge. A launch daemon gives the loopback device the address 127.51.68.120, which macOS does not answer on by itself (Linux does).
 - Add-ins for Cinema 4D, Maya, Photoshop, SketchUp and Unreal.
 
-How the frameworks talk to the helper is not decoded, and need not be if RustMouse replaces both. Whether applications load frameworks that are signed by someone else than 3Dconnexion is [unknown]; those that load 3Dconnexion's already accept another maker's signature than their own.
+How the frameworks talk to the helper is not decoded, and need not be if Tidy3DMouse replaces both. Whether applications load frameworks that are signed by someone else than 3Dconnexion is [unknown]; those that load 3Dconnexion's already accept another maker's signature than their own.

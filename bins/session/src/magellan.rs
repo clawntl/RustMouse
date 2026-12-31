@@ -10,8 +10,8 @@ use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use rustmouse_spnavd::client::Client;
-use rustmouse_spnavd::proto::event;
+use tidy3dmouse_spnavd::client::Client;
+use tidy3dmouse_spnavd::proto::event;
 use x11rb::connection::Connection;
 use x11rb::protocol::Event;
 use x11rb::protocol::xproto::{
@@ -185,7 +185,7 @@ fn program(shared: &Shared, window: Window) -> Option<String> {
 /// Passes events of the driver on to a program.
 fn serve(shared: &Shared, window: Window, end: &Receiver<()>) -> Result<(), Failure> {
     let name = program(shared, window).unwrap_or_default();
-    let mut client = Client::open("RustMouse for older programs")?;
+    let mut client = Client::open("Tidy3DMouse for older programs")?;
     if !name.is_empty() {
         client.speak_for(&name)?;
     }

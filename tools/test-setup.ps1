@@ -1,5 +1,5 @@
-# Installs RustMouse on a computer with something like 3DxWare on it, checks
-# both, and removes RustMouse again. It changes the computer it runs on: only
+# Installs Tidy3DMouse on a computer with something like 3DxWare on it, checks
+# both, and removes Tidy3DMouse again. It changes the computer it runs on: only
 # for CI's.
 param([Parameter(Mandatory)] [string] $Setup)
 $ErrorActionPreference = 'Stop'
@@ -14,7 +14,7 @@ function Invoke-Setup($program, $options, $code = 0) {
     $process = Start-Process $program $options -PassThru
     if (-not $process.WaitForExit(240000)) { $process.Kill(); throw "$program $options does not end" }
     if ($process.ExitCode -ne $code) {
-        Get-ChildItem $log, $env:TEMP\rustmouse-remove-3dxware.log -ErrorAction SilentlyContinue | Get-Content
+        Get-ChildItem $log, $env:TEMP\tidy3dmouse-remove-3dxware.log -ErrorAction SilentlyContinue | Get-Content
         throw "$program ${options}: $($process.ExitCode), not $code"
     }
 }
@@ -54,7 +54,7 @@ Invoke-Setup $Setup "--silent --no-start --log=$log" 1
 Assert 'not without asking' ((Test-Path $theirs) -and (Test-Path "$list\Fake3DxWare"))
 
 Invoke-Setup $Setup "--silent --no-start --replace --log=$log"
-Get-Content $log, $env:TEMP\rustmouse-remove-3dxware.log
+Get-Content $log, $env:TEMP\tidy3dmouse-remove-3dxware.log
 Assert 'their entry is gone' (-not (Test-Path "$list\Fake3DxWare"))
 Assert 'their program has ended' $server.HasExited
 Assert 'their folder is gone' (-not (Test-Path $theirs))
@@ -66,7 +66,7 @@ Assert 'their registry key is gone' (-not (Test-Path 'HKLM:\SOFTWARE\3Dconnexion
 Assert 'nobody trusts their authority' (-not (Test-Path "Cert:\LocalMachine\Root\$($made.Thumbprint)"))
 Assert 'the settings of the user stay' (Test-Path "$settings\mine.xml")
 
-$folder = "$env:ProgramFiles\RustMouse"
+$folder = "$env:ProgramFiles\Tidy3DMouse"
 Assert 'the licences of the libraries are there' ((Get-Item "$folder\licenses.txt").Length -gt 100000)
 foreach ($bits in 'System32', 'SysWOW64') {
     foreach ($dll in 'siappdll', 'spwini', 'TDxNavLib') {
@@ -82,7 +82,7 @@ foreach ($view in 'SOFTWARE', 'SOFTWARE\WOW6432Node') {
 $found = & "$folder\remove3dx.exe" | Where-Object { $_ -notlike '*(settings)' }
 Assert "nothing of ours is taken for theirs: $found" ($LASTEXITCODE -eq 0 -and -not $found)
 $mine = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-function Get-Start { (Get-ItemProperty $mine -ErrorAction SilentlyContinue).RustMouse }
+function Get-Start { (Get-ItemProperty $mine -ErrorAction SilentlyContinue).Tidy3DMouse }
 Assert 'the installer itself starts nothing with Windows' (-not (Get-Start))
 $device = 'New-Object -ComObject TDxInput.Device | Out-Null; if (-not $?) { exit 1 }'
 $inUse = 'HKLM:\SOFTWARE\Classes\TDxInput.Device'
@@ -94,7 +94,7 @@ foreach ($bits in 'System32', 'SysWOW64') {
 $addin = '{1B514D2C-5C78-4873-A30B-3D05EB48E1E3}'
 $addins = "HKLM:\SOFTWARE\SolidWorks\AddIns\$addin"
 $startup = "HKCU:\SOFTWARE\SolidWorks\AddInsStartup\$addin"
-Assert 'SolidWorks finds our add-in' ((Get-ItemProperty $addins).Title -eq 'RustMouse')
+Assert 'SolidWorks finds our add-in' ((Get-ItemProperty $addins).Title -eq 'Tidy3DMouse')
 Assert 'and starts it' ((Get-Item $startup).GetValue('') -eq 1)
 # In another program, which would keep the file from being deleted.
 $make = "[Activator]::CreateInstance([Type]::GetTypeFromCLSID('$addin')) | Out-Null; if (-not `$?) { exit 1 }"
@@ -104,18 +104,18 @@ Assert 'it can be made' ($LASTEXITCODE -eq 0)
 Start-Process "$folder\3DxService.exe" '--quit' -WindowStyle Hidden
 foreach ($i in 1..80) { if (-not (Get-Process 3DxService -ErrorAction SilentlyContinue)) { break }; Start-Sleep -Milliseconds 250 }
 Assert 'the server ends when told to' (-not (Get-Process 3DxService -ErrorAction SilentlyContinue))
-Remove-ItemProperty $mine RustMouse -ErrorAction SilentlyContinue
+Remove-ItemProperty $mine Tidy3DMouse -ErrorAction SilentlyContinue
 
 # An update while the server runs.
 $ours = Start-Process "$folder\3DxService.exe" '--stay' -PassThru -WindowStyle Hidden
 Start-Sleep 2
 Assert 'the server runs' (-not $ours.HasExited)
 Assert 'it starts with Windows' ((Get-Start) -eq "`"$folder\3DxService.exe`" --stay")
-New-Item "$env:APPDATA\RustMouse" -ItemType Directory -Force | Out-Null
-Set-Content "$env:APPDATA\RustMouse\settings.json" '{"manual_start": true}'
+New-Item "$env:APPDATA\Tidy3DMouse" -ItemType Directory -Force | Out-Null
+Set-Content "$env:APPDATA\Tidy3DMouse\settings.json" '{"manual_start": true}'
 Start-Sleep 4
 Assert 'the user can switch that off' (-not (Get-Start))
-Set-Content "$env:APPDATA\RustMouse\settings.json" '{}'
+Set-Content "$env:APPDATA\Tidy3DMouse\settings.json" '{}'
 Start-Sleep 4
 Assert 'and on again' ([bool](Get-Start))
 Invoke-Setup $Setup "--silent --no-start --log=$log"
@@ -131,7 +131,7 @@ Assert 'TDxInput is not registered' (-not (Test-Path $inUse))
 Assert 'nothing is left for SolidWorks' (-not (Test-Path 'HKLM:\SOFTWARE\SolidWorks') -and -not (Test-Path 'HKCU:\SOFTWARE\SolidWorks'))
 Assert 'the registry keys are gone' (-not (Test-Path 'HKLM:\SOFTWARE\3Dconnexion') -and -not (Test-Path 'HKLM:\SOFTWARE\WOW6432Node\3Dconnexion'))
 Assert 'it no longer starts with Windows' (-not (Get-Start))
-Assert 'the settings are gone' (-not (Test-Path "$env:APPDATA\RustMouse"))
+Assert 'the settings are gone' (-not (Test-Path "$env:APPDATA\Tidy3DMouse"))
 foreach ($i in 1..80) { if (-not (Test-Path $folder)) { break }; Start-Sleep -Milliseconds 250 }
 Assert 'the folder is gone' (-not (Test-Path $folder))
 

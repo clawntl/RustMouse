@@ -4,13 +4,13 @@
 
 use std::process::Command;
 
-use rustmouse_dllexports::built_file;
+use tidy3dmouse_dllexports::built_file;
 
 fn run(script: &str) -> Vec<String> {
     let scripts = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/scripts/");
     let out = Command::new(built_file(None, "navprobe.exe"))
         .arg(built_file(None, "TDxNavLib.dll"))
-        .arg(built_file(Some("rustmouse-siappdll"), "siappdll.dll"))
+        .arg(built_file(Some("tidy3dmouse-siappdll"), "siappdll.dll"))
         .arg(format!("{scripts}{script}"))
         .output()
         .unwrap();

@@ -1,6 +1,6 @@
 # TDxInput COM API (`TDxInput.dll`)
 
-`TDxInput.dll` is an in-process COM server. It gives scripting and .NET clients a 3D mouse through dual (IDispatch) interfaces and connection-point events. Internally it is a SpaceWare client like the others. RustMouse's `bins/tdxinput` must register and implement the same CLSIDs, IIDs and dispids, and the same type library. No TDxInput app is available here, so the oracle is our own client, `bins/tdxinput/examples/tdxclient.rs`.
+`TDxInput.dll` is an in-process COM server. It gives scripting and .NET clients a 3D mouse through dual (IDispatch) interfaces and connection-point events. Internally it is a SpaceWare client like the others. Tidy3DMouse's `bins/tdxinput` must register and implement the same CLSIDs, IIDs and dispids, and the same type library. No TDxInput app is available here, so the oracle is our own client, `bins/tdxinput/examples/tdxclient.rs`.
 
 Sources:
 - `TLB`: the type library embedded in `3DxWinCore\Win64\TDxInput.dll` 1.3.26171.3006 (SHA-256 `d46e2f94…dce4bb`, FINDINGS §1), read with `LoadTypeLibEx(REGKIND_NONE)`.
@@ -74,7 +74,7 @@ The coclasses are registered under `HKCR\CLSID\{…}\InprocServer32` = `C:\Progr
    - `Type` is already `50731`, which is `0xC62B`, the SpaceMouse Pro's USB product id;
    - `IsConnected` is false.
 3. All three connection points accept an IDispatch sink. Stock queries the sink for the event IID, so the sink must answer that QueryInterface.
-4. `LoadPreferences("RustMouse TDxInput client")` then `Connect()` opens a second SpaceWare connection **named after the preferences**, with no V3DCMD hints. After that, `IsConnected` is true, as **1**, not `VARIANT_TRUE` (-1).
+4. `LoadPreferences("Tidy3DMouse TDxInput client")` then `Connect()` opens a second SpaceWare connection **named after the preferences**, with no V3DCMD hints. After that, `IsConnected` is true, as **1**, not `VARIANT_TRUE` (-1).
 5. **Keyboard.**
    - `Keys` and `ProgrammableKeys` are both 15.
    - Key n is siapp button number n (the bit index in the button mask), so blank entries are unused bits.

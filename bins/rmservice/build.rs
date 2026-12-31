@@ -1,8 +1,8 @@
 //! Gives the program its icon, which the tray and the Task Manager show. The
-//! drawing is `packaging/rustmouse.svg`.
+//! drawing is `packaging/tidy3dmouse.svg`.
 
 fn main() {
-    const ICON: &str = "../../packaging/rustmouse.ico";
+    const ICON: &str = "../../packaging/tidy3dmouse.ico";
     println!("cargo:rerun-if-changed={ICON}");
     if std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "windows") {
         let done = winresource::WindowsResource::new().set_icon(ICON).compile();

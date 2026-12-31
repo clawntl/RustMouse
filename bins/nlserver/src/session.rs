@@ -6,12 +6,12 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 
 use TDxNavLib::{Navigation, find_property};
-use rustmouse_nl_proto::DecodeError;
-use rustmouse_nl_proto::navlib::{
+use serde_json::{Map, Value as Json, json};
+use tidy3dmouse_nl_proto::DecodeError;
+use tidy3dmouse_nl_proto::navlib::{
     ClientCall, PREFIX_3DCONNEXION, PREFIX_3DX_RPC, controller_instance,
 };
-use rustmouse_nl_proto::wamp::{Message, PROTOCOL_VERSION, Prefixes, STOCK_SERVER_IDENT};
-use serde_json::{Map, Value as Json, json};
+use tidy3dmouse_nl_proto::wamp::{Message, PROTOCOL_VERSION, Prefixes, STOCK_SERVER_IDENT};
 
 use crate::convert;
 use crate::page::{App, Link, Page, random, random_id};

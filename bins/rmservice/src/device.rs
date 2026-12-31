@@ -10,9 +10,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use rustmouse_hid::devices::ButtonMap;
-use rustmouse_hid::win::{Device as HidDevice, DeviceInfo, enumerate};
-use rustmouse_hid::{Decoder, Event, button_to_vkey};
+use tidy3dmouse_hid::devices::ButtonMap;
+use tidy3dmouse_hid::win::{Device as HidDevice, DeviceInfo, enumerate};
+use tidy3dmouse_hid::{Decoder, Event, button_to_vkey};
 
 pub use crate::input::Input;
 use crate::server::Device;

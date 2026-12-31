@@ -1,6 +1,6 @@
 # Browser bridge (`3DxNLServer`) protocol
 
-Web 3D apps (Onshape and others built on 3Dconnexion's JavaScript client, `3dconnexion.js`) talk to the device through a local bridge, `3DxNLServer.exe`. The bridge then reaches the driver as an ordinary SpaceWare client. RustMouse's `nlserver` must speak both sides. Codecs: `rustmouse-nl-proto`. Golden test: `crates/nl-proto/tests/traces/onshape.wamp`.
+Web 3D apps (Onshape and others built on 3Dconnexion's JavaScript client, `3dconnexion.js`) talk to the device through a local bridge, `3DxNLServer.exe`. The bridge then reaches the driver as an ordinary SpaceWare client. Tidy3DMouse's `nlserver` must speak both sides. Codecs: `tidy3dmouse-nl-proto`. Golden test: `crates/nl-proto/tests/traces/onshape.wamp`.
 
 Sources:
 - `N`: `3DxNLServer\bin\3dxnlserver.exe` (x86) 1.5.25282.21893, SHA-256 `a771eb6633c5b271661b7cd1efe80ce8e01b5482bd933ea8aac8d2aabc8b7493` (3DxWare 10.9.14), strings.
@@ -102,7 +102,7 @@ Message details [trace]:
    - `rowMajorOrder: false` means matrices are column-major.
 5. The page SUBSCRIBEs to `3dconnexion:3dcontroller/<n>`.
 
-The stock server made its first call into the page (`self:update hit.selectionOnly false`) **before** it sent the step-4 result, so before the page subscribed. That call was never answered. A RustMouse bridge should hold page calls until the SUBSCRIBE.
+The stock server made its first call into the page (`self:update hit.selectionOnly false`) **before** it sent the step-4 result, so before the page subscribed. That call was never answered. A Tidy3DMouse bridge should hold page calls until the SUBSCRIBE.
 
 ### 3.2 Page → server: `3dx_rpc:update`
 
@@ -172,7 +172,7 @@ Properties are NavLib properties (the same names as the TDxNavLib C API):
 
 `UdTrans\3DxNLServerTrans.dll` exists too, but in this session the bridge's traffic went through s80trans. [unknown] What `3DxNLServerTrans` carries.
 
-## 5. RustMouse's bridge
+## 5. Tidy3DMouse's bridge
 
 `bins/nlserver` hosts our `tdxnavlib` as a Rust library (`Navigation`, `Client`), as the stock one hosts `TDxNavLib.dll`. Each controller is one navigation instance, and the page is its app. `bins/nlserver/tests/session.rs` runs a whole session over TLS on our siappdll and rmservice, with Onshape's recorded answers.
 
@@ -188,7 +188,7 @@ Deliberate differences from stock:
 
 **Origins.** Any Origin is accepted and echoed. A page gets nothing but the device's motion and buttons, and only while it says that it has the focus and its browser is in front.
 
-**Certificates** (`src/cert.rs`). `3DxService.exe --set-up-web` (the button in the settings window) makes them, keeps them in `%LOCALAPPDATA%\RustMouse\web`, and adds the CA to the current user's Root store; Windows asks first. `--remove-web` undoes both.
+**Certificates** (`src/cert.rs`). `3DxService.exe --set-up-web` (the button in the settings window) makes them, keeps them in `%LOCALAPPDATA%\Tidy3DMouse\web`, and adds the CA to the current user's Root store; Windows asks first. `--remove-web` undoes both.
 - The CA is limited to 127.51.68.120 by a critical name constraint.
 - Its private key is never written to disk and is gone once it has signed the one server certificate, so nobody can sign another.
 - They last five years.
@@ -196,6 +196,6 @@ Deliberate differences from stock:
 
 Error replies use the stock bridge's URIs (`wamp.error.*`, `com.3dconnexion.wamp.error.unknown_connexion`: `N`, strings). [unknown] Which one stock uses when.
 
-**Where it runs** (`src/host.rs`). In RustMouse's server, `rmservice`, on threads of its own; there is no separate program (owner's decision, 2026-12-22). It listens as soon as there is a certificate, and stops when that goes. An error or a panic in it ends only the bridge, which tries again after 30 seconds; applications do not notice. The server starts with Windows, so a browser finds the bridge. Checked on the dev machine: it listens on both ports next to the SpaceWare, Magellan and SolidCraft sides, and `--quit` ends all of it. Not yet tried live with Onshape in this form.
+**Where it runs** (`src/host.rs`). In Tidy3DMouse's server, `rmservice`, on threads of its own; there is no separate program (owner's decision, 2026-12-22). It listens as soon as there is a certificate, and stops when that goes. An error or a panic in it ends only the bridge, which tries again after 30 seconds; applications do not notice. The server starts with Windows, so a browser finds the bridge. Checked on the dev machine: it listens on both ports next to the SpaceWare, Magellan and SolidCraft sides, and `--quit` ends all of it. Not yet tried live with Onshape in this form.
 
-On Linux the same bridge runs in `rustmouse-session` ([spnav.md](spnav.md) §5). `--set-up-web` puts the authority into the databases of the user's browsers with NSS' `certutil` (`bins/nlserver/src/trust/linux.rs`). Onshape only looks for a 3D mouse where the browser says that it runs on Windows or a Mac, so the bridge serves a user script at `https://127.51.68.120:8181/rustmouse.user.js` that says so to Onshape's pages, after how the project spacenav-ws gets around it [not tried with Onshape].
+On Linux the same bridge runs in `tidy3dmouse-session` ([spnav.md](spnav.md) §5). `--set-up-web` puts the authority into the databases of the user's browsers with NSS' `certutil` (`bins/nlserver/src/trust/linux.rs`). Onshape only looks for a 3D mouse where the browser says that it runs on Windows or a Mac, so the bridge serves a user script at `https://127.51.68.120:8181/tidy3dmouse.user.js` that says so to Onshape's pages, after how the project spacenav-ws gets around it [not tried with Onshape].

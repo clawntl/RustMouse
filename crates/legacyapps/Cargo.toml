@@ -1,5 +1,5 @@
 [package]
-name = "rustmouse-legacyapps"
+name = "tidy3dmouse-legacyapps"
 description = "Scroll/zoom/pan emulation for applications without native 3D mouse support"
 version.workspace = true
 edition.workspace = true

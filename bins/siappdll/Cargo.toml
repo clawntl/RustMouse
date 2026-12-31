@@ -1,5 +1,5 @@
 [package]
-name = "rustmouse-siappdll"
+name = "tidy3dmouse-siappdll"
 description = "Drop-in siappdll.dll: SiApp client API (x64 and x86)"
 version.workspace = true
 edition.workspace = true
@@ -16,12 +16,12 @@ crate-type = ["cdylib", "rlib"]
 workspace = true
 
 [build-dependencies]
-rustmouse-dllexports = { path = "../../crates/dllexports" }
+tidy3dmouse-dllexports = { path = "../../crates/dllexports" }
 
 [dependencies]
-rustmouse-appext = { path = "../../crates/appext" }
-rustmouse-capi = { path = "../../crates/capi" }
-rustmouse-spw-proto = { path = "../../crates/spw-proto" }
+tidy3dmouse-appext = { path = "../../crates/appext" }
+tidy3dmouse-capi = { path = "../../crates/capi" }
+tidy3dmouse-spw-proto = { path = "../../crates/spw-proto" }
 
 [target."cfg(windows)".dependencies]
 windows-sys = { version = "0.101.0", features = [
@@ -44,6 +44,6 @@ windows-sys = { version = "0.101.0", features = [
 
 [target."cfg(windows)".dev-dependencies]
 rmservice = { path = "../rmservice" }
-rustmouse-hid = { path = "../../crates/hid" }
-rustmouse-dllexports = { path = "../../crates/dllexports" }
+tidy3dmouse-hid = { path = "../../crates/hid" }
+tidy3dmouse-dllexports = { path = "../../crates/dllexports" }
 windows-sys = { version = "0.101.0", features = ["Win32_System_LibraryLoader"] }

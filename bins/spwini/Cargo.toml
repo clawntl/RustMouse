@@ -1,5 +1,5 @@
 [package]
-name = "rustmouse-spwini"
+name = "tidy3dmouse-spwini"
 description = "Drop-in spwini.dll: configuration and home-directory helpers (x64 and x86)"
 version.workspace = true
 edition.workspace = true
@@ -16,10 +16,10 @@ crate-type = ["cdylib", "rlib"]
 workspace = true
 
 [build-dependencies]
-rustmouse-dllexports = { path = "../../crates/dllexports" }
+tidy3dmouse-dllexports = { path = "../../crates/dllexports" }
 
 [dependencies]
-rustmouse-capi = { path = "../../crates/capi" }
+tidy3dmouse-capi = { path = "../../crates/capi" }
 
 [target."cfg(windows)".dependencies]
 windows-sys = { version = "0.101.0", features = [
@@ -34,4 +34,4 @@ windows-sys = { version = "0.101.0", features = [
 windows-sys = { version = "0.101.0", features = ["Win32_System_LibraryLoader"] }
 
 [dev-dependencies]
-rustmouse-dllexports = { path = "../../crates/dllexports" }
+tidy3dmouse-dllexports = { path = "../../crates/dllexports" }

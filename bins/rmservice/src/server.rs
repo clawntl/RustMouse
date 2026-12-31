@@ -8,20 +8,20 @@
 
 use std::collections::VecDeque;
 
-use rustmouse_hid::report::led_report;
-use rustmouse_hid::{Axes, VirtualKey};
-use rustmouse_spw_proto::codec::utf16z;
-use rustmouse_spw_proto::command::{
+use tidy3dmouse_hid::report::led_report;
+use tidy3dmouse_hid::{Axes, VirtualKey};
+use tidy3dmouse_spw_proto::codec::utf16z;
+use tidy3dmouse_spw_proto::command::{
     DevPort, DeviceInfoReply, DevicePortReply, DriverInfoReply, HandshakeReply, NAME_LEN,
     OpenPortReply, OpenReply, OpenRequest, split_handle,
 };
-use rustmouse_spw_proto::event::{DEFAULT_PERIOD, Event, SpwEvent, kind};
-use rustmouse_spw_proto::magellan::{
+use tidy3dmouse_spw_proto::event::{DEFAULT_PERIOD, Event, SpwEvent, kind};
+use tidy3dmouse_spw_proto::magellan::{
     COPYDATA_APP_ACTION, COPYDATA_TAG, COPYDATA_V3DCMD, DEVICE_PORT_LPARAM, ServerSync, app_sync,
     button_press_lparam, command, message, server_sync,
 };
-use rustmouse_spw_proto::sync::{Opcode, SyncPacket, SyncReply, item, server_hash_code, wstr_at};
-use rustmouse_spw_proto::{Command, DecodeError, HandleWidth, OpenTarget, Reader, Writer};
+use tidy3dmouse_spw_proto::sync::{Opcode, SyncPacket, SyncReply, item, server_hash_code, wstr_at};
+use tidy3dmouse_spw_proto::{Command, DecodeError, HandleWidth, OpenTarget, Reader, Writer};
 
 use crate::bridge;
 use crate::profile::{self, Action, Click, KeyStroke, Menu, Motion, Profile};
@@ -388,7 +388,7 @@ enum Hint {
 fn parse_hints(blob: &[u8]) -> Vec<(HintKey, Hint)> {
     fn text(r: &mut Reader<'_>) -> Result<String, DecodeError> {
         let n = r.u32()? as usize;
-        Ok(rustmouse_spw_proto::codec::from_utf16z(r.bytes(n)?))
+        Ok(tidy3dmouse_spw_proto::codec::from_utf16z(r.bytes(n)?))
     }
     fn entry(r: &mut Reader<'_>) -> Result<(HintKey, Hint), DecodeError> {
         let key = match r.u32()? {
@@ -1647,7 +1647,7 @@ impl Server {
         }
     }
 
-    /// Does an action that RustMouse does itself. `false` if it is another.
+    /// Does an action that Tidy3DMouse does itself. `false` if it is another.
     fn ours(&mut self, action: Action, p: &mut impl Platform) -> bool {
         match action {
             Action::Keys(keys) => p.type_keys(keys),
@@ -2094,7 +2094,7 @@ fn driver_info() -> DriverInfoReply {
         minor: 9,
         build: 14,
         version: "3DxWinCore Driver".into(),
-        date: concat!("RustMouse ", env!("CARGO_PKG_VERSION")).into(),
+        date: concat!("Tidy3DMouse ", env!("CARGO_PKG_VERSION")).into(),
     }
 }
 

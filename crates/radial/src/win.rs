@@ -241,7 +241,7 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
 
 fn run(menu: Menu, control: &Control) -> Result<(Option<usize>, Shown)> {
     static CLASS: Once = Once::new();
-    let class = w!("RustMouse Radial Menu");
+    let class = w!("Tidy3DMouse Radial Menu");
     let count = menu.items.len();
     // SAFETY: plain calls with valid pointers to local structures; the
     // window and hooks belong to this thread, which pumps their messages.
@@ -285,7 +285,7 @@ fn run(menu: Menu, control: &Control) -> Result<(Option<usize>, Shown)> {
         let window = Window(CreateWindowExW(
             WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
             class,
-            w!("RustMouse"),
+            w!("Tidy3DMouse"),
             WS_POPUP,
             0,
             0,

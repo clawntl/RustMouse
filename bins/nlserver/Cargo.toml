@@ -1,5 +1,5 @@
 [package]
-name = "rustmouse-nlserver"
+name = "tidy3dmouse-nlserver"
 description = "Browser bridge: WSS/WAMP server for web 3D applications"
 version.workspace = true
 edition.workspace = true
@@ -18,10 +18,11 @@ workspace = true
 base64 = "0.23"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
-rustmouse-navlib = { path = "../../crates/navlib" }
-rustmouse-nl-proto = { path = "../../crates/nl-proto" }
-rustmouse-siapp = { path = "../../crates/siapp" }
-rustmouse-tdxnavlib = { path = "../tdxnavlib" }
+tidy3dmouse-logs = { path = "../../crates/logs" }
+tidy3dmouse-navlib = { path = "../../crates/navlib" }
+tidy3dmouse-nl-proto = { path = "../../crates/nl-proto" }
+tidy3dmouse-siapp = { path = "../../crates/siapp" }
+tidy3dmouse-tdxnavlib = { path = "../tdxnavlib" }
 serde_json = "1"
 time = { version = "0.3", default-features = false, features = ["std"] }
 tokio = { version = "1", default-features = false, features = ["rt", "net", "time", "sync", "macros", "io-util"] }
@@ -34,12 +35,12 @@ windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Secu
 
 [dev-dependencies]
 rmservice = { path = "../rmservice" }
-rustmouse-hid = { path = "../../crates/hid" }
-rustmouse-spw-proto = { path = "../../crates/spw-proto" }
+tidy3dmouse-hid = { path = "../../crates/hid" }
+tidy3dmouse-spw-proto = { path = "../../crates/spw-proto" }
 
 [target."cfg(windows)".dev-dependencies]
-rustmouse-capi = { path = "../../crates/capi" }
-rustmouse-dllexports = { path = "../../crates/dllexports" }
+tidy3dmouse-capi = { path = "../../crates/capi" }
+tidy3dmouse-dllexports = { path = "../../crates/dllexports" }
 # Its DLL, for tests/session.rs.
-rustmouse-siappdll = { path = "../siappdll" }
+tidy3dmouse-siappdll = { path = "../siappdll" }
 windows-sys = { version = "0.101.0", features = ["Win32_System_LibraryLoader"] }

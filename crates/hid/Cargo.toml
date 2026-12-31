@@ -1,5 +1,5 @@
 [package]
-name = "rustmouse-hid"
+name = "tidy3dmouse-hid"
 description = "Device layer: HID enumeration, per-PID report decoding, hot-plug, LEDs/LCD"
 version.workspace = true
 edition.workspace = true

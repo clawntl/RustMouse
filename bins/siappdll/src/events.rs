@@ -8,9 +8,9 @@
 //! Left out: the stock DLL also merges queued touch events (type 0x16);
 //! here each is delivered on its own.
 
-use rustmouse_spw_proto::Command;
-use rustmouse_spw_proto::event::{DEFAULT_PERIOD, kind};
-use rustmouse_spw_proto::ring::{ERR_CORRUPT, Notification, NotifyKind};
+use tidy3dmouse_spw_proto::Command;
+use tidy3dmouse_spw_proto::event::{DEFAULT_PERIOD, kind};
+use tidy3dmouse_spw_proto::ring::{ERR_CORRUPT, Notification, NotifyKind};
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::Media::timeGetTime;
 use windows_sys::Win32::UI::WindowsAndMessaging::{MSG, PM_REMOVE, PeekMessageW};

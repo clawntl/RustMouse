@@ -1,4 +1,4 @@
-//! Removes 3DxWare completely, before RustMouse is installed: first with
+//! Removes 3DxWare completely, before Tidy3DMouse is installed: first with
 //! 3Dconnexion's own uninstallers, then what those leave behind.
 //!
 //! - Without options it lists what it finds, and changes nothing.
@@ -7,9 +7,9 @@
 //!
 //! The exit code is 0 if everything is gone, 3 if the rest goes when Windows
 //! starts the next time, 1 if something stayed, and 2 for a wrong option or
-//! without an administrator's rights. RustMouse's installer (`remover` in
+//! without an administrator's rights. Tidy3DMouse's installer (`remover` in
 //! `tidy.toml`) relies on that. What it did is in
-//! `rustmouse-remove-3dxware.log` in the folder for temporary files.
+//! `tidy3dmouse-remove-3dxware.log` in the folder for temporary files.
 //!
 //! What 3DxWare installs was read from an installed 10.9.14 (build 26171), see
 //! docs/FINDINGS.md §7.1.

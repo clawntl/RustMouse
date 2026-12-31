@@ -199,14 +199,14 @@ fn entries(path: &str) -> Vec<Entry> {
     use Data::{Number, Text};
     let [(machine, class), (_, addin), (user, startup)] = keys();
     let server = format!(r"{class}\InprocServer32");
-    let title = "RustMouse";
+    let title = "Tidy3DMouse";
     let description = "Uses 3Dconnexion's 3D mice in SolidWorks";
     vec![
         (
             machine,
             class,
             None,
-            Text("RustMouse for SolidWorks".into()),
+            Text("Tidy3DMouse for SolidWorks".into()),
         ),
         (machine, server.clone(), None, Text(path.into())),
         (
@@ -319,7 +319,7 @@ mod tests {
         let id = "{1B514D2C-5C78-4873-A30B-3D05EB48E1E3}";
         let keys = keys();
         assert!(keys.iter().all(|(_, k)| k.ends_with(id)));
-        let entries = entries(r"C:\x\RustMouseSW.dll");
+        let entries = entries(r"C:\x\Tidy3DMouseSW.dll");
         for (root, key, ..) in &entries {
             assert!(
                 keys.iter()

@@ -1,5 +1,5 @@
 //! Browser bridge wire protocol: what web apps such as Onshape speak to
-//! `3DxNLServer.exe`, the stock bridge the RustMouse `nlserver` replaces.
+//! `3DxNLServer.exe`, the stock bridge the Tidy3DMouse `nlserver` replaces.
 //!
 //! Layers (full description: `docs/spec/nlproxy.md`):
 //! 1. [`discovery`]: `GET https://127.51.68.120:8181/3dconnexion/nlproxy`

@@ -6,11 +6,11 @@
 
 use std::collections::HashMap;
 
-use rustmouse_nl_proto::navlib::{
+use serde_json::{Value, json};
+use tidy3dmouse_nl_proto::navlib::{
     self, ClientCall, PropertyOp, ServerCall, controller_instance, controller_topic,
 };
-use rustmouse_nl_proto::wamp::{Message, PROTOCOL_VERSION, Prefixes, STOCK_SERVER_IDENT};
-use serde_json::{Value, json};
+use tidy3dmouse_nl_proto::wamp::{Message, PROTOCOL_VERSION, Prefixes, STOCK_SERVER_IDENT};
 
 struct Rec {
     dir: String,

@@ -1,6 +1,6 @@
 # Magellan window-message transport
 
-This is the legacy protocol that Magellan-era apps use. They never load siappdll. Instead they talk to a hidden server window through registered window messages and `WM_COPYDATA`. In the stock stack, `UdTrans\mwmtrans.dll` serves it inside `3DxService.exe`. RustMouse must serve it too (hard requirement 1). The codecs are in `rustmouse-spw-proto::magellan`.
+This is the legacy protocol that Magellan-era apps use. They never load siappdll. Instead they talk to a hidden server window through registered window messages and `WM_COPYDATA`. In the stock stack, `UdTrans\mwmtrans.dll` serves it inside `3DxService.exe`. Tidy3DMouse must serve it too (hard requirement 1). The codecs are in `tidy3dmouse-spw-proto::magellan`.
 
 **Source.** `UdTrans\mwmtrans.dll` 2.8.26171.3006, x64, SHA-256 `c3e6c7e363cfa89acecf7dddaef2de806d5f19b563026e0a7b189cc26f744018` (3DxWare 10.9.14). The addresses below are VAs at image base 0x180000000 and are tagged **M**. A **[trace]** tag means the fact was confirmed against a capture of `Cube3D.exe` taken with a SpaceMouse Pro on 2026-12-09, using `tools/oracle/mwmtrace.js`. That capture is the golden test `crates/spw-proto/tests/traces/cube3d-magellan.trace`.
 
@@ -131,7 +131,7 @@ The strings in these packets are UTF-16 and NUL-terminated. `size` includes 2 mo
 - How the device type (1 for a SpaceMouse Pro) is derived.
 - Why Fit and keys 1–4 produced nothing in Cube3D. In SolidWorks they work (§4), so this is Cube3D's profile.
 - `kmjtrans.dll`, the other legacy transport (out of scope).
-- When a zero sample is posted while the left mouse button is down, the stock server can wait for the button to come up and then send a short extra motion and another zero (`0x1800069d0`, reached from `0x180006c20`). The condition for that is not decoded, and RustMouse does not do it. It may matter to CATIA, which is not available to test.
+- When a zero sample is posted while the left mouse button is down, the stock server can wait for the button to come up and then send a short extra motion and another zero (`0x1800069d0`, reached from `0x180006c20`). The condition for that is not decoded, and Tidy3DMouse does not do it. It may matter to CATIA, which is not available to test.
 
 ## 8. RPC interface
 
@@ -147,7 +147,7 @@ CATIA and the other Dassault apps built on `CATVisFoundation.dll` ask for the dr
 | 3 | – | i16 × 6: the last sample `[tx, ty, −tz, rx, ry, −rz]`, not scaled |
 | 4 | u32 x, y, z | u32: the answer to a challenge (`0x180002a20`) |
 
-The answer to the challenge also depends on the ANSI user name, so the app and the driver must run as the same user. Both functions are in `rustmouse-spw-proto::magellan_rpc`; the tests check them against CATIA's own form of the formula.
+The answer to the challenge also depends on the ANSI user name, so the app and the driver must run as the same user. Both functions are in `tidy3dmouse-spw-proto::magellan_rpc`; the tests check them against CATIA's own form of the formula.
 
 **CATIA** (`CATVisFoundation.dll`, `32d7cc63…1d75`, `0x18014b1a0`) **[static]**:
 
@@ -156,7 +156,7 @@ The answer to the challenge also depends on the ANSI user name, so the app and t
 3. It posts 0x6C2F and 0x6C3A to the window, and from then on uses the window messages.
 4. If the RPC fails, it looks for a window of class `MAGELLAN_3D_CONTROLLER`. Without one it reads the device itself (raw input). **With one it has no 3D mouse at all**, so a server must offer both or neither.
 
-### 8.1 RustMouse
+### 8.1 Tidy3DMouse
 
 `bins/rmservice` serves both (`magellan.rs`, `rpc.rs`); there is no broker service.
 
@@ -164,6 +164,6 @@ The answer to the challenge also depends on the ANSI user name, so the app and t
 - Buttons go to `SLDWORKS.EXE` as V3DCMDs and to every other app as button messages, as in the traces. Stock decides by application profile (Phase 10). Keys 1–4 go to SolidWorks as its own commands, by document type (`rmservice/src/profile.rs`).
 - `WM_COPYDATA` is sent from its own thread with a 2 s limit, so an app that hangs does not stop the server.
 - Registered apps and RPC calls keep the server running; it exits when idle, as for the SpaceWare transport.
-- **Open:** these apps never start the driver. Stock relies on its Run key, which RustMouse does not use. The server announces itself with 0x6C38 when it starts, so SolidWorks can be running already; how it gets started is for the installer phase.
+- **Open:** these apps never start the driver. Stock relies on its Run key, which Tidy3DMouse does not use. The server announces itself with 0x6C38 when it starts, so SolidWorks can be running already; how it gets started is for the installer phase.
 
 **Tests:** `bins/rmservice/tests/replay.rs` replays the Cube3D and SolidWorks traces and compares every message except the end of motion that the traces leave out, and the zero sample SolidWorks got when it registered. `tests/ipc.rs` runs CATIA's start sequence on a private endpoint. Forwarding between two login sessions is not tested, and neither is CATIA itself.

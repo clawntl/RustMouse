@@ -8,9 +8,9 @@ use std::ptr::null_mut;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicI32, Ordering};
 
-use rustmouse_spw_proto::command::{DevPort, DeviceInfoReply, DevicePortReply, DriverInfoReply};
-use rustmouse_spw_proto::event::kind;
-use rustmouse_spw_proto::{Command, OpenTarget, Reader, Writer};
+use tidy3dmouse_spw_proto::command::{DevPort, DeviceInfoReply, DevicePortReply, DriverInfoReply};
+use tidy3dmouse_spw_proto::event::kind;
+use tidy3dmouse_spw_proto::{Command, OpenTarget, Reader, Writer};
 use windows_sys::Win32::Globalization::{CP_ACP, MultiByteToWideChar, WideCharToMultiByte};
 use windows_sys::Win32::UI::Shell::ExtractIconW;
 use windows_sys::Win32::UI::WindowsAndMessaging::HICON;

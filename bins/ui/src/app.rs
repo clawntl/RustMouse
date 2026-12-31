@@ -12,10 +12,10 @@ use rmservice::profile::{self, PROFILES, Profile};
 use rmservice::settings::{
     self, Does, Light, Look, Press, Program, SPEED, Settings, Speed, key_name,
 };
-use rustmouse_hid::VirtualKey;
 use tidy_store::Store;
 use tidy_ui::{Button, Choice, Glyph, Icon, Row, Status};
 use tidy_update_ui::{Asked, Options, Updates, update};
+use tidy3dmouse_hid::VirtualKey;
 
 use crate::device::{self, Device, Picture};
 use crate::editor::{self, Editor};
@@ -35,7 +35,7 @@ enum Page {
     App(String),
     /// To try the device.
     Test,
-    /// Those of RustMouse itself.
+    /// Those of Tidy3DMouse itself.
     Settings,
 }
 
@@ -47,7 +47,7 @@ enum Tab {
     Options,
 }
 
-/// The parts of the page for RustMouse itself.
+/// The parts of the page for Tidy3DMouse itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Section {
     General,
@@ -117,7 +117,7 @@ impl Window {
             && !self.store.value.manual_start
             && let Err(e) = system::run_server(system::STAY)
         {
-            self.error = Some(format!("RustMouse's server does not start: {e}"));
+            self.error = Some(format!("Tidy3DMouse's server does not start: {e}"));
         }
         let watched = || news::watch_devices(ctx.clone(), self.connected.clone());
         self.watched = watch.then(watched);
@@ -444,7 +444,7 @@ impl Window {
         }
     }
 
-    /// The page for RustMouse itself.
+    /// The page for Tidy3DMouse itself.
     fn own_settings(&mut self, ui: &mut Ui) {
         tidy_ui::heading(ui, "Settings", "");
         if UPDATES {
@@ -494,9 +494,9 @@ impl Window {
         });
         tidy_ui::card(ui, Some("About"), |ui| {
             let version = concat!("Version ", env!("CARGO_PKG_VERSION"));
-            tidy_ui::row(ui, "RustMouse", version, |ui| {
+            tidy_ui::row(ui, "Tidy3DMouse", version, |ui| {
                 if tidy_ui::button(ui, "View on GitHub", Button::Normal).clicked() {
-                    let page = concat!("https://github.com/", "clawntl/RustMouse");
+                    let page = concat!("https://github.com/", "clawntl/Tidy3DMouse");
                     if let Err(e) = update::open_page(page) {
                         self.error = Some(format!("The browser does not open: {e}"));
                     }
@@ -545,7 +545,9 @@ impl Window {
             if button.clicked() && self.live {
                 match system::run_server(&[option]) {
                     Ok(child) => self.web = Some(child),
-                    Err(e) => self.error = Some(format!("RustMouse's server does not start: {e}")),
+                    Err(e) => {
+                        self.error = Some(format!("Tidy3DMouse's server does not start: {e}"))
+                    }
                 }
             }
         });
@@ -626,7 +628,7 @@ impl Window {
                  Preferences, Input, 3D mouse. Until then only buttons 1 to 4 work from here."
             }
             SOLIDWORKS if self.tab == Tab::Options => {
-                "For RustMouse's add-in in SolidWorks, from the next movement on."
+                "For Tidy3DMouse's add-in in SolidWorks, from the next movement on."
             }
             app if own => app,
             _ => "",
@@ -758,10 +760,10 @@ impl Window {
         if !self.device.keys_known() {
             tidy_ui::title(ui, &self.device.name);
             let text = if self.device.has_cap() {
-                "RustMouse does not know yet which signal belongs to which button of this \
+                "Tidy3DMouse does not know yet which signal belongs to which button of this \
                  model, so they cannot be set up. The cap works, with the speeds."
             } else {
-                "RustMouse does not change the buttons and keys of this model yet."
+                "Tidy3DMouse does not change the buttons and keys of this model yet."
             };
             tidy_ui::note(ui, text);
             return;
@@ -946,7 +948,7 @@ impl Window {
             Some(Does::Click(click)) => editor::click_title(*click).into(),
             Some(Does::Motion(motion)) => editor::motion_title(*motion).into(),
             Some(Does::Menu(menu)) => format!("Menu: {}", menu.title),
-            Some(Does::Settings) => "RustMouse settings".into(),
+            Some(Does::Settings) => "Tidy3DMouse settings".into(),
         }
     }
 }
@@ -1176,9 +1178,9 @@ fn name_of(path: &Path) -> Option<String> {
     let exe = path.file_name()?.to_str()?;
     let name = system::app_name(exe);
     let ours = [
-        "rustmouse-settings",
-        "rustmouse-session",
-        "rustmouse-settings.exe",
+        "tidy3dmouse-settings",
+        "tidy3dmouse-session",
+        "tidy3dmouse-settings.exe",
         "rmservice.exe",
         "3dxservice.exe",
     ];
@@ -1224,12 +1226,12 @@ fn options(settings: &Settings) -> Options {
 
 /// `api` is where GitHub is, for tests.
 fn updates(api: Option<String>) -> Updates {
-    let repo = "clawntl/RustMouse";
+    let repo = "clawntl/Tidy3DMouse";
     let version = env!("CARGO_PKG_VERSION");
-    let mut app = update::App::new(repo, "rustmouse-settings", version);
+    let mut app = update::App::new(repo, "tidy3dmouse-settings", version);
     app.files = vec!["3DxService.exe".into()];
     app.api = api.unwrap_or(app.api);
-    Updates::new("RustMouse", app)
+    Updates::new("Tidy3DMouse", app)
 }
 
 fn bank_icon(bank: &str) -> Glyph {
@@ -1367,7 +1369,7 @@ mod tests {
 
     impl Test {
         fn new(name: &str) -> Self {
-            let name = format!("rustmouse-ui-{name}-{}", std::process::id());
+            let name = format!("tidy3dmouse-ui-{name}-{}", std::process::id());
             let folder = std::env::temp_dir().join(name);
             let path = folder.join("settings.json");
             let window = Harness::builder()
@@ -1710,12 +1712,12 @@ mod tests {
             programs: vec![
                 program("A Tool", "tool-bin"),
                 program("PCB Editor", "pcbnew"),
-                program("RustMouse Settings", "rustmouse-settings"),
+                program("Tidy3DMouse Settings", "tidy3dmouse-settings"),
             ],
             search: String::new(),
         });
         t.window.run();
-        for ours in ["PCB Editor", "RustMouse Settings"] {
+        for ours in ["PCB Editor", "Tidy3DMouse Settings"] {
             assert!(t.window.query_by_label(ours).is_none(), "{ours}");
         }
         t.click("A Tool");

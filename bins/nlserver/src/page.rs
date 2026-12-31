@@ -8,11 +8,11 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use TDxNavLib::{Client, find_property};
-use rustmouse_navlib::Value;
-use rustmouse_nl_proto::navlib::{PropertyOp, ServerCall};
-use rustmouse_nl_proto::property::Access;
-use rustmouse_nl_proto::wamp::Message;
 use serde_json::Value as Json;
+use tidy3dmouse_navlib::Value;
+use tidy3dmouse_nl_proto::navlib::{PropertyOp, ServerCall};
+use tidy3dmouse_nl_proto::property::Access;
+use tidy3dmouse_nl_proto::wamp::Message;
 use tokio::sync::mpsc;
 
 use crate::convert;

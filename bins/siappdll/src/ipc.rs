@@ -7,9 +7,9 @@
 use std::ptr::null_mut;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use rustmouse_spw_proto::command::HandshakeReply;
-use rustmouse_spw_proto::ring::{self, Ring};
-use rustmouse_spw_proto::{Command, DecodeError, names};
+use tidy3dmouse_spw_proto::command::HandshakeReply;
+use tidy3dmouse_spw_proto::ring::{self, Ring};
+use tidy3dmouse_spw_proto::{Command, DecodeError, names};
 use windows_sys::Win32::Foundation::{
     CloseHandle, ERROR_ACCESS_DENIED, GetLastError, HANDLE, WAIT_ABANDONED, WAIT_OBJECT_0,
 };

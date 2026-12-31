@@ -1,6 +1,6 @@
 // ==UserScript==
-// @name         RustMouse for Onshape
-// @namespace    https://github.com/clawntl/RustMouse
+// @name         Tidy3DMouse for Onshape
+// @namespace    https://github.com/clawntl/Tidy3DMouse
 // @version      1
 // @description  Lets Onshape use a 3D mouse on Linux: it only looks for one on Windows and on a Mac.
 // @match        https://cad.onshape.com/documents/*

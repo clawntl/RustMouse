@@ -1,6 +1,6 @@
 // Frida capture of the stock Magellan window-message transport, for the
-// RustMouse oracle (docs/PLAN.md §3.2). Dev-machine tool only: never shipped,
-// never loaded by RustMouse.
+// Tidy3DMouse oracle (docs/PLAN.md §3.2). Dev-machine tool only: never shipped,
+// never loaded by Tidy3DMouse.
 //
 // Attach to 3DxService.exe after it has loaded UdTrans\mwmtrans.dll.
 // Addresses are RVAs in mwmtrans.dll 2.8.26171.3006, SHA-256

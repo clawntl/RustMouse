@@ -13,9 +13,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       PACKAGES: >-
-        -p rustmouse-options -p rustmouse-hid -p rustmouse-spnavd -p rustmouse-ui
-        -p rustmouse-radial -p rustmouse-siapp -p rustmouse-tdxnavlib -p rustmouse-nlserver
-        -p rmservice -p rustmouse-session
+        -p tidy3dmouse-options -p tidy3dmouse-hid -p tidy3dmouse-spnavd -p tidy3dmouse-ui
+        -p tidy3dmouse-radial -p tidy3dmouse-siapp -p tidy3dmouse-tdxnavlib -p tidy3dmouse-nlserver
+        -p rmservice -p tidy3dmouse-session
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal -c clippy
@@ -31,11 +31,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal -t $TARGET
-      - run: cargo build --release --locked --target $TARGET -p rustmouse-spnavd
-      - run: cargo build --release --locked -p rustmouse-ui -p rustmouse-session
+      - run: cargo build --release --locked --target $TARGET -p tidy3dmouse-spnavd
+      - run: cargo build --release --locked -p tidy3dmouse-ui -p tidy3dmouse-session
       - run: sudo apt-get update && sudo apt-get install -y libarchive-tools zstd
-      - run: LICENSES_TARGET=x86_64-unknown-linux-gnu python3 tools/licenses.py licenses.txt Cargo.toml rustmouse-spnavd,rustmouse-session,rustmouse-ui
-      - run: tools/linux/package.sh target/$TARGET/release/rustmouse-spnavd target/release/rustmouse-session target/release/rustmouse-settings licenses.txt dist
+      - run: LICENSES_TARGET=x86_64-unknown-linux-gnu python3 tools/licenses.py licenses.txt Cargo.toml tidy3dmouse-spnavd,tidy3dmouse-session,tidy3dmouse-ui
+      - run: tools/linux/package.sh target/$TARGET/release/tidy3dmouse-spnavd target/release/tidy3dmouse-session target/release/tidy3dmouse-settings licenses.txt dist
       - uses: actions/upload-artifact@v4
         with:
           name: linux-packages
@@ -62,9 +62,9 @@ jobs:
           }
       - name: Install
         run: |
-          sudo apt-get install -y ./dist/rustmouse_*.deb
+          sudo apt-get install -y ./dist/tidy3dmouse_*.deb
           ! dpkg-query -W -f '${db:Status-Status}' spacenavd | grep -qx installed
-          systemd-analyze verify rustmouse-spnavd.socket rustmouse-spnavd.service
+          systemd-analyze verify tidy3dmouse-spnavd.socket tidy3dmouse-spnavd.service
       - name: Use it
         run: sudo python3 tools/linux/session.py systemd
       - name: Use its window
@@ -80,16 +80,16 @@ jobs:
           path: pictures/*
       - name: What it said
         if: always()
-        run: sudo journalctl --no-pager -u rustmouse-spnavd.service -u rustmouse-spnavd.socket
+        run: sudo journalctl --no-pager -u tidy3dmouse-spnavd.service -u tidy3dmouse-spnavd.socket
       - name: Remove it
         run: |
-          sudo apt-get remove -y rustmouse
-          for f in /usr/lib/rustmouse /var/lib/rustmouse /var/lib/private/rustmouse \
-            /usr/lib/udev/rules.d/60-rustmouse.rules /run/spnav.sock /usr/bin/rustmouse-settings \
-            /usr/bin/rustmouse-session /etc/xdg/autostart/rustmouse-session.desktop \
-            /usr/lib/modules-load.d/rustmouse.conf \
-            /usr/share/applications/rustmouse-settings.desktop \
-            /usr/lib/systemd/system/sockets.target.wants/rustmouse-spnavd.socket; do
+          sudo apt-get remove -y tidy3dmouse
+          for f in /usr/lib/tidy3dmouse /var/lib/tidy3dmouse /var/lib/private/tidy3dmouse \
+            /usr/lib/udev/rules.d/60-tidy3dmouse.rules /run/spnav.sock /usr/bin/tidy3dmouse-settings \
+            /usr/bin/tidy3dmouse-session /etc/xdg/autostart/tidy3dmouse-session.desktop \
+            /usr/lib/modules-load.d/tidy3dmouse.conf \
+            /usr/share/applications/tidy3dmouse-settings.desktop \
+            /usr/lib/systemd/system/sockets.target.wants/tidy3dmouse-spnavd.socket; do
             if sudo test -e "$f" -o -L "$f"; then echo "$f is still there"; exit 1; fi
           done
   container:
@@ -101,14 +101,14 @@ jobs:
       matrix:
         include:
           - image: debian:12
-            install: apt-get update && apt-get install -y python3 libspnav0 xvfb xauth libgl1-mesa-dri ./dist/rustmouse_*.deb
-            remove: apt-get remove -y rustmouse
+            install: apt-get update && apt-get install -y python3 libspnav0 xvfb xauth libgl1-mesa-dri ./dist/tidy3dmouse_*.deb
+            remove: apt-get remove -y tidy3dmouse
           - image: debian:13
-            install: apt-get update && apt-get install -y python3 libspnav0 xvfb xauth libgl1-mesa-dri ./dist/rustmouse_*.deb
-            remove: apt-get remove -y rustmouse
+            install: apt-get update && apt-get install -y python3 libspnav0 xvfb xauth libgl1-mesa-dri ./dist/tidy3dmouse_*.deb
+            remove: apt-get remove -y tidy3dmouse
           - image: archlinux:latest
-            install: pacman -Syu --noconfirm python libspnav xorg-server-xvfb xorg-xauth mesa && pacman -U --noconfirm dist/rustmouse-*.pkg.tar.zst && pacman -Qkk rustmouse
-            remove: pacman -R --noconfirm rustmouse
+            install: pacman -Syu --noconfirm python libspnav xorg-server-xvfb xorg-xauth mesa && pacman -U --noconfirm dist/tidy3dmouse-*.pkg.tar.zst && pacman -Qkk tidy3dmouse
+            remove: pacman -R --noconfirm tidy3dmouse
     container: ${{ matrix.image }}
     steps:
       - uses: actions/checkout@v4
@@ -120,10 +120,10 @@ jobs:
       - run: python3 tools/linux/session.py alone
       # Opens with the libraries that the package asks for.
       - run: |
-          xvfb-run -a -s "-screen 0 1280x1024x24" rustmouse-settings --settings /tmp/none.json --screenshot /tmp/window.png
+          xvfb-run -a -s "-screen 0 1280x1024x24" tidy3dmouse-settings --settings /tmp/none.json --screenshot /tmp/window.png
           test -s /tmp/window.png
       - run: ${{ matrix.remove }}
-      - run: test ! -e /usr/lib/rustmouse
+      - run: test ! -e /usr/lib/tidy3dmouse
   kwin:
     # KDE's window manager, as CachyOS has it.
     needs: build
@@ -138,7 +138,7 @@ jobs:
           path: dist
       - run: |
           pacman -Syu --noconfirm python kwin mesa ttf-dejavu
-          pacman -U --noconfirm dist/rustmouse-*.pkg.tar.zst
+          pacman -U --noconfirm dist/tidy3dmouse-*.pkg.tar.zst
           # A container does not have the right to a higher priority that its file asks for.
           setcap -r /usr/bin/kwin_wayland
           useradd -m tester

@@ -81,15 +81,15 @@ pub mod request {
     pub const RESTORE: i32 = 0x3FFF;
     pub const RESET: i32 = 0x4000;
 
-    // RustMouse's own, which spacenavd refuses.
-    /// The settings of the user whose program asks (`rustmouse_options`'
+    // Tidy3DMouse's own, which spacenavd refuses.
+    /// The settings of the user whose program asks (`tidy3dmouse_options`'
     /// `Driver`), as a text in JSON. Unlike other texts it is answered once it
     /// is complete.
     pub const USER_SETTINGS: i32 = 0x5200;
     /// The names of that user's programs that are connected, one in a line.
     pub const PROGRAMS: i32 = 0x5201;
     /// The keys that the program that asks acts on itself, for as long as it
-    /// runs (`rustmouse_options`' `Keys`), as a text in JSON.
+    /// runs (`tidy3dmouse_options`' `Keys`), as a text in JSON.
     pub const KEYS: i32 = 0x5202;
     /// One of these keys, by its number, goes down (1) or up (0) after all, for
     /// that user's programs.

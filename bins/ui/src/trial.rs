@@ -7,8 +7,8 @@
 //! has for a key.
 
 use eframe::egui::{self, Ui};
-use rustmouse_hid::VirtualKey;
 use tidy_ui::{Button, Theme};
+use tidy3dmouse_hid::VirtualKey;
 
 use crate::app::{MOVES, TURNS, button_title};
 use crate::device::{Device, Picture};
@@ -188,7 +188,7 @@ impl Trial {
         match (self.server, connected) {
             (_, false) => Some("No device is connected."),
             (Some(false), _) => {
-                Some("RustMouse's server does not answer, so the part cannot move. Trying again.")
+                Some("Tidy3DMouse's server does not answer, so the part cannot move. Trying again.")
             }
             _ => None,
         }

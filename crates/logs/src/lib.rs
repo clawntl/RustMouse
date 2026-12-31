@@ -1,4 +1,4 @@
-//! RustMouse's log files.
+//! Tidy3DMouse's folders and log files.
 //!
 //! A program writes `<name>.log`. When it starts again, that file becomes
 //! `<name>-<when it was last written, in UTC>.log`, so a restart does not
@@ -9,14 +9,32 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+pub use tidy_store::Folders;
+
 /// How long an earlier log is kept after it was last written.
 pub const KEEP: Duration = Duration::from_secs(14 * DAY);
 const DAY: u64 = 24 * 60 * 60;
 
-/// `%LOCALAPPDATA%\RustMouse\logs`, `None` if Windows does not say where that is.
+/// The user's folders. Until 0.2.2 this was called RustMouse: what is in the
+/// folders with that name comes along.
+pub fn folders() -> Folders {
+    Folders::new("Tidy3DMouse").formerly("RustMouse")
+}
+
+/// For what programs keep on this computer: `%LOCALAPPDATA%\Tidy3DMouse`, or
+/// `~/.local/share/Tidy3DMouse`.
+pub fn local_folder() -> Option<PathBuf> {
+    if cfg!(windows) {
+        folders().cache()
+    } else {
+        folders().data()
+    }
+}
+
+/// `%LOCALAPPDATA%\Tidy3DMouse\logs`, `None` if Windows does not say where that is.
 pub fn folder() -> Option<PathBuf> {
-    let base = std::env::var_os("LOCALAPPDATA")?;
-    Some(Path::new(&base).join("RustMouse").join("logs"))
+    let own = cfg!(windows).then(local_folder)??;
+    Some(own.join("logs"))
 }
 
 /// Starts `<name>.log` in `folder`. Trouble with earlier logs is ignored: the
@@ -134,7 +152,7 @@ mod tests {
 
     #[test]
     fn keeps_earlier_logs_for_a_while() {
-        let folder = std::env::temp_dir().join(format!("rustmouse-logs-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("tidy3dmouse-logs-{}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);
         let now = at(1_798_689_734);
         // Nothing to keep yet.

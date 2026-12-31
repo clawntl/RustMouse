@@ -18,8 +18,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use rustmouse_spw_proto::names;
-use rustmouse_spw_proto::ring::{self, Notification, Ring};
+use tidy3dmouse_spw_proto::names;
+use tidy3dmouse_spw_proto::ring::{self, Notification, Ring};
 use windows_sys::Wdk::Foundation::{NtQueryObject, ObjectBasicInformation};
 use windows_sys::Win32::Foundation::{
     CloseHandle, ERROR_ALREADY_EXISTS, ERROR_INSUFFICIENT_BUFFER, GetLastError, HANDLE, HWND,
@@ -121,7 +121,7 @@ impl Default for Options {
 /// Why the server did not start or stopped with an error.
 #[derive(Debug)]
 pub enum Error {
-    /// Another server (RustMouse or 3DxWare) is running.
+    /// Another server (Tidy3DMouse or 3DxWare) is running.
     AlreadyRunning,
     /// A Windows call failed.
     Os(&'static str, io::Error),
@@ -391,7 +391,7 @@ struct WinPlatform {
     /// For the menu, which runs on its own thread.
     sender: InputSender,
     /// The last radial menu.
-    open_menu: rustmouse_radial::Control,
+    open_menu: tidy3dmouse_radial::Control,
     /// Writes output reports on its own thread, in order, so a slow device
     /// never stalls the loop. Started on first use; ends with the platform.
     reports: Option<std::sync::mpsc::Sender<(std::ffi::OsString, Vec<u8>)>>,
@@ -432,7 +432,7 @@ fn start_with_windows(options: &mut Options, on: bool) {
 /// Looks for updates, if there is an icon that can say so.
 fn watch_updates(tray: &mut Option<Tray>, wanted: Updates) {
     if let Some(tray) = tray {
-        let folder = tidy_store::Folders::new("RustMouse").cache();
+        let folder = tidy3dmouse_logs::folders().cache();
         tray.watch_updates(wanted, folder.map(|f| f.join("update-told.txt")));
     }
 }
@@ -443,7 +443,7 @@ fn open_settings_window() {
     let Ok(exe) = std::env::current_exe() else {
         return;
     };
-    let exe = exe.with_file_name("rustmouse-settings.exe");
+    let exe = exe.with_file_name("tidy3dmouse-settings.exe");
     match std::process::Command::new(&exe).spawn() {
         // SAFETY: takes any process id. It lets the window come to the
         // front, or bring one that is open there.
@@ -651,7 +651,7 @@ impl Platform for WinPlatform {
             let (tx, rx) = std::sync::mpsc::channel::<(std::ffi::OsString, Vec<u8>)>();
             std::thread::spawn(move || {
                 for (path, report) in rx {
-                    if let Err(e) = rustmouse_hid::win::write_output_report(&path, &report) {
+                    if let Err(e) = tidy3dmouse_hid::win::write_output_report(&path, &report) {
                         tracing::warn!(%e, ?report, "output report not written");
                     }
                 }
@@ -780,7 +780,7 @@ impl Platform for WinPlatform {
                 let menu = move || icons::menu(menu, exe.as_ref(), pid);
                 let done = move |choice| sender.send(Input::Menu(number, choice));
                 self.open_menu.close();
-                self.open_menu = rustmouse_radial::open(menu, done);
+                self.open_menu = tidy3dmouse_radial::open(menu, done);
             }
             MenuControl::Key(true) => self.open_menu.pressed(),
             MenuControl::Key(false) => self.open_menu.released(),
@@ -1071,7 +1071,7 @@ fn pump_messages() -> bool {
 /// Ends the running server, if there is one, and waits for that. The stock
 /// server has a window of the same class, but not our mutex: it is left alone.
 pub fn quit(prefix: &str, most: Duration) -> bool {
-    let mutex = wide(&format!("{prefix}RustMouseServer"));
+    let mutex = wide(&format!("{prefix}Tidy3DMouseServer"));
     let class = wide(&format!("{prefix}{}", names::DRIVER_WINDOW_CLASS));
     let running = || {
         // SAFETY: a NUL-terminated name; the handle is closed at once.
@@ -1127,7 +1127,7 @@ impl Service {
             return Err(Error::AlreadyRunning);
         }
         // Closes the gap between two servers starting at the same time.
-        let name = wide(&format!("{prefix}RustMouseServer"));
+        let name = wide(&format!("{prefix}Tidy3DMouseServer"));
         // SAFETY: default security, NUL-terminated name.
         let instance = unsafe { CreateMutexW(null(), 0, name.as_ptr()) };
         // SAFETY: trivially safe.
@@ -1183,7 +1183,7 @@ impl Service {
                 next_app: 0,
                 bridges: HashMap::new(),
                 sender: sender.clone(),
-                open_menu: rustmouse_radial::Control::default(),
+                open_menu: tidy3dmouse_radial::Control::default(),
                 reports: None,
             },
             options,

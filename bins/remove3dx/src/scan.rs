@@ -390,15 +390,17 @@ fn registry(folders: &Folders) -> Vec<Item> {
     all
 }
 
-/// Where applications look for 3DxWare, and find RustMouse once it is
+/// Where applications look for 3DxWare, and find Tidy3DMouse once it is
 /// installed (`tidy.toml`).
 const HOME: &str = "Home Directory";
 
 fn is_our_home(home: &Path) -> bool {
-    home.is_absolute() && home.join("rustmouse-settings.exe").exists()
+    // The second one is that of versions up to 0.2.2.
+    let ours = ["tidy3dmouse-settings.exe", "rustmouse-settings.exe"];
+    home.is_absolute() && ours.iter().any(|f| home.join(f).exists())
 }
 
-/// What goes of their key: all of it, unless RustMouse has written its own
+/// What goes of their key: all of it, unless Tidy3DMouse has written its own
 /// values there. Then only what those are not in.
 fn their_keys(path: &str, names: Vec<String>, ours: bool) -> Vec<String> {
     if !ours {
@@ -497,7 +499,7 @@ fn certificates() -> Vec<Item> {
         .collect()
 }
 
-/// Whether a library is 3Dconnexion's. RustMouse's have the same names, and
+/// Whether a library is 3Dconnexion's. Tidy3DMouse's have the same names, and
 /// name 3Dconnexion's registry keys. But they are made with Rust, whose
 /// standard library reads `RUST_BACKTRACE`; theirs are not. (Their
 /// `spwini.dll` has no version information to tell it by.)
@@ -591,7 +593,7 @@ mod tests {
         for (name, publisher) in [
             ("3Dconnexion SDK 4", MAKER),
             ("3Dconnexion Helper", "Somebody"),
-            ("RustMouse", "clawntl"),
+            ("Tidy3DMouse", "clawntl"),
             ("", ""),
         ] {
             assert!(!is_product(name, publisher), "{name}");
@@ -690,7 +692,7 @@ mod tests {
         let home = std::env::temp_dir().join(format!("remove3dx-home-{}", std::process::id()));
         fs::create_dir_all(&home).unwrap();
         let before = is_our_home(&home);
-        fs::write(home.join("rustmouse-settings.exe"), "").unwrap();
+        fs::write(home.join("tidy3dmouse-settings.exe"), "").unwrap();
         let after = is_our_home(&home);
         fs::remove_dir_all(&home).unwrap();
         assert!(!before && after && !is_our_home(Path::new("")));

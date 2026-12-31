@@ -1,5 +1,5 @@
 //! Drop-in `TDxNavLib.dll`: the Navigation Library's C API over
-//! `rustmouse-navlib`.
+//! `tidy3dmouse-navlib`.
 //!
 //! Exported names, ordinals and calling conventions are the stock DLL's
 //! (`exports.txt`; all `__cdecl`). Provenance for behaviour is TDxNavLib x64
@@ -33,7 +33,7 @@ pub use ffi::{CAccessor, CValue, CreateOptions};
 pub use instance::Client;
 pub use navigation::{Navigation, find_property};
 #[cfg(windows)]
-pub use rustmouse_capi::Ptr;
+pub use tidy3dmouse_capi::Ptr;
 
 /// Properties that only the library sets.
 fn library_only(name: &str) -> bool {

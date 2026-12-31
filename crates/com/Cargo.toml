@@ -1,5 +1,5 @@
 [package]
-name = "rustmouse-com"
+name = "tidy3dmouse-com"
 description = "Shared COM plumbing and IDL/typelib for the COM components"
 version.workspace = true
 edition.workspace = true

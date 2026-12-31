@@ -12,7 +12,7 @@ use std::ptr::{null, null_mut};
 use std::sync::Arc;
 use std::sync::mpsc::{Sender, channel};
 
-use rustmouse_spw_proto::magellan::{
+use tidy3dmouse_spw_proto::magellan::{
     COPYDATA_TAG, Motion, WINDOW_CLASS, WINDOW_TITLE, WM_COPYDATA, command, message,
 };
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};

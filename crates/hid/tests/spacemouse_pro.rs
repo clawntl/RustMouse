@@ -2,7 +2,7 @@
 //! bcdDevice 0x0437, InputReportByteLength 7) with
 //! `hidmon --raw`, 2026-12-09, 3DxWare 10.9.14 installed.
 
-use rustmouse_hid::{Decoder, Event, VirtualKey, button_to_vkey, lookup};
+use tidy3dmouse_hid::{Decoder, Event, VirtualKey, button_to_vkey, lookup};
 
 fn hex(s: &str) -> Vec<u8> {
     s.split_whitespace()

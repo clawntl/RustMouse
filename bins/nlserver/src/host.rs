@@ -1,4 +1,4 @@
-//! Runs the bridge inside RustMouse's server, and sets it up.
+//! Runs the bridge inside Tidy3DMouse's server, and sets it up.
 //!
 //! It serves pages once the user has set it up, which makes its certificate.
 //! Whatever goes wrong in it stays in it: applications do not notice.
@@ -132,7 +132,7 @@ mod tests {
 
     #[test]
     fn it_ends_when_the_certificate_goes() {
-        let folder = std::env::temp_dir().join(format!("rustmouse-host-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("tidy3dmouse-host-{}", std::process::id()));
         assert_eq!(set_up_at(&folder), None);
         Identity::generate(stock_address())
             .unwrap()

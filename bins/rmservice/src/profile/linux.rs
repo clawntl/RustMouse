@@ -5,7 +5,7 @@
 //! shortcut of the application (`commands/kicad-linux.tsv`, `freecad.tsv`,
 //! `blender.tsv`).
 
-use rustmouse_hid::VirtualKey;
+use tidy3dmouse_hid::VirtualKey;
 
 use super::Action::Menu as Open;
 use super::VirtualKey::{

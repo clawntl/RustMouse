@@ -1,15 +1,15 @@
 //! Prints live 6-axis and button events from every connected 3D mouse.
 //!
-//! Phase 0 exit check: run `cargo run -p rustmouse-hid --example hidmon`
+//! Phase 0 exit check: run `cargo run -p tidy3dmouse-hid --example hidmon`
 //! while SolidCraft (or another hidapi reader) is running; both must see
-//! input, since RustMouse opens devices in shared mode.
+//! input, since Tidy3DMouse opens devices in shared mode.
 //!
 //! `--raw` also prints every report as hex, for recording report formats.
 
 #[cfg(windows)]
 fn main() -> std::io::Result<()> {
-    use rustmouse_hid::{Decoder, Event, button_to_vkey, win};
     use std::time::Duration;
+    use tidy3dmouse_hid::{Decoder, Event, button_to_vkey, win};
 
     let raw = std::env::args().any(|a| a == "--raw");
     let infos = win::enumerate()?;

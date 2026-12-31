@@ -4,7 +4,7 @@
 //! 3DxWare 10.9.14); the protocol is in `docs/spec/nlproxy.md`. A page finds
 //! the bridge over HTTPS ([`server`]), opens a WebSocket and creates a
 //! controller ([`session`]). Behind each controller is a navigation instance
-//! of our TDxNavLib, whose app is the page ([`page`]). RustMouse's server runs
+//! of our TDxNavLib, whose app is the page ([`page`]). Tidy3DMouse's server runs
 //! the bridge on a thread of its own ([`host`]).
 
 pub mod cert;

@@ -24,9 +24,9 @@ jobs:
       matrix:
         include:
           - target: x86_64-pc-windows-msvc
-            crates: -p rustmouse-ui -p rmservice -p remove3dx -p rustmouse-siappdll -p rustmouse-spwini -p rustmouse-tdxnavlib -p rustmouse-tdxinput -p rustmouse-solidworks
+            crates: -p tidy3dmouse-ui -p rmservice -p remove3dx -p tidy3dmouse-siappdll -p tidy3dmouse-spwini -p tidy3dmouse-tdxnavlib -p tidy3dmouse-tdxinput -p tidy3dmouse-solidworks
           - target: i686-pc-windows-msvc
-            crates: -p rustmouse-siappdll -p rustmouse-spwini -p rustmouse-tdxnavlib -p rustmouse-tdxinput
+            crates: -p tidy3dmouse-siappdll -p tidy3dmouse-spwini -p tidy3dmouse-tdxnavlib -p tidy3dmouse-tdxinput
     env:
       RUSTFLAGS: -C target-feature=+crt-static
     steps:
@@ -86,10 +86,18 @@ jobs:
           built/kit/tidy-pack.exe pack x86_64-pc-windows-msvc "$x64" dist built/kit/tidy-setup.exe
       - shell: pwsh
         run: ./tools/test-setup.ps1 (Get-Item dist/*-setup.exe).FullName
+      # From the last version with the old name.
+      - shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.2.2 --repo $env:GITHUB_REPOSITORY --pattern '*-setup.exe' --dir old
+          if ($LASTEXITCODE) { exit 1 }
+          ./tools/test-upgrade.ps1 (Get-Item old/*-setup.exe).FullName (Get-Item dist/*-setup.exe).FullName
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: rustmouse-setup
+          name: tidy3dmouse-setup
           path: dist/*
   draft:
     if: github.event_name == 'workflow_dispatch' && inputs.draft
@@ -105,7 +113,7 @@ jobs:
           path: kit
       - uses: actions/download-artifact@v4
         with:
-          name: rustmouse-setup
+          name: tidy3dmouse-setup
           path: dist
       - name: Make the draft
         shell: bash
@@ -118,4 +126,4 @@ jobs:
           rm dist/*.zip
           kit/tidy-pack.exe finish dist > notes.md
           gh release create "$tag" dist/* --draft --target "$GITHUB_SHA" \
-            --title "RustMouse ${tag#v}" --notes-file notes.md
+            --title "Tidy3DMouse ${tag#v}" --notes-file notes.md

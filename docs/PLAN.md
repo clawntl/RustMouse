@@ -1,4 +1,4 @@
-# RustMouse plan
+# Tidy3DMouse plan
 
 The findings this plan relies on are in [FINDINGS.md](FINDINGS.md).
 
@@ -8,8 +8,8 @@ The findings this plan relies on are in [FINDINGS.md](FINDINGS.md).
    - SiApp apps, Magellan apps, NavLib apps (e.g. KiCad), TDxInput COM apps, web apps through the browser bridge, and apps served by the legacy-app helpers
    - the SolidWorks host add-in
    - Out of scope (owner's decision, 2026-12-09): the Solid Edge, Photoshop, Unity and Unreal add-ins (their hosts are not available to test against) and keyboard/mouse/joystick emulation (`kmjtrans`, the KMJ drivers, a virtual joystick). Button-to-keystroke actions (`SendInput`) stay in scope.
-   - Also out of scope (owner's decision, 2026-12-21): `3DxProfileServer.exe`. Its only clients are 3DxWare's own UI programs (settings, pie menus, virtual LCD, diagnostics), which RustMouse does not ship (FINDINGS §6); RustMouse's own settings UI reads its configuration directly.
-2. **No 3DxWare files.** Nothing from 3Dconnexion is shipped, required or loaded. RustMouse is installed *instead of* 3DxWare; the installer removes 3DxWare first, after asking (`bins/remove3dx`), and does not go on without that.
+   - Also out of scope (owner's decision, 2026-12-21): `3DxProfileServer.exe`. Its only clients are 3DxWare's own UI programs (settings, pie menus, virtual LCD, diagnostics), which Tidy3DMouse does not ship (FINDINGS §6); Tidy3DMouse's own settings UI reads its configuration directly.
+2. **No 3DxWare files.** Nothing from 3Dconnexion is shipped, required or loaded. Tidy3DMouse is installed *instead of* 3DxWare; the installer removes 3DxWare first, after asking (`bins/remove3dx`), and does not go on without that.
 3. **No modification of third-party software.** Add-ins are registered through each host's own extension mechanism. No host files are patched, replaced or added to the host's install directory, unless that directory is the host's documented plug-in location.
 4. **Nothing resident.** No Run entries, no Auto services. Everything starts on demand and exits when idle. Exception (owner, 2026-12-22): the one server, with its tray icon, starts when the user signs in to Windows, unless they switch that off in the settings window.
 5. **Rust**, except the generated .NET COM interop assembly.
@@ -17,7 +17,7 @@ The findings this plan relies on are in [FINDINGS.md](FINDINGS.md).
 ## 2. Architecture
 
 ### 2.1 One wire protocol, every piece in Rust
-RustMouse speaks the stock **SpaceWare IPC** byte-for-byte on both sides, and exports the stock **DLL ABIs** exactly. That buys three things:
+Tidy3DMouse speaks the stock **SpaceWare IPC** byte-for-byte on both sides, and exports the stock **DLL ABIs** exactly. That buys three things:
 - third-party apps that bundle their own copy of `siappdll.dll` or `TDxNavLib.dll` (some do) keep working against our server
 - each half can be tested against the stock other half on a dev VM
 - clients compiled against the official SDK load our DLLs without noticing
@@ -25,7 +25,7 @@ RustMouse speaks the stock **SpaceWare IPC** byte-for-byte on both sides, and ex
 ```
 SiApp apps ─────────────────────────────┐
 TDxInput COM (rust) ────────────────────┤
-SolidWorks add-in (rust) ───────────────┼──► siappdll.dll (rust) ══ SpaceWare IPC ══► RustMouse server (rust)
+SolidWorks add-in (rust) ───────────────┼──► siappdll.dll (rust) ══ SpaceWare IPC ══► Tidy3DMouse server (rust)
 TDxNavLib.dll (rust) ───────────────────┘        └ spwini.dll (rust)                    ├ HID (user mode)
   ▲ NavLib apps (KiCad, …),                                                             ├ profiles, actions, SendInput
   ▲ web bridge (rust)                                                                   ├ settings (rust)
@@ -34,18 +34,18 @@ TDxNavLib.dll (rust) ───────────────────�
 
 ### 2.2 Components to build
 
-| Replaces | RustMouse component | Notes |
+| Replaces | Tidy3DMouse component | Notes |
 |---|---|---|
-| `3DxService.exe` | `bins/rmservice` → installed as `3DxService.exe` in the RustMouse home dir | Must keep the file name and window class: stock-compatible clients launch `<home>\3DxService.exe` on demand (FINDINGS §5.2) |
+| `3DxService.exe` | `bins/rmservice` → installed as `3DxService.exe` in the Tidy3DMouse home dir | Must keep the file name and window class: stock-compatible clients launch `<home>\3DxService.exe` on demand (FINDINGS §5.2) |
 | `siappdll.dll` x64/x86 | `bins/siappdll` | All 119 exports including `GetFactory`/`IAppext`; same launch-on-demand behaviour |
-| `spwini.dll` x64/x86 | `bins/spwini` | All 83 exports; `UdInitGetHomeDirW` → RustMouse home dir |
+| `spwini.dll` x64/x86 | `bins/spwini` | All 83 exports; `UdInitGetHomeDirW` → Tidy3DMouse home dir |
 | `TDxNavLib.dll` x64/x86 | `bins/tdxnavlib` | ABI plus the navigation engine (object/camera/target modes, pivot, ortho/perspective, hit testing); built on our siappdll like the stock one |
 | `TDxInput.dll` x64/x86 + interop | `bins/tdxinput` | Same CLSIDs, IIDs and typelib; the interop assembly is generated by tlbimp from our IDL |
 | `3DxProfileServer.exe` | none | Out of scope (§1): only 3DxWare's own UI programs use it (FINDINGS §6). |
 | `Mgl3DCtlrRPCService.exe` | `bins/rmservice` | No service: rmservice answers on the endpoints itself (`docs/spec/magellan.md` §8). A trigger start cannot work here: RPC triggers fire on endpoint-mapper lookups, and callers use a fixed `ncalrpc` endpoint |
 | `3DxNLServer.exe` | `bins/nlserver` | tokio + rustls WSS, WAMP subset matching stock, local cert bootstrap for 127.51.68.120; a library that runs on a thread of rmservice once the user has set up web pages |
 | `UdDev`/`UdTrans` plug-ins, `SiFocusHook.dll`, `memory_mapped_file.dll` | folded into `rmservice` | Internals, no external ABI (verify) |
-| `Win64\DLLs\*` legacy-app helpers | `crates/rustmouse-legacyapps` | Scroll/zoom/pan emulation for apps with no native support |
+| `Win64\DLLs\*` legacy-app helpers | `crates/tidy3dmouse-legacyapps` | Scroll/zoom/pan emulation for apps with no native support |
 | Pie menus | `crates/radial` (Direct2D), inside `rmservice` | A thread and window only while a menu is open |
 | Numpad, virtual LCD, SmartUI, Home (settings), Diag, Test | `bins/ui` (egui) | Launched on demand. Its Test page does what `3DxTest.exe` did |
 | `3dxhid.sys` | none | Devices are standard HID. The driver does add something user-visible: for RawInput-transport apps (OrcaSlicer, PrusaSlicer, Bambu Studio, Blender, …) it rewrites raw-input reports with the app profile's scales and curve and zeroes buttons (FINDINGS §4.2). Without it those apps get the true reports, which their own handlers expect; their button macros come from rmservice `SendInput` actions |
@@ -94,26 +94,26 @@ Use Frida via REA to log IPC requests and replies, posted events, COM calls, WAM
 | Rust | stock | clients complete |
 | Rust | Rust | full stack (the shipping configuration) |
 
-Recorded traces become golden tests in `rustmouse-spw-proto`.
+Recorded traces become golden tests in `tidy3dmouse-spw-proto`.
 
 ## 4. Phases
 
 | # | Phase | Device? | Exit criterion | Status (2026-12-22) |
 |---|---|---|---|---|
-| 0 | Repo, CI (x64 + i686 msvc), `rustmouse-hid` for SpaceMouse Pro | yes | live 6-axis + buttons; coexists with SolidCraft | done |
-| 1 | Static RE of siappdll + 3DxService IPC → `docs/spec/spaceware-ipc.md` + `rustmouse-spw-proto` | no | spec covers every command siappdll can send | done |
+| 0 | Repo, CI (x64 + i686 msvc), `tidy3dmouse-hid` for SpaceMouse Pro | yes | live 6-axis + buttons; coexists with SolidCraft | done |
+| 1 | Static RE of siappdll + 3DxService IPC → `docs/spec/spaceware-ipc.md` + `tidy3dmouse-spw-proto` | no | spec covers every command siappdll can send | done |
 | 2 | Runtime oracle + recorded corpus | yes | traces for all corpus apps | done |
 | 3 | `rmservice` core: handshake, sessions, motion/buttons, focus, idle exit, on-demand launch | yes | stock `3DxTest` and NavLib demos work on the Rust server | done |
 | 4 | `siappdll` + `spwini` (x64/x86) | yes | pass against the stock server, then against the Rust one | done |
 | 5 | `tdxnavlib` (x64/x86) + navigation engine | yes | NavLib apps behave like stock (tuned against the oracle) | done |
-| 6 | Full SiApp surface: `SiSync*`, `SiAppCmd*`, `SiAppCfg*`, banks, LED/LCD, grab, `GetFactory`/`IAppext` | yes | stock add-ins fully work on RustMouse (proves the ABI) | done but for LCD images and the settings comparison |
+| 6 | Full SiApp surface: `SiSync*`, `SiAppCmd*`, `SiAppCfg*`, banks, LED/LCD, grab, `GetFactory`/`IAppext` | yes | stock add-ins fully work on Tidy3DMouse (proves the ABI) | done but for LCD images and the settings comparison |
 | 7 | `tdxinput` COM (`profileserver` dropped, §1) | yes | TDxInput apps work | done |
 | 8 | `nlserver` | yes | Onshape works | done |
 | 9 | Magellan window messages + RPC endpoint in `rmservice` (no broker service) | yes | its callers work; nothing resident | done |
 | 10 | UI apps, actions, legacy-app helpers, our own profiles | yes | settings parity | settings window, actions, menus and profiles done; the 3D test works with the device (owner, 2026-12-23); legacy-app helpers open |
 | 11 | **Rust SolidWorks add-in** | yes | feature parity with the stock add-in with no 3DxWare installed | ours is written (`addins/solidworks`): views, drawings, moving parts, view keys and commands. Its arithmetic matches the recording, and it runs in a stand-in for SolidWorks (`tests/session.rs`). The view, the view keys and moving a part work in SolidWorks (owner-tested live, 2026-12-22); collisions and Smart Mates are not yet tried there. What it leaves out: [spec](spec/solidworks.md) §10 |
-| 12 | Installer, made with our kit (`tidy-setup`; `tidy.toml`, `tools/package.sh`): System32/SysWOW64 DLLs, COM registration, registry values, clean uninstall; removes 3DxWare completely after the user agrees (`bins/remove3dx`). Done in code. The server starts with Windows (`bins/rmservice/src/startup.rs`), which serves the apps and browsers that never launch it; web pages are set up in the settings window. Open: add-in registration (Phase 11) | – | `tools/test-setup.ps1` in CI (`installer.yml`): installs over something like 3DxWare, updates, uninstalls; then once on a computer with the real 3DxWare | built and tried in CI; the first try with the real 3DxWare (2026-12-23) removed its eleven hidden products, then stopped at the bundle, because another program was being installed; it waits for that now. The second try removed the rest and installed RustMouse, and the applications work with it after a restart (owner, 2026-12-23) |
-| 13 | Pairing, DFU (optional, low priority) | yes | per item; not needed for a complete RustMouse | not started |
+| 12 | Installer, made with our kit (`tidy-setup`; `tidy.toml`, `tools/package.sh`): System32/SysWOW64 DLLs, COM registration, registry values, clean uninstall; removes 3DxWare completely after the user agrees (`bins/remove3dx`). Done in code. The server starts with Windows (`bins/rmservice/src/startup.rs`), which serves the apps and browsers that never launch it; web pages are set up in the settings window. Open: add-in registration (Phase 11) | – | `tools/test-setup.ps1` in CI (`installer.yml`): installs over something like 3DxWare, updates, uninstalls; then once on a computer with the real 3DxWare | built and tried in CI; the first try with the real 3DxWare (2026-12-23) removed its eleven hidden products, then stopped at the bundle, because another program was being installed; it waits for that now. The second try removed the rest and installed Tidy3DMouse, and the applications work with it after a restart (owner, 2026-12-23) |
+| 13 | Pairing, DFU (optional, low priority) | yes | per item; not needed for a complete Tidy3DMouse | not started |
 
 CLAUDE.md (Status) has the details of each phase.
 
@@ -124,7 +124,7 @@ In this order (owner, 2026-12-22). 3DxWare was removed from the dev machine with
 1. **SolidWorks add-in** (Phase 11): ours is written ([spec](spec/solidworks.md) §10). The view, the view keys and moving a part work in SolidWorks, well enough to move on (owner, 2026-12-22). Not tried there: collisions, Smart Mates and drawings; how the stock one moves parts is not recorded.
 2. **3D test in the settings window** (Phase 10): a page with a 3D model that the device moves, and which shows the six axes and the pressed keys, so that users can check their device without another application. Done (`bins/ui/src/trial.rs`, `model.rs`, `graphics.rs`): the part follows the device (owner-tested live, 2026-12-23). It was slow, because the processor drew it; the graphics card does now, which the owner has tried too. It replaces `3DxTest.exe` and the trainer's demo.
 3. **Settings comparison with the stock driver** (Phase 6): only when the owner asks for it. It needs 3DxWare installed again, here or in a virtual machine.
-4. **Replace 3DxWare on the dev machine** (Phase 12): the copies in `oracle/` are complete (2026-12-23): programs, libraries, drivers, settings, registry keys, shortcuts, and 3DxWare's own packages from Windows' package cache (`oracle/installer`), which are signed and whole but have not been tried as an installer. 3DxWare was removed and RustMouse installed on 2026-12-23. The applications work with it (owner, the same day); OrcaSlicer needed higher speeds in its own settings (FINDINGS §4.2).
+4. **Replace 3DxWare on the dev machine** (Phase 12): the copies in `oracle/` are complete (2026-12-23): programs, libraries, drivers, settings, registry keys, shortcuts, and 3DxWare's own packages from Windows' package cache (`oracle/installer`), which are signed and whole but have not been tried as an installer. 3DxWare was removed and Tidy3DMouse installed on 2026-12-23. The applications work with it (owner, the same day); OrcaSlicer needed higher speeds in its own settings (FINDINGS §4.2).
 5. **First release**, 0.1.0: version, notes (`CHANGELOG.md`), the libraries' licences and the workflow that makes a draft (`installer.yml`, "Run workflow") were made on 2026-12-23, and it was published the same day. Updating through the settings window works (owner, to 0.2.2, 2026-12-31).
 
 Any time:
@@ -144,7 +144,7 @@ The owner wants Linux (Arch and CachyOS, Debian and Ubuntu), and maybe macOS (20
 
 | # | Linux | Tested with |
 |---|---|---|
-| L1 | The parts that Linux needs build and are tested there; `rustmouse-hid` reads `/dev/hidraw*`; udev rule | CI, then a device |
+| L1 | The parts that Linux needs build and are tested there; `tidy3dmouse-hid` reads `/dev/hidraw*`; udev rule | CI, then a device |
 | L2 | A server for libspnav's socket (versions 0 and 1), in place of spacenavd. systemd opens `/run/spnav.sock` and starts it when an application connects, so that nothing is resident | libspnav itself in CI, then KiCad, FreeCAD or Blender, and SolidCraft |
 | L3 | The old X11 messages, for older applications (`bins/session/src/magellan.rs`) | libspnav's X11 functions in CI |
 | L4 | Settings window: the one of Windows without updates, as the package manager installs those | CI with a virtual screen, then by hand |

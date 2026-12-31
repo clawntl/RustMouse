@@ -1,5 +1,5 @@
 [package]
-name = "rustmouse-spw-proto"
+name = "tidy3dmouse-spw-proto"
 description = "SpaceWare IPC wire protocol: shared-memory layout, commands, events"
 version.workspace = true
 edition.workspace = true

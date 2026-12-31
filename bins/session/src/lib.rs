@@ -1,6 +1,6 @@
-//! RustMouse's program in the user's session on Linux.
+//! Tidy3DMouse's program in the user's session on Linux.
 //!
-//! The driver (`rustmouse-spnavd`) is a service of the system, which must not
+//! The driver (`tidy3dmouse-spnavd`) is a service of the system, which must not
 //! see the user's windows or type on the keyboard. This program does what
 //! belongs to the user, with the same server as on Windows
 //! (`rmservice::server`):

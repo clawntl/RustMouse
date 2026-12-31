@@ -140,7 +140,7 @@ impl Shell {
                 &surface,
                 Some(&output),
                 Layer::Overlay,
-                "rustmouse-menu".into(),
+                "tidy3dmouse-menu".into(),
                 &q,
                 i,
             );
@@ -302,7 +302,7 @@ impl Shell {
 /// Memory to share with the desktop.
 fn memory(size: u64) -> Result<File, Failure> {
     let flags = rustix::fs::MemfdFlags::CLOEXEC;
-    let file = File::from(rustix::fs::memfd_create("rustmouse-menu", flags)?);
+    let file = File::from(rustix::fs::memfd_create("tidy3dmouse-menu", flags)?);
     file.set_len(size)?;
     Ok(file)
 }

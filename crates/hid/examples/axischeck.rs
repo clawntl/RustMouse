@@ -1,14 +1,14 @@
 //! Interactive check of which axis each cap movement drives, and its sign.
 //!
-//! Run `cargo run -p rustmouse-hid --example axischeck` and follow the
+//! Run `cargo run -p tidy3dmouse-hid --example axischeck` and follow the
 //! prompts. For each movement it records the peak of every axis while the
 //! cap is deflected, then reports the dominant axis and its sign. The final
 //! table can be pasted into FINDINGS §9.1.
 
 #[cfg(windows)]
 fn main() -> std::io::Result<()> {
-    use rustmouse_hid::{Decoder, Event, win};
     use std::time::{Duration, Instant};
+    use tidy3dmouse_hid::{Decoder, Event, win};
 
     /// Deflection that counts as "moving".
     const START: i32 = 60;

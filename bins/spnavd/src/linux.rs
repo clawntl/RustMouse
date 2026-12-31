@@ -8,16 +8,16 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
-use rustmouse_hid::linux::{Device as Hid, Places, enumerate};
-use rustmouse_hid::report::led_report;
-use rustmouse_hid::{Decoder, Event};
+use tidy3dmouse_hid::linux::{Device as Hid, Places, enumerate};
+use tidy3dmouse_hid::report::led_report;
+use tidy3dmouse_hid::{Decoder, Event};
 
 use crate::config::Files;
 use crate::proto::event::MOTION;
 use crate::server::{ClientId, Device, Server, Who, is_answer};
 
 /// The program in the session of a user.
-pub const HELPER: &str = "rustmouse-session";
+pub const HELPER: &str = "tidy3dmouse-session";
 /// How often to look for new devices, in milliseconds.
 const SCAN: u64 = 2000;
 /// So many messages wait for a client that does not read, before it is
@@ -372,7 +372,7 @@ mod tests {
 
     #[test]
     fn names_of_programs() {
-        let folder = std::env::temp_dir().join(format!("rustmouse-proc-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("tidy3dmouse-proc-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let name = |comm: &str, line: &str| {
             std::fs::write(folder.join("comm"), comm).unwrap();
@@ -380,9 +380,9 @@ mod tests {
             program(&folder)
         };
         assert_eq!(name("kicad\n", "/usr/bin/x\0").as_deref(), Some("kicad"));
-        let long = "/usr/bin/rustmouse-settings\0--page\0";
-        let got = name("rustmouse-setti\n", long);
-        assert_eq!(got.as_deref(), Some("rustmouse-settings"));
+        let long = "/usr/bin/tidy3dmouse-settings\0--page\0";
+        let got = name("tidy3dmouse-set\n", long);
+        assert_eq!(got.as_deref(), Some("tidy3dmouse-settings"));
         let got = name("freecad-python3\n", "python3\0/usr/bin/freecad\0");
         assert_eq!(got.as_deref(), Some("freecad-python3"));
         std::fs::remove_dir_all(&folder).unwrap();

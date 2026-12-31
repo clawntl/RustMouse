@@ -332,8 +332,8 @@ fn colour(c: Color32) -> Vec3 {
 }
 
 /// How the part is turned for one of the view keys.
-pub fn view(key: rustmouse_hid::VirtualKey) -> Option<Turn> {
-    use rustmouse_hid::VirtualKey::*;
+pub fn view(key: tidy3dmouse_hid::VirtualKey) -> Option<Turn> {
+    use tidy3dmouse_hid::VirtualKey::*;
     let turn = match key {
         Front => [0.0; 3],
         Back => [0.0, PI, 0.0],
@@ -371,7 +371,7 @@ mod tests {
         assert!(close(half.apply([1.0, 0.0, 0.0]), [r, r, 0.0]));
         // From above, what was on top points to the user; from the right, what
         // was at the right.
-        use rustmouse_hid::VirtualKey::{K1, Right, Top};
+        use tidy3dmouse_hid::VirtualKey::{K1, Right, Top};
         assert!(close(
             view(Top).unwrap().apply([0.0, 1.0, 0.0]),
             [0.0, 0.0, 1.0]
@@ -431,7 +431,7 @@ mod tests {
     #[test]
     fn seen_from_above() {
         let top = Pose {
-            turn: view(rustmouse_hid::VirtualKey::Top).unwrap(),
+            turn: view(tidy3dmouse_hid::VirtualKey::Top).unwrap(),
             place: [0.0; 3],
         };
         let all = corners(top);

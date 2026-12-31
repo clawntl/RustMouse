@@ -1,6 +1,6 @@
 # Oracle capture tools
 
-Dev-machine tools for recording the stock 3DxWare stack (docs/PLAN.md §3.2). They are never shipped, installed or loaded by RustMouse.
+Dev-machine tools for recording the stock 3DxWare stack (docs/PLAN.md §3.2). They are never shipped, installed or loaded by Tidy3DMouse.
 
 ## `s80trace.js`
 
@@ -25,7 +25,7 @@ Frida script for the stock SolidWorks add-in. Attach it to `SLDWORKS.EXE`, not t
 
 ## TDxInput
 
-No third-party TDxInput app is available, so the oracle is our own client, `cargo run -p rustmouse-tdxinput --example tdxclient -- 60`. It opens a small window; click it so it has focus, then use the device. It prints the API side to stdout. Run `s80trace.js` on 3DxService at the same time for the SpaceWare side.
+No third-party TDxInput app is available, so the oracle is our own client, `cargo run -p tidy3dmouse-tdxinput --example tdxclient -- 60`. It opens a small window; click it so it has focus, then use the device. It prints the API side to stdout. Run `s80trace.js` on 3DxService at the same time for the SpaceWare side.
 
 ## `nltrace.js`
 

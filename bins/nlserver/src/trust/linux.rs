@@ -12,7 +12,7 @@ use std::process::Command;
 use tokio_rustls::rustls::pki_types::CertificateDer;
 
 /// What the authority is called in the databases.
-const NAME: &str = "RustMouse browser bridge CA";
+const NAME: &str = "Tidy3DMouse browser bridge CA";
 
 /// Folders with profiles of Firefox and its relatives, below the user's.
 const PROFILES: [&str; 11] = [
@@ -91,7 +91,7 @@ fn add_in(home: &Path, authority: &CertificateDer<'_>) -> io::Result<()> {
         std::fs::create_dir_all(&new)?;
         certutil(&new, &["-N", "--empty-password"])?;
     }
-    let file = std::env::temp_dir().join(format!("rustmouse-ca-{}.der", std::process::id()));
+    let file = std::env::temp_dir().join(format!("tidy3dmouse-ca-{}.der", std::process::id()));
     std::fs::write(&file, authority)?;
     let path = file.to_string_lossy().into_owned();
     let mut trusted = 0;
@@ -146,7 +146,7 @@ mod tests {
             assert!(std::env::var_os("CI").is_none(), "no certutil");
             return;
         }
-        let home = std::env::temp_dir().join(format!("rustmouse-trust-{}", std::process::id()));
+        let home = std::env::temp_dir().join(format!("tidy3dmouse-trust-{}", std::process::id()));
         let profile = home.join(".mozilla/firefox/abc.default");
         std::fs::create_dir_all(&profile).unwrap();
         assert!(certutil(&profile, &["-N", "--empty-password"]).unwrap());

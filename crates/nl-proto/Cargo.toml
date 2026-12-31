@@ -1,5 +1,5 @@
 [package]
-name = "rustmouse-nl-proto"
+name = "tidy3dmouse-nl-proto"
 description = "NavLib property vocabulary, and the browser bridge (3DxNLServer) wire protocol: nlproxy discovery, WAMP v1, the navlib RPC layer"
 version.workspace = true
 edition.workspace = true

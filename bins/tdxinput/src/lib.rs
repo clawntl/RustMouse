@@ -3,7 +3,7 @@
 //! The same classes, interfaces, dispids and type library as the stock
 //! `3DxWinCore\Win64\TDxInput.dll` 1.3.26171.3006 (docs/spec/tdxinput.md).
 //! The device comes through siappdll, loaded at run time
-//! (`rustmouse-siapp`).
+//! (`tidy3dmouse-siapp`).
 // The output file name must match the stock DLL, so the crate name is not snake case.
 #![allow(non_snake_case)]
 

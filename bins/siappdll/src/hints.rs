@@ -10,7 +10,7 @@
 
 use std::ptr::{addr_of, addr_of_mut, null_mut};
 
-use rustmouse_spw_proto::Writer;
+use tidy3dmouse_spw_proto::Writer;
 use windows_sys::Win32::System::Memory::{GetProcessHeap, HeapAlloc, HeapFree, HeapReAlloc};
 
 use crate::types::{OpenData, Ptr};

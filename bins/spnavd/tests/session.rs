@@ -9,10 +9,10 @@ use std::process::{Child, Command};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use rustmouse_options::Speed;
-use rustmouse_options::driver::Driver;
-use rustmouse_spnavd::client::Client;
-use rustmouse_spnavd::proto::{self, CHANGE_PROTO, Message, TAG, event, request};
+use tidy3dmouse_options::Speed;
+use tidy3dmouse_options::driver::Driver;
+use tidy3dmouse_spnavd::client::Client;
+use tidy3dmouse_spnavd::proto::{self, CHANGE_PROTO, Message, TAG, event, request};
 
 /// A multi-axis controller with relative axes and 27 buttons.
 const DESCRIPTOR: &[u8] = &[
@@ -55,9 +55,9 @@ fn plug_in(folder: &Path) -> File {
 }
 
 fn start(name: &str, more: &[&str]) -> Setup {
-    let folder = std::env::temp_dir().join(format!("rustmouse-{}-{name}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("tidy3dmouse-{}-{name}", std::process::id()));
     fs::create_dir_all(&folder).unwrap();
-    let server = Command::new(env!("CARGO_BIN_EXE_rustmouse-spnavd"))
+    let server = Command::new(env!("CARGO_BIN_EXE_tidy3dmouse-spnavd"))
         .args(["--socket", "socket", "--settings", "settings"])
         .args(["--sys", "sys", "--dev", "dev"])
         .args(more)
@@ -95,7 +95,7 @@ fn report(device: &mut File, bytes: &[u8]) {
 
 #[test]
 fn movements_and_buttons() {
-    let folder = std::env::temp_dir().join(format!("rustmouse-{}-whole", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("tidy3dmouse-{}-whole", std::process::id()));
     fs::create_dir_all(&folder).unwrap();
     let mut device = plug_in(&folder);
     let setup = start("whole", &[]);
@@ -127,11 +127,11 @@ fn movements_and_buttons() {
 /// As the settings window does it. This test is the application, too.
 #[test]
 fn settings_from_the_window() {
-    let folder = std::env::temp_dir().join(format!("rustmouse-{}-window", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("tidy3dmouse-{}-window", std::process::id()));
     fs::create_dir_all(&folder).unwrap();
     let mut device = plug_in(&folder);
     let setup = start("window", &[]);
-    let mut window = Client::over(connect(&setup), "RustMouse Settings").unwrap();
+    let mut window = Client::over(connect(&setup), "Tidy3DMouse Settings").unwrap();
     let mut app = connect(&setup);
     let programs = window.programs().unwrap();
     assert_eq!(programs.len(), 1, "{programs:?}");
@@ -141,7 +141,7 @@ fn settings_from_the_window() {
     };
     // So many that they need several messages.
     let others = (0..50).map(|i| (format!("program {i}"), speed(3.0)));
-    let name = rustmouse_options::driver::app_name(&programs[0]);
+    let name = tidy3dmouse_options::driver::app_name(&programs[0]);
     let settings = Driver {
         speed: speed(0.5),
         apps: others.chain([(name, speed(2.0))]).collect(),

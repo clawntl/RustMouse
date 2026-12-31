@@ -36,7 +36,7 @@ impl Log {
 /// Removes everything, and returns the exit code.
 pub fn all(settings: bool) -> u8 {
     let mut log =
-        Log(fs::File::create(std::env::temp_dir().join("rustmouse-remove-3dxware.log")).ok());
+        Log(fs::File::create(std::env::temp_dir().join("tidy3dmouse-remove-3dxware.log")).ok());
     let windows = Folders::read().windows;
     let mut restart = false;
     let patient_until = Instant::now() + PATIENCE;
@@ -190,7 +190,7 @@ fn delete_file(path: &Path) -> io::Result<Done> {
         Ok(()) => Ok(Done::Now),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Done::Now),
         Err(_) => {
-            // In use. The name has to be free, for RustMouse's file.
+            // In use. The name has to be free, for Tidy3DMouse's file.
             let old = free_name(path);
             fs::rename(path, &old)?;
             sys::delete_on_restart(&old)?;

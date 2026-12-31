@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Puts the files of RustMouse's installer into `package`, under the names they
+# Puts the files of Tidy3DMouse's installer into `package`, under the names they
 # are installed with (tidy.toml):
 #   tools/package.sh <folder with the 64-bit build> <folder with the 32-bit DLLs>
 # Build both with `-C target-feature=+crt-static`: the DLLs are loaded by other
@@ -18,4 +18,4 @@ for dll in siappdll spwini TDxNavLib TDxInput; do
   cp "$x86/$dll.dll" "$to/x86/"
 done
 # SolidWorks only exists for 64 bits.
-cp "$x64/RustMouseSW.dll" "$to/x64/"
+cp "$x64/Tidy3DMouseSW.dll" "$to/x64/"

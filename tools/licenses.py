@@ -1,4 +1,4 @@
-"""Collects the licences of the libraries that are built into RustMouse, whose
+"""Collects the licences of the libraries that are built into Tidy3DMouse, whose
 authors want them to go with the programs:
 
   python tools/licenses.py <file to write> <Cargo.toml> <packages> [<Cargo.toml> <packages>]...
@@ -82,7 +82,7 @@ def main():
         print(f"no licence file: {title} ({licence}), {who}", file=sys.stderr)
     line = "=" * 78
     text = [
-        "RustMouse is under the AGPL-3.0: https://github.com/clawntl/RustMouse has its",
+        "Tidy3DMouse is under the AGPL-3.0: https://github.com/clawntl/Tidy3DMouse has its",
         "source code. It is built with these libraries:",
         "",
         *parts,

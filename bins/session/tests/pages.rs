@@ -5,7 +5,7 @@
 #[path = "../../nlserver/tests/page/mod.rs"]
 mod page;
 
-use rustmouse_session::service::{Options, Service};
+use tidy3dmouse_session::service::{Options, Service};
 
 #[test]
 fn onshape_session() {

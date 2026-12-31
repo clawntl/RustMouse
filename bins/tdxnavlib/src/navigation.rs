@@ -4,9 +4,9 @@
 
 use std::sync::Arc;
 
-use rustmouse_navlib::Value;
-use rustmouse_nl_proto::property::{Access, Property, ValueType, property};
-use rustmouse_siapp::{Action, Image};
+use tidy3dmouse_navlib::Value;
+use tidy3dmouse_nl_proto::property::{Access, Property, ValueType, property};
+use tidy3dmouse_siapp::{Action, Image};
 
 use crate::instance::{self, Client, Instance, Setup};
 

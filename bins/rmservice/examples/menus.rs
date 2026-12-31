@@ -5,7 +5,7 @@
 
 #[cfg(windows)]
 fn main() {
-    use rustmouse_radial::{Theme, render, soft};
+    use tidy3dmouse_radial::{Theme, render, soft};
 
     let args: Vec<String> = std::env::args().skip(1).collect();
     let theme = match args[1].as_str() {

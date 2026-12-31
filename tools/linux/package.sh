@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Makes the packages for Debian and Ubuntu, and for Arch Linux and CachyOS:
-#   tools/linux/package.sh <rustmouse-spnavd> <rustmouse-session>
-#     <rustmouse-settings> <licenses.txt> <folder for them>
+#   tools/linux/package.sh <tidy3dmouse-spnavd> <tidy3dmouse-session>
+#     <tidy3dmouse-settings> <licenses.txt> <folder for them>
 # The driver is built for x86_64-unknown-linux-musl, so it needs no library. The
 # others need those of the desktop, and a C library that is not older than that
 # of the computer it was built on (Ubuntu 22.04).
@@ -16,36 +16,36 @@ here=$(cd "$(dirname "$0")/../.." && pwd)
 from=$here/packaging/linux
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$here/Cargo.toml" | head -1)
 what="Driver for 3Dconnexion's 3D mice, in place of spacenavd"
-url=https://github.com/clawntl/RustMouse
+url=https://github.com/clawntl/Tidy3DMouse
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$to"
 to=$(cd "$to" && pwd)
 
 files() {
-    install -Dm755 "$program" "$1/usr/lib/rustmouse/rustmouse-spnavd"
-    install -Dm755 "$session" "$1/usr/bin/rustmouse-session"
-    install -Dm644 -t "$1/etc/xdg/autostart" "$from/rustmouse-session.desktop"
-    install -Dm755 "$window" "$1/usr/bin/rustmouse-settings"
-    install -Dm644 -t "$1/usr/share/applications" "$from/rustmouse-settings.desktop"
-    install -Dm644 "$here/packaging/rustmouse.svg" \
-        "$1/usr/share/icons/hicolor/scalable/apps/rustmouse-settings.svg"
-    install -Dm644 -t "$1/usr/lib/systemd/system" "$from"/rustmouse-spnavd.{socket,service}
+    install -Dm755 "$program" "$1/usr/lib/tidy3dmouse/tidy3dmouse-spnavd"
+    install -Dm755 "$session" "$1/usr/bin/tidy3dmouse-session"
+    install -Dm644 -t "$1/etc/xdg/autostart" "$from/tidy3dmouse-session.desktop"
+    install -Dm755 "$window" "$1/usr/bin/tidy3dmouse-settings"
+    install -Dm644 -t "$1/usr/share/applications" "$from/tidy3dmouse-settings.desktop"
+    install -Dm644 "$here/packaging/tidy3dmouse.svg" \
+        "$1/usr/share/icons/hicolor/scalable/apps/tidy3dmouse-settings.svg"
+    install -Dm644 -t "$1/usr/lib/systemd/system" "$from"/tidy3dmouse-spnavd.{socket,service}
     # The socket is on without anybody having to enable it.
     mkdir -p "$1/usr/lib/systemd/system/sockets.target.wants"
-    ln -s ../rustmouse-spnavd.socket "$1/usr/lib/systemd/system/sockets.target.wants/"
-    install -Dm644 -t "$1/usr/lib/udev/rules.d" "$from/60-rustmouse.rules"
-    install -Dm644 "$from/modules.conf" "$1/usr/lib/modules-load.d/rustmouse.conf"
+    ln -s ../tidy3dmouse-spnavd.socket "$1/usr/lib/systemd/system/sockets.target.wants/"
+    install -Dm644 -t "$1/usr/lib/udev/rules.d" "$from/60-tidy3dmouse.rules"
+    install -Dm644 "$from/modules.conf" "$1/usr/lib/modules-load.d/tidy3dmouse.conf"
     install -Dm644 "$licenses" "$1/$2/licenses.txt"
     install -Dm644 "$here/LICENSE" "$1/$2/$3"
 }
 
 # Debian and Ubuntu.
 deb=$work/deb
-files "$deb" usr/share/doc/rustmouse copyright
+files "$deb" usr/share/doc/tidy3dmouse copyright
 mkdir "$deb/DEBIAN"
 cat > "$deb/DEBIAN/control" <<END
-Package: rustmouse
+Package: tidy3dmouse
 Version: $version
 Architecture: amd64
 Maintainer: clawntl <63613756+clawntl@users.noreply.github.com>
@@ -62,23 +62,23 @@ Description: $what
  Works with every program that uses spacenavd, such as KiCad, FreeCAD and
  Blender. It only runs while one of them does. Another program runs in the user's
  session for the device's keys, radial menus and web pages such as Onshape.
- RustMouse Settings sets all of it up for each application.
+ Tidy3DMouse Settings sets all of it up for each application.
 END
 script() {
     { echo "#!/bin/sh"; echo "set -e"; cat "$from/scripts.sh"; echo "$2"; } > "$deb/DEBIAN/$1"
     chmod 755 "$deb/DEBIAN/$1"
 }
-script postinst 'if [ "$1" = configure ]; then rustmouse_start; fi'
-script prerm 'if [ "$1" = remove ]; then rustmouse_stop; fi'
-script postrm 'if [ "$1" = remove ] || [ "$1" = purge ]; then rustmouse_forget; fi'
-dpkg-deb --root-owner-group --build "$deb" "$to/rustmouse_${version}_amd64.deb"
+script postinst 'if [ "$1" = configure ]; then tidy3dmouse_start; fi'
+script prerm 'if [ "$1" = remove ]; then tidy3dmouse_stop; fi'
+script postrm 'if [ "$1" = remove ] || [ "$1" = purge ]; then tidy3dmouse_forget; fi'
+dpkg-deb --root-owner-group --build "$deb" "$to/tidy3dmouse_${version}_amd64.deb"
 
 # Arch Linux and CachyOS.
 arch=$work/arch
-files "$arch" usr/share/licenses/rustmouse LICENSE
+files "$arch" usr/share/licenses/tidy3dmouse LICENSE
 cat > "$arch/.PKGINFO" <<END
-pkgname = rustmouse
-pkgbase = rustmouse
+pkgname = tidy3dmouse
+pkgbase = tidy3dmouse
 pkgver = $version-1
 pkgdesc = $what
 url = $url
@@ -99,15 +99,15 @@ for name in "nss: web pages such as Onshape" "xdg-utils: keys that open files an
 done
 {
     cat "$from/scripts.sh"
-    echo 'post_install() { rustmouse_start; }'
-    echo 'post_upgrade() { rustmouse_start; }'
-    echo 'pre_remove() { rustmouse_stop; }'
-    echo 'post_remove() { rustmouse_forget; }'
+    echo 'post_install() { tidy3dmouse_start; }'
+    echo 'post_upgrade() { tidy3dmouse_start; }'
+    echo 'pre_remove() { tidy3dmouse_stop; }'
+    echo 'post_remove() { tidy3dmouse_forget; }'
 } > "$arch/.INSTALL"
 cd "$arch"
 owner=(--uid 0 --gid 0 --uname root --gname root)
 bsdtar -czf .MTREE --format=mtree "${owner[@]}" \
     --options='!all,use-set,type,uid,gid,mode,time,size,sha256,link' .PKGINFO .INSTALL etc usr
 bsdtar -cf - "${owner[@]}" .PKGINFO .INSTALL .MTREE etc usr |
-    zstd -q -19 -f -o "$to/rustmouse-$version-1-x86_64.pkg.tar.zst"
+    zstd -q -19 -f -o "$to/tidy3dmouse-$version-1-x86_64.pkg.tar.zst"
 ls -l "$to"

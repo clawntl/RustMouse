@@ -15,7 +15,7 @@ use std::mem::ManuallyDrop;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, OnceLock, Weak};
 
-use rustmouse_siapp::{Action, Connection, Event, Image, ImageSource};
+use tidy3dmouse_siapp::{Action, Connection, Event, Image, ImageSource};
 use windows::Win32::Foundation::{
     E_FAIL, E_INVALIDARG, E_POINTER, E_UNEXPECTED, HWND, LPARAM, LRESULT, VARIANT_BOOL, WPARAM,
 };
@@ -752,7 +752,7 @@ fn announcement() -> u32 {
     *ID.get_or_init(|| unsafe { RegisterWindowMessageW(&HSTRING::from("SpaceWareMessage00")) })
 }
 
-const CLASS: &str = "RustMouse TDxInput";
+const CLASS: &str = "Tidy3DMouse TDxInput";
 
 /// A hidden top-level window, so the server's broadcast reaches it. The
 /// module is pinned with the class, as its procedure must outlive it.

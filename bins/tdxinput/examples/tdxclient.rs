@@ -381,7 +381,7 @@ mod client {
     /// A plain visible window: the driver sends motion to the focused app,
     /// so the user clicks this window during a capture.
     fn focus_window() -> windows_core::Result<windows::Win32::Foundation::HWND> {
-        let class = windows_core::w!("RustMouseTDxClient");
+        let class = windows_core::w!("Tidy3DMouseTDxClient");
         // SAFETY: registering a class with the stock DefWindowProcW and
         // creating one window from it on this thread.
         unsafe {
@@ -396,7 +396,9 @@ mod client {
             let hwnd = CreateWindowExW(
                 WINDOW_EX_STYLE(0),
                 class,
-                windows_core::w!("RustMouse TDxInput client: click here, then use the SpaceMouse"),
+                windows_core::w!(
+                    "Tidy3DMouse TDxInput client: click here, then use the SpaceMouse"
+                ),
                 WS_OVERLAPPEDWINDOW,
                 CW_USEDEFAULT,
                 CW_USEDEFAULT,
@@ -576,7 +578,7 @@ mod client {
             &device,
             "LoadPreferences",
             DISPATCH_METHOD,
-            vec![bstr("RustMouse TDxInput client")],
+            vec![bstr("Tidy3DMouse TDxInput client")],
         );
         println!("loadpreferences ok={}", r.is_ok());
         let r = call(&device, "Connect", DISPATCH_METHOD, Vec::new());
@@ -630,8 +632,8 @@ mod client {
         use rmservice::device::Input;
         use rmservice::server::Device;
         use rmservice::win::{Options, Service};
-        use rustmouse_hid::VirtualKey;
-        use rustmouse_spw_proto::event::Event;
+        use tidy3dmouse_hid::VirtualKey;
+        use tidy3dmouse_spw_proto::event::Event;
         use windows::Win32::System::LibraryLoader::{GetModuleHandleW, LoadLibraryW};
         use windows_core::HSTRING;
 
@@ -642,7 +644,7 @@ mod client {
         pub fn start(siapp: &str) -> Sender {
             let prefix = format!("tdxclient-{}-", std::process::id());
             // SAFETY: no other thread runs yet.
-            unsafe { std::env::set_var("RUSTMOUSE_PREFIX", &prefix) };
+            unsafe { std::env::set_var("TIDY3DMOUSE_PREFIX", &prefix) };
             let (tx, rx) = std::sync::mpsc::channel();
             // This process gets the events without being in front.
             let options = Options {

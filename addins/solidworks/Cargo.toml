@@ -1,6 +1,6 @@
 [package]
-name = "rustmouse-solidworks"
-description = "RustMouse's add-in for SolidWorks"
+name = "tidy3dmouse-solidworks"
+description = "Tidy3DMouse's add-in for SolidWorks"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,19 +9,19 @@ repository.workspace = true
 publish = false
 
 [lib]
-name = "RustMouseSW"
+name = "Tidy3DMouseSW"
 crate-type = ["cdylib", "rlib"]
 
 [lints]
 workspace = true
 
 [build-dependencies]
-rustmouse-dllexports = { path = "../../crates/dllexports" }
+tidy3dmouse-dllexports = { path = "../../crates/dllexports" }
 
 [dependencies]
-rustmouse-logs = { path = "../../crates/logs" }
-rustmouse-options = { path = "../../crates/options" }
-rustmouse-siapp = { path = "../../crates/siapp" }
+tidy3dmouse-logs = { path = "../../crates/logs" }
+tidy3dmouse-options = { path = "../../crates/options" }
+tidy3dmouse-siapp = { path = "../../crates/siapp" }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
 
@@ -42,9 +42,9 @@ windows-core = "0.101.0"
 
 [target."cfg(windows)".dev-dependencies]
 rmservice = { path = "../../bins/rmservice" }
-rustmouse-dllexports = { path = "../../crates/dllexports" }
-rustmouse-hid = { path = "../../crates/hid" }
-rustmouse-spw-proto = { path = "../../crates/spw-proto" }
+tidy3dmouse-dllexports = { path = "../../crates/dllexports" }
+tidy3dmouse-hid = { path = "../../crates/hid" }
+tidy3dmouse-spw-proto = { path = "../../crates/spw-proto" }
 # Its DLL, for tests/session.rs.
-rustmouse-siappdll = { path = "../../bins/siappdll" }
+tidy3dmouse-siappdll = { path = "../../bins/siappdll" }
 windows-core = "0.101.0"

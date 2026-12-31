@@ -1,5 +1,5 @@
 //! Links the export names and ordinals.
 
 fn main() {
-    rustmouse_dllexports::link();
+    tidy3dmouse_dllexports::link();
 }

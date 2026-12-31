@@ -3,7 +3,7 @@
 
 #[cfg(any(windows, target_os = "linux"))]
 fn main() {
-    use rustmouse_radial::{Item, Menu, open};
+    use tidy3dmouse_radial::{Item, Menu, open};
 
     let count = std::env::args().nth(1).and_then(|n| n.parse().ok());
     let icon = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path
